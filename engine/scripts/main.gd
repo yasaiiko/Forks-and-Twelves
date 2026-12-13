@@ -394,6 +394,14 @@ func _setup_input() -> void:
 
 
 ## Test: walk into the level's first real exit and report where the script sends the player.
+## Smoke test step: break a barricade / rubble in the way (as a player would), then walk forward.
+func _smoke_step() -> void:
+	var ahead := Grid.neighbor(player.cell, player.facing, 0)
+	if game.breakables.has(ahead):
+		game._break(ahead)
+	player.request("move_forward")
+
+
 func _smoke_exit(vm: ScriptVM) -> void:
 	await get_tree().create_timer(0.5).timeout
 	game_hud.hide_dialog()
@@ -411,9 +419,9 @@ func _smoke_exit(vm: ScriptVM) -> void:
 							player.facing = f
 							player.position = Grid.cell_to_world(from, player.grid.floor_at(from) + GridPlayer.EYE_HEIGHT)
 							# Exits are often behind a door: the first push opens it, the second walks in.
-							player.request("move_forward")
+							_smoke_step()
 							await get_tree().create_timer(0.9).timeout
-							player.request("move_forward")
+							_smoke_step()
 							await get_tree().create_timer(1.0).timeout
 							print("Smoke exit: no level change triggered from ", from, " into ", cell, " walkable=",
 									player.grid.is_walkable(cell), " occupied=", game.is_occupied(cell), " now at ", player.cell,
@@ -436,9 +444,9 @@ func _smoke_exit(vm: ScriptVM) -> void:
 						player.cell = cell
 						player.facing = f
 						player.position = Grid.cell_to_world(cell, player.grid.floor_at(cell) + GridPlayer.EYE_HEIGHT)
-						player.request("move_forward")
+						_smoke_step()
 						await get_tree().create_timer(0.9).timeout
-						player.request("move_forward")
+						_smoke_step()
 						await get_tree().create_timer(1.0).timeout
 						print("Smoke exit: leaving ", cell, " facing ", f, " did not change level; player at ", player.cell)
 						get_tree().quit(1)
