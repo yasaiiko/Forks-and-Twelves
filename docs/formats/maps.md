@@ -83,6 +83,7 @@ interpreter's 120-case jump table (ARM9 `0x0204E5B8`), listed in `tools/export_l
 | 38 | `EV_REQITEM` | item subtype, item id: the rest of the block runs only if the player carries it (Jem's ring, Dwarven Ale) |
 | 28 | `EV_ABORTMOVE` | none: entering from a direction in the enter mask is refused and the player steps back |
 | 10 | `EV_PASSWORD` | map string index of the rune code (digits 1-4, e.g. "2311"); the rest of the block waits for it. Clues write the same code with characters 0x81-0x84, the four runes of the lock texture (shader 440) |
+| 59 | (fire portal) | level (11 = Dragon's Lair), column, row, facing: the destination is the matching portal; run when the player steps into the Fire Portal object (the command has no enter mask) |
 | 84 | `EV_AWARDSECRET` | none used (secret found) |
 | 83 | `EV_CRYSTALHEAL` | none (full heal) |
 | 85 | `EV_STEALGOLD` | u16 amount |

@@ -542,7 +542,7 @@ func _apply_language(level: Dictionary, map_name: String, cfg: ConfigFile) -> vo
 
 
 func _level_title(map_name: String) -> String:
-	var names := {"map_hub": "The Hub", "map_forge": "The Forge", "map_lava": "The Lava Caverns",
+	var names := {"map_hub": "Dragon's Lair", "map_forge": "The Forge", "map_lava": "The Lava Caverns",
 			"map_bug": "The Hive", "map_menu": "Zharrkarag", "map_test": "Test Room"}
 	if names.has(map_name):
 		return names[map_name]

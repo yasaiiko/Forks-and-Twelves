@@ -106,7 +106,7 @@ work from a key; no rune input, no learning order.
 | Levers and switches | Toggle once, jam afterwards (tile states) | ✅ |
 | Moving walls, crushers | `EV_LERPBLOCK` | ❌ |
 | Water and lava levels | `EV_LERPFLAT` (prison drains) | 🟡 water only |
-| Fire Portals | Teleport to completed levels (hub) | ❌ |
+| Fire Portals | Teleport to completed levels (hub) | ✅ op 59 (level, column, row, facing; level 11 = hub); hub portals open for levels already reached |
 | Healing Crystals | Restore health and wand energy | ✅ |
 | Traps | "It's a trap!", fire ("It burns!"), crushers | 🟡 lava and vents burn (damage provisional); crushers ❌ |
 | Secrets | Found-secret message, count per level | 🟡 no count |

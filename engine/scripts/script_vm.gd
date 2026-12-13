@@ -176,6 +176,19 @@ func _entity_index(a: Array) -> int:
 	return wide if wide < game.entity_list.size() else int(a[0])
 
 
+## Stepping into a Fire Portal runs its tile's commands (they carry no enter mask; the portal object fires them).
+func enter_portal(cell: Vector2i) -> void:
+	_trigger_tile_always(cell)
+
+
+func _trigger_tile_always(cell: Vector2i) -> void:
+	if not events.has(cell):
+		return
+	for e in events[cell]:
+		if not _run_block(int(e["start"]), int(e["count"]), 0, Trigger.ALL, 0, cell):
+			return
+
+
 func _trigger_tile(cell: Vector2i, depth: int) -> bool:
 	if not events.has(cell):
 		return true
@@ -247,6 +260,27 @@ func _run_block(start: int, count: int, depth: int, trigger: int = Trigger.ALL, 
 	return true
 
 
+## Fire Portal (op 59): args level, column, row, facing (header coding). In this command level 11 is the
+## Dragon's Lair (hub); the destination tile is the matching portal there. Portals in the hub only lead to
+## levels already reached (the original lights them as levels are completed).
+const PORTAL_LEVELS := {0: "map_m01", 1: "map_m02", 2: "map_m03", 5: "map_m04", 6: "map_m05", 7: "map_forge",
+		8: "map_m06", 9: "map_m07", 10: "map_m08", 11: "map_hub"}
+
+
+func _fire_portal(a: Array) -> bool:
+	var target: String = PORTAL_LEVELS.get(int(a[0]), "")
+	if target == "":
+		return true
+	var session = (Engine.get_main_loop() as SceneTree).root.get_node_or_null("Session")
+	var inactive: bool = target != "map_hub" and session != null and not session.fired.has(target)
+	if inactive:
+		if game.hud:
+			game.hud.log_message(UiText.code(15, "INACTIVE FIRE PORTAL").get_slice("\n", 0))
+		return true
+	change_map.emit(target, Vector2i(int(a[2]), int(a[1])), [3, 1, 0, 2][int(a[3]) & 3])
+	return false
+
+
 func _password_done(ok: bool, rest: int, left: int, depth: int, trigger: int, dir: int, cell: Vector2i) -> void:
 	if ok:
 		game.rune_lock_result(true)
@@ -258,6 +292,8 @@ func _password_done(ok: bool, rest: int, left: int, depth: int, trigger: int, di
 ## Returns false when execution must stop (level change).
 func _run(c: Dictionary) -> bool:
 	var a: Array = c["args"]
+	if int(c["op"]) == 59:
+		return _fire_portal(a)
 	match str(c["name"]):
 		"EV_CHANGEMAP":
 			var target := int(a[0])

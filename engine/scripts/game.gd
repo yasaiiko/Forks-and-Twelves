@@ -35,6 +35,7 @@ var breakables := {}
 ## Boulders by cell (pushed one tile with use / attack) and burning tiles (lava, vents).
 var boulders := {}
 var hazards := {}
+var portals := {}  # Fire Portal cells
 var ring := ""  # the one ring worn ("" = none), as the original's Rings menu
 var _haste_free := false  # Potion of Haste: every second action is free (monsters do not act)
 var secrets := 0
@@ -83,6 +84,8 @@ func setup(level_grid: Grid, p: GridPlayer, entities: Array, seed_value: int = 1
 			breakables[cell] = {"name": str(t["name"]), "nodes": e["nodes"]}
 		var tname := str(t.get("name", ""))
 		var shown := not (int(t.get("flags", 0)) & FLAG_HIDDEN)
+		if tname == "Fire Portal":
+			portals[cell] = true
 		if tname == "Boulder" and shown:
 			boulders[cell] = e["nodes"]
 		if kind == "hazard" and GameRules.HAZARDS.has(tname) and int(t.get("flags", 0)) == 0:
@@ -735,6 +738,8 @@ func _on_player_acted() -> void:
 	if scripts and not dead:
 		scripts.on_leave(player.last_cell, player.last_move_dir)
 		scripts.on_enter(player.cell, player.last_move_dir)
+		if portals.has(player.cell):
+			scripts.enter_portal(player.cell)
 
 
 func _end_player_turn() -> void:
