@@ -6,6 +6,10 @@ const CAMPAIGN := ["map_m01", "map_m02", "map_m03", "map_m04", "map_forge", "map
 		"map_m07", "map_bug", "map_m08"]
 
 var in_title := true
+## Arrival from a level exit: map to load and where to stand (empty = level header start).
+var next_map := ""
+var arrival_tile := Vector2i(-1, -1)
+var arrival_facing := -1
 var level_index := 0
 var health := GameRules.PLAYER_HEALTH
 var max_health := GameRules.PLAYER_HEALTH
@@ -16,6 +20,8 @@ var kills := 0
 
 
 func current_map() -> String:
+	if next_map != "":
+		return next_map
 	return CAMPAIGN[clampi(level_index, 0, CAMPAIGN.size() - 1)]
 
 
@@ -26,6 +32,8 @@ func has_next() -> bool:
 func new_campaign() -> void:
 	in_title = false
 	level_index = 0
+	next_map = ""
+	arrival_tile = Vector2i(-1, -1)
 	health = GameRules.PLAYER_HEALTH
 	max_health = GameRules.PLAYER_HEALTH
 	gold = 0
@@ -61,7 +69,7 @@ func has_save() -> bool:
 ## Autosave at the start of every level.
 func save() -> void:
 	var f := FileAccess.open(SAVE_PATH, FileAccess.WRITE)
-	f.store_string(JSON.stringify({"level_index": level_index, "health": health, "max_health": max_health,
+	f.store_string(JSON.stringify({"next_map": next_map, "level_index": level_index, "health": health, "max_health": max_health,
 			"gold": gold, "potions": potions, "large_potions": large_potions, "kills": kills}))
 
 
@@ -73,6 +81,8 @@ func load_save() -> bool:
 		return false
 	in_title = false
 	level_index = int(data.get("level_index", 0))
+	next_map = str(data.get("next_map", ""))
+	arrival_tile = Vector2i(-1, -1)
 	health = int(data.get("health", GameRules.PLAYER_HEALTH))
 	max_health = int(data.get("max_health", GameRules.PLAYER_HEALTH))
 	gold = int(data.get("gold", 0))

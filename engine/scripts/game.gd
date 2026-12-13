@@ -16,6 +16,7 @@ var grid: Grid
 var player: GridPlayer
 var hud: Hud
 var audio: GameAudio
+var scripts: ScriptVM
 var rng := RandomNumberGenerator.new()
 
 var health := GameRules.PLAYER_HEALTH
@@ -159,6 +160,8 @@ func use_potion() -> void:
 func _on_player_acted() -> void:
 	_collect(player.cell)
 	_end_player_turn()
+	if scripts and not dead:
+		scripts.on_enter(player.cell)
 
 
 func _end_player_turn() -> void:

@@ -21,6 +21,9 @@ var _log_box: VBoxContainer
 var _banner: Label
 var _sub: Label
 var _hurt: ColorRect
+var _dialog: PanelContainer
+var _dialog_text: Label
+var _dialog_queue: Array[String] = []
 
 
 func _ready() -> void:
@@ -98,6 +101,24 @@ func _ready() -> void:
 	_log_box.offset_bottom = -24
 	_log_box.alignment = BoxContainer.ALIGNMENT_END
 	_root.add_child(_log_box)
+
+	# Dialog / message box, lower center
+	_dialog = PanelContainer.new()
+	_dialog.anchor_left = 0.5
+	_dialog.anchor_right = 0.5
+	_dialog.anchor_top = 1.0
+	_dialog.anchor_bottom = 1.0
+	_dialog.offset_left = -430
+	_dialog.offset_right = 430
+	_dialog.offset_top = -330
+	_dialog.offset_bottom = -180
+	_dialog.add_theme_stylebox_override("panel", _frame())
+	_dialog.visible = false
+	_root.add_child(_dialog)
+	_dialog_text = _label("", text_font, 24)
+	_dialog_text.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	_dialog_text.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+	_dialog.add_child(_dialog_text)
 
 	_banner = _label("", title_font, 72)
 	_banner.set_anchors_preset(Control.PRESET_CENTER)
@@ -206,6 +227,37 @@ func log_message(text: String) -> void:
 	var tw := l.create_tween()
 	tw.tween_interval(5.0)
 	tw.tween_property(l, "modulate:a", 0.0, 1.5)
+
+
+## Dialogs queue up; the player advances them (Enter / A / Space). Movement waits while one is open.
+func show_dialog(_speaker: String, text: String) -> void:
+	_dialog_queue.append(text)
+	if not _dialog.visible:
+		_next_dialog()
+
+
+func dialog_open() -> bool:
+	return _dialog.visible
+
+
+func advance_dialog() -> void:
+	_next_dialog()
+
+
+func _next_dialog() -> void:
+	if _dialog_queue.is_empty():
+		_dialog.visible = false
+		return
+	var more := _dialog_queue.size() > 1
+	_dialog_text.text = _dialog_queue.pop_front() + ("\n\n▸" if more else "")
+	_dialog.visible = true
+	_dialog.modulate.a = 0.0
+	create_tween().tween_property(_dialog, "modulate:a", 1.0, 0.25)
+
+
+func hide_dialog() -> void:
+	_dialog_queue.clear()
+	_dialog.visible = false
 
 
 func flash_hurt() -> void:

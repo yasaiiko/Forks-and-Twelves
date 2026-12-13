@@ -105,3 +105,21 @@ func play(role: String, at = null, volume_db := 0.0) -> void:
 		add_child(p)
 		p.finished.connect(p.queue_free)
 		p.play()
+
+
+## Plays a sound record directly (map scripts use record numbers). Music records replace the level music.
+func play_record(record: int) -> void:
+	if record >= 0 and record < index.size() and index[record].get("kind", "") == "music":
+		if _music and (_music.stream == null or _music.get_meta("record", -1) != record):
+			_play_loop(_music, record)
+			_music.set_meta("record", record)
+		return
+	var s := stream(record)
+	if s == null:
+		return
+	var p := AudioStreamPlayer.new()
+	p.stream = s
+	p.bus = "SFX"
+	add_child(p)
+	p.finished.connect(p.queue_free)
+	p.play()

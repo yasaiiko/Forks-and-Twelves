@@ -75,7 +75,7 @@ a **test** that proves it is done, and a status. A step is only ✅ when its tes
 | 3.3 | Grid movement | Step forward/back/strafe, 90° turns, tweened, input buffering | Unit test: walls/props block; 4 turns = identity | ✅ |
 | 3.4 | Camera | Eye height over per-tile floor ✅, real spawn ✅; FOV option, head bob ⏳ | Screenshot at spawn matches reference pose | 🚧 |
 | 3.5 | Doors and switches | Open/close animation, locks, keys | Door tile blocks when closed, passes when open | ⏳ |
-| 3.6 | Level transitions | Stairs/exits → next map, hub | Walk m01 exit → m02 loads at the right spawn | ⏳ |
+| 3.6 | Level transitions | Real exits from `EV_CHANGEMAP` with destination tile and facing ✅ | Walk m01 exit → m02 loads at the right spawn | ✅ |
 | 3.7 | Save/load | Full state serialization, multiple slots | Save → load → identical state hash | ⏳ |
 | 3.8 | Settings | Resolution, FOV, vsync, frame cap, key/pad rebinding, language | Settings persist across restarts | ⏳ |
 
@@ -102,9 +102,9 @@ All numbers come from the ARM9 code / entity data, not from guesses.
 
 | ID | Step | Substeps | Test | Status |
 |---|---|---|---|---|
-| 5.1 | Strings | All `strings/<lang>/*` (6 languages), soft hyphen markup (`-`), `\|` line breaks | Every string id resolves in every language | ⏳ |
-| 5.2 | Map event table | 🔍 tile-triggered events in `.bsp` (variable section) | All events listed per map with tile + script | 🔍 |
-| 5.3 | Script VM | 🔍 bytecode + "script threads" (ARM9 `Game.cpp`) | Each opcode has a unit test | 🔍 |
+| 5.1 | Strings | Map strings (English) with hyphenation cleanup ✅; other files and 6 languages ⏳ | Every string id resolves in every language | 🚧 |
+| 5.2 | Map event table | Event tiles, trigger flags, command ranges ✅; trigger flag meaning 🔍 | All events listed per map with tile + script | 🚧 |
+| 5.3 | Script VM | 120 opcode names ✅; exits, messages, dialogs, trigger blocks, sounds, shakes ✅; doors/locks/items/AI ⏳ | Each opcode has a unit test | 🚧 |
 | 5.4 | Dialogue UI | Portraits, choices, Ellon's wand chats (`WandChats`) | Intro dialogue plays identically | ⏳ |
 | 5.5 | Quests / journal | Quest log, Nestri's diary entries | Journal matches original after each quest | ⏳ |
 | 5.6 | Cutscenes | Scripted camera, non-forced dialogs in cinematics | Intro and ending play through | ⏳ |

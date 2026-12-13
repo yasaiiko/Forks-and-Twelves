@@ -27,6 +27,169 @@ ENTITY_TYPES = {2: "monster", 3: "npc", 4: "seal", 6: "item", 7: "decoration", 8
                 10: "breakable", 11: "food"}
 
 
+# Script opcode names by number, from the interpreter's jump table (ARM9 0x0204E5B8, 120 cases).
+# None = case without a debug name; EV_*LINE = one of the line (door/wall) operations.
+OPCODES = {
+    0: None,
+    1: "EV_GOTO",
+    2: "EV_CHANGEMAP",
+    3: "EV_TRIGGER",
+    4: "EV_MESSAGE",
+    5: "EV_PAIN",
+    6: "EV_*LINE",
+    7: "EV_SHOW",
+    8: "EV_DIALOG",
+    9: "EV_GIVEMAP",
+    10: "EV_PASSWORD",
+    11: "EV_CHANGESTATE",
+    12: "EV_LOCK",
+    13: "EV_UNLOCK",
+    14: "EV_TOGGLELOCK",
+    15: "EV_*LINE",
+    16: "EV_*LINE",
+    17: "EV_*LINE",
+    18: "EV_HIDE",
+    19: "EV_CHANGESTATE",
+    20: "EV_CHANGESTATE",
+    21: "EV_{INC,DEC}STAT",
+    22: "EV_{INC,DEC}STAT",
+    23: "EV_REQSTAT",
+    24: "EV_FORCEMESSAGE",
+    25: "EV_ANIM",
+    26: "EV_GIVEITEM",
+    27: "EV_SAVEGAME",
+    28: "EV_ABORTMOVE",
+    29: "EV_SCREENSHAKE",
+    30: "EV_CHANGEFLOORCOLOR",
+    31: "EV_CHANGECEILCOLOR",
+    32: "EV_ENABLEWEAPONS",
+    33: "EV_OPENSTORE",
+    34: "EV_CHANGESPRITE",
+    35: "EV_SPAWNPARTICLES",
+    36: "EV_REFRESHVIEW",
+    37: "EV_WAIT",
+    38: "EV_REQITEM",
+    39: None,
+    40: "EV_NOTE",
+    41: "EV_ENDGAME",
+    42: "EV_PLAYSOUND",
+    43: None,
+    44: "EV_WANDCHAT",
+    45: "EV_WAKEMONSTER",
+    46: "EV_LERPFLAT",
+    47: None,
+    48: "EV_LERPSPRITE",
+    49: "EV_CHANGESTATE",
+    50: "EV_SWITCHON",
+    51: "EV_SWITCHOFF",
+    52: "EV_TOGGLESWITCH",
+    53: "EV_CAMERATIME",
+    54: "EV_CAMERAKEY",
+    55: None,
+    56: None,
+    57: None,
+    58: "EV_LERPSPRITEPARAM",
+    59: None,
+    60: "EV_ACTIVATEFIREPIT",
+    61: "EV_SHOWCHATBUBBLE",
+    62: "EV_STARTCINEMATIC",
+    63: "EV_ENDCINEMATIC",
+    64: "EV_GLOBALFLOOR",
+    65: "EV_GLOBALCEIL",
+    66: "EV_OSCILLATEFLOOR",
+    67: "EV_NAMEENTITY",
+    68: "EV_MONSTERSTAT",
+    69: "EV_MONSTERFLAGS",
+    70: "EV_CLEARMONSTEREFFECTS",
+    71: "EV_DEACTIVATE",
+    72: "EV_UPDATEWEAPON",
+    73: "EV_LERPBLOCK",
+    74: "EV_TAKEITEM",
+    75: "EV_LERPSPRITE",
+    76: "EV_TRIGGER",
+    77: None,
+    78: "EV_QUELLWAND",
+    79: "EV_AIMOVETO",
+    80: "EV_SHOWCORPSE",
+    81: "EV_GIVERELIQUARYLOOT",
+    82: "EV_LERPSPRITESCALE",
+    83: "EV_CRYSTALHEAL",
+    84: "EV_AWARDSECRET",
+    85: "EV_STEALGOLD",
+    86: "EV_GAYAHEADFRAME",
+    87: "EV_DAMAGEENTITY",
+    88: "EV_SETDRAGONMOOD",
+    89: "EV_ADJUSTDRAGONMOOD",
+    90: "EV_AIGOAL",
+    91: "EV_LEVELSCRIPT",
+    92: "EV_FADEOUT",
+    93: "EV_KNOCKBACK",
+    94: "EV_REQMOOD",
+    95: "EV_LERPSPRITE",
+    96: "EV_LERPSPRITE",
+    97: "EV_LERPBLOCK",
+    98: "EV_SHOWHAMMERCUES",
+    99: "EV_ENTITYFRAME",
+    100: "EV_RESETCMDINDEX",
+    101: "EV_SPAWNENTITYPARTICLES",
+    102: "EV_ENDCOMBAT",
+    103: "EV_SHOW",
+    104: None,
+    105: "EV_MARKTILE",
+    106: "EV_LAUNCHFLAMES",
+    107: "EV_TOUCHENTITIES",
+    108: "EV_TURNPLAYERTO",
+    109: "EV_RESPAWNMONSTER",
+    110: "EV_UNMARKTILE",
+    111: "EV_SET",
+    112: "EV_TRIGGERIF",
+    113: "EV_LERPSPRITETOOPENTILE",
+    114: "EV_ABORTUNLESSTILEOPEN",
+    115: None,
+    116: None,
+    117: None,
+    118: "EV_REQITEM",
+    119: "EV_LERPSPRITE",
+}
+
+
+def read_scripts(bsp: bytes):
+    """Events and script bytecode after the decorations (layout traced from beginLoadMap):
+    u32 n, n x 8 bytes (unknown) | u16 n_tiles, n_tiles x u16 tile index, n_tiles x u32 {u8 id, u8 first command,
+    u16 trigger flags} | u16 n_cmds, n_cmds x 9-byte commands (byte 0 = opcode)."""
+    p = 0x19
+    for size in (10, 10):
+        p += 2 + struct.unpack_from("<H", bsp, p)[0] * size
+    n_things, n_decos = struct.unpack_from("<HH", bsp, p)
+    p += 4 + 6 * n_things + 7 * n_decos
+    n_a = struct.unpack_from("<I", bsp, p)[0]
+    p += 4 + 8 * n_a
+    n_tiles = struct.unpack_from("<H", bsp, p)[0]
+    p += 2
+    tiles = struct.unpack_from(f"<{n_tiles}H", bsp, p)
+    p += 2 * n_tiles
+    words = struct.unpack_from(f"<{n_tiles}I", bsp, p)
+    p += 4 * n_tiles
+    n_cmds = struct.unpack_from("<H", bsp, p)[0]
+    p += 2
+    cmds = [list(bsp[p + 9 * i:p + 9 * i + 9]) for i in range(n_cmds)]
+    starts = sorted({(w >> 8) & 0xFF for w in words} | {n_cmds})
+    events = []
+    for t, w in zip(tiles, words):
+        start = (w >> 8) & 0xFF
+        nxt = next(s for s in starts if s > start) if start < n_cmds else n_cmds
+        events.append({"row": t // GRID, "col": t % GRID, "id": w & 0xFF, "start": start, "count": nxt - start,
+                       "flags": w >> 16})
+    return events, [{"op": c[0], "name": OPCODES.get(c[0]), "args": c[1:]} for c in cmds]
+
+
+def read_map_strings(data_root, name, language="English"):
+    path = os.path.join(data_root, "strings", language, name + ".bin")
+    if not os.path.isfile(path):
+        return []
+    return [s.decode("latin-1") for s in open(path, "rb").read().split(b"\0")]
+
+
 def read_spawn(bsp: bytes):
     """Player start from the .bsp header: u16 tile index (row * 32 + col) at 0x11, facing byte at 0x13."""
     idx = struct.unpack_from("<H", bsp, 0x11)[0]
@@ -219,7 +382,9 @@ def export(data_root, name, out_root, bank=None, entities=None):
             props[str(tid)] = parts
     for t in things:
         t["prop"] = str(t["type"]) in props
-    level = {"name": name, "props": props, "prop_meshes": prop_meshes, "grid": GRID, "tile_size": 64, "tiles": read_tiles(bsp), "spawn": read_spawn(bsp),
+    events, commands = read_scripts(bsp)
+    level = {"name": name, "events": events, "commands": commands, "strings": read_map_strings(data_root, name),
+             "props": props, "prop_meshes": prop_meshes, "grid": GRID, "tile_size": 64, "tiles": read_tiles(bsp), "spawn": read_spawn(bsp),
              "floor": floor_heights(chunks), "things": things, "materials": materials, "surfaces": mesh}
     with open(os.path.join(out, "level.json"), "w") as f:
         json.dump(level, f, separators=(",", ":"))

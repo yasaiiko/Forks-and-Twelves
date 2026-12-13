@@ -11,6 +11,8 @@ signal wait_requested
 
 ## Optional occupancy test (monsters): Callable(Vector2i) -> bool.
 var blocked: Callable
+## Optional: while it returns true (a dialog is open) input is not handled here.
+var paused: Callable
 var dead := false
 
 const EYE_HEIGHT := 0.5
@@ -40,6 +42,8 @@ func setup(level_grid: Grid, start: Vector2i, start_facing: int) -> void:
 
 
 func _unhandled_input(event: InputEvent) -> void:
+	if paused.is_valid() and paused.call():
+		return
 	for action in ["move_forward", "move_back", "strafe_left", "strafe_right", "turn_left", "turn_right",
 			"attack", "use_potion", "block", "wait"]:
 		if event.is_action_pressed(action, true):

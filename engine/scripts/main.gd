@@ -71,6 +71,9 @@ func _ready() -> void:
 		start = Vector2i(int(p[0]), int(p[1]))
 	if options.has("facing"):
 		facing = int(options["facing"])
+	if not options.has("map") and not title_mode and Session.arrival_tile.x >= 0 and grid.is_walkable(Session.arrival_tile):
+		start = Session.arrival_tile
+		facing = Session.arrival_facing
 	things = level.get_node("Things")
 	player = GridPlayer.new()
 	player.name = "Player"
@@ -108,6 +111,17 @@ func _ready() -> void:
 		Session.restore(game)
 		Session.save()
 	game.level_cleared.connect(_on_level_cleared)
+	var vm := ScriptVM.new()
+	vm.setup(loader.data, game)
+	vm.debug = options.has("debug-scripts")
+	vm.change_map.connect(_on_change_map)
+	game.scripts = vm
+	player.paused = game_hud.dialog_open
+	if not title_mode:
+		# Tile (0, 0) is always solid: it holds the level's start-up script (the introduction in level 1).
+		# Events on the start tile run too.
+		vm.on_enter.call_deferred(Vector2i(0, 0))
+		vm.on_enter.call_deferred(start)
 	game._refresh_hud()
 	if title_mode:
 		_enter_title()
@@ -136,14 +150,9 @@ func _unhandled_input(event: InputEvent) -> void:
 			get_tree().quit()
 		get_viewport().set_input_as_handled()
 		return
-	if event.is_action_pressed("confirm") and game and game.cleared and not options.has("map"):
-		Session.store(game)
-		if Session.has_next():
-			Session.level_index += 1
-			get_tree().reload_current_scene()
-		else:
-			game_hud.show_banner("VICTORY", "The dwarven kingdom is free. Thank you for playing.")
-		return
+	if game_hud and game_hud.dialog_open() and (event.is_action_pressed("confirm") or event.is_action_pressed("attack")):
+		game_hud.advance_dialog()
+		get_viewport().set_input_as_handled()
 	if event.is_action_pressed("restart") and game and game.dead:
 		if not options.has("map"):
 			Session.in_title = true
@@ -274,11 +283,23 @@ func _setup_input() -> void:
 		InputMap.action_add_event(action, m)
 
 
+## Level exit from a map script: keep the player's state and arrive at the destination tile.
+func _on_change_map(map_name: String, tile: Vector2i, facing: int) -> void:
+	if options.has("map"):
+		game_hud.show_banner("EXIT", "Leads to %s" % _level_title(map_name))
+		return
+	Session.store(game)
+	Session.next_map = map_name
+	Session.arrival_tile = tile
+	Session.arrival_facing = facing
+	get_tree().reload_current_scene()
+
+
 func _on_level_cleared() -> void:
 	if options.has("map"):
 		return
 	if Session.has_next():
-		game_hud.show_banner("LEVEL CLEARED", "Press Enter / A to descend to %s" % _level_title(Session.CAMPAIGN[Session.level_index + 1]))
+		game_hud.show_banner("LEVEL CLEARED", "Find the way onward")
 	else:
 		game_hud.show_banner("VICTORY", "The dwarven kingdom is free. Thank you for playing.")
 

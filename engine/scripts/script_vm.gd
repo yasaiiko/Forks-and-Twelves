@@ -1,0 +1,114 @@
+class_name ScriptVM
+extends RefCounted
+## Map scripts (docs/formats/maps.md): tile events run 9-byte commands when the player enters the tile.
+## Implemented: level exits, messages, notes, dialogs, sounds, screen shakes. Other opcodes are logged and skipped
+## until they are reverse engineered (roadmap 5.3).
+
+## EV_CHANGEMAP target -> map, reconstructed from the exits' forward and back links of every level.
+const LEVELS := {0: "map_m01", 1: "map_m02", 2: "map_m03", 3: "map_hub", 4: "map_hub", 5: "map_m04",
+		6: "map_m05", 7: "map_forge", 8: "map_m06", 9: "map_m07", 10: "map_m08", 11: "map_lava", 12: "map_bug"}
+
+var events := {}  # Vector2i -> Array of event dicts
+var commands: Array = []
+var strings: Array = []
+var fired := {}
+var game  # Game
+var unknown := {}
+var debug := false
+
+signal change_map(map_name: String, tile: Vector2i, facing: int)
+
+
+func setup(level: Dictionary, g) -> void:
+	game = g
+	commands = level.get("commands", [])
+	strings = level.get("strings", [])
+	for e in level.get("events", []):
+		var cell := Vector2i(int(e["row"]), int(e["col"]))
+		if not events.has(cell):
+			events[cell] = []
+		events[cell].append(e)
+
+
+## Original strings mark hyphenation points with '-' inside words ("be-long"), use '--' for a real hyphen
+## and '|' for line breaks. A '-' next to a space is a dash and is kept.
+static func clean(text: String) -> String:
+	var t := text.replace("--", "\u0001")
+	var re := RegEx.new()
+	re.compile("(?<=\\w)-(?=\\w)")
+	t = re.sub(t, "", true)
+	return t.replace("\u0001", "-").replace(" - ", " \u2014 ").replace("|", "\n")
+
+
+func text(index: int) -> String:
+	return clean(strings[index]) if index >= 0 and index < strings.size() else ""
+
+
+func on_enter(cell: Vector2i) -> void:
+	if not events.has(cell):
+		return
+	if debug:
+		print("script: enter ", cell, " events ", events[cell].map(func(e): return [e["id"], e["start"], e["count"], e["flags"]]))
+	for e in events[cell]:
+		var key := "%d" % int(e["id"])
+		var is_exit := false
+		for i in range(int(e["start"]), int(e["start"]) + int(e["count"])):
+			if i < commands.size() and commands[i]["name"] == "EV_CHANGEMAP":
+				is_exit = true
+		if fired.has(key) and not is_exit:
+			continue
+		fired[key] = true
+		if not _run_block(int(e["start"]), int(e["count"]), 0):
+			return
+
+
+## Runs commands [start, start + count). Returns false when execution must stop (level change).
+func _run_block(start: int, count: int, depth: int) -> bool:
+	if depth > 4:
+		return true
+	for i in range(start, start + count):
+		if i >= commands.size():
+			break
+		var c: Dictionary = commands[i]
+		if c["name"] in ["EV_TRIGGER", "EV_TRIGGERIF"]:
+			# Calls another block of commands: args = first command, count (TRIGGERIF adds a condition,
+			# not decoded yet: treated as true).
+			var a: Array = c["args"]
+			if int(a[0]) != start and not _run_block(int(a[0]), int(a[1]), depth + 1):
+				return false
+			continue
+		if not _run(c):
+			return false
+	return true
+
+
+## Returns false when execution must stop (level change).
+func _run(c: Dictionary) -> bool:
+	var a: Array = c["args"]
+	match str(c["name"]):
+		"EV_CHANGEMAP":
+			var target := int(a[0])
+			if LEVELS.has(target):
+				var tile := int(a[1]) | (int(a[2]) << 8)
+				# Angle byte: 0 east, 64 north, 128 west, 192 south -> engine facing (0 N, 1 E, 2 S, 3 W).
+				var facing: int = [1, 0, 3, 2][int(round(int(a[3]) / 64.0)) % 4]
+				change_map.emit(LEVELS[target], Vector2i(tile / 32, tile % 32), facing)
+				return false
+		"EV_MESSAGE", "EV_FORCEMESSAGE", "EV_NOTE":
+			var t := text(int(a[0]))
+			if t != "" and game.hud:
+				game.hud.show_dialog("", t)
+		"EV_DIALOG":
+			var t := text(int(a[2]))
+			if debug:
+				print("  dialog ", a.slice(0, 4), " -> ", t.left(40))
+			if t != "" and game.hud:
+				game.hud.show_dialog("", t)
+		"EV_PLAYSOUND":
+			if game.audio:
+				game.audio.play_record(int(a[0]))  # music records switch the level music
+		"EV_SCREENSHAKE":
+			game.player.hurt()
+		_:
+			unknown[c["name"]] = unknown.get(c["name"], 0) + 1
+	return true
