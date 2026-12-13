@@ -63,6 +63,7 @@ func setup(level_grid: Grid, p: GridPlayer, entities: Array, seed_value: int = 1
 	player.attack_requested.connect(player_attack)
 	player.item_requested.connect(use_potion)
 	player.block_requested.connect(block)
+	player.door_bumped.connect(open_door)
 	player.wait_requested.connect(wait)
 
 
@@ -134,6 +135,26 @@ func wait() -> void:
 		return
 	stamina = min(GameRules.STAMINA_MAX, stamina + GameRules.STAMINA_REGEN_WAIT - GameRules.STAMINA_REGEN)
 	_end_player_turn()
+
+
+## Doors: closed until the player pushes into them; then the panel slides up into the ceiling.
+var doors := {}
+
+
+func register_doors(door_nodes: Dictionary) -> void:
+	doors = door_nodes
+	for cell in doors:
+		grid.closed_doors[cell] = true
+
+
+func open_door(cell: Vector2i) -> void:
+	if not grid.closed_doors.has(cell):
+		return
+	grid.closed_doors.erase(cell)
+	var node: Node3D = doors.get(cell)
+	if node:
+		node.create_tween().set_trans(Tween.TRANS_SINE).tween_property(node, "position:y", node.position.y + 0.95, 0.7)
+	_sfx("switch", node.position if node else null)
 
 
 func use_potion() -> void:

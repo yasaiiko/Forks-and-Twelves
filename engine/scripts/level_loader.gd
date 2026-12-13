@@ -66,7 +66,42 @@ func load_level(levels_dir: String, map_name: String) -> Node3D:
 	mi.mesh = mesh
 	root.add_child(mi)
 	root.add_child(_build_things(dir, scale))
+	root.add_child(_build_doors(dir, scale))
 	return root
+
+
+## Door panels (drawn on their BSP line, like the original). Returns via `doors`: cell -> Node3D.
+var doors := {}
+
+
+func _build_doors(dir: String, scale: float) -> Node3D:
+	var layer := Node3D.new()
+	layer.name = "Doors"
+	doors = {}
+	var g := grid()
+	var mats := {}
+	for d in data.get("doors", []):
+		var png: String = d["texture"]
+		if not mats.has(png):
+			mats[png] = _material(dir, {"texture": png, "transparent": true})
+		var x1 := float(d["x1"]) * scale
+		var y1 := float(d["y1"]) * scale
+		var x2 := float(d["x2"]) * scale
+		var y2 := float(d["y2"]) * scale
+		var cell := Vector2i(int(d["row"]), int(d["col"]))
+		var quad := QuadMesh.new()
+		quad.size = Vector2(Vector2(x2 - x1, y2 - y1).length(), 1.0)
+		quad.center_offset = Vector3(0, 0.5, 0)
+		var mi := MeshInstance3D.new()
+		mi.mesh = quad
+		mi.material_override = mats[png]
+		mi.position = Vector3((x1 + x2) / 2.0, g.floor_at(cell), (y1 + y2) / 2.0)
+		if abs(x2 - x1) < abs(y2 - y1):
+			mi.rotation.y = PI / 2.0
+		mi.name = "Door_%d" % int(d["line"])
+		layer.add_child(mi)
+		doors[cell] = mi
+	return layer
 
 
 func grid() -> Grid:

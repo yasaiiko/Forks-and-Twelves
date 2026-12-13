@@ -8,6 +8,7 @@ signal attack_requested
 signal item_requested
 signal block_requested
 signal wait_requested
+signal door_bumped(cell: Vector2i)
 
 ## Optional occupancy test (monsters): Callable(Vector2i) -> bool.
 var blocked: Callable
@@ -73,7 +74,13 @@ func request(action: String) -> void:
 
 func _move(relative: int) -> void:
 	var dest := grid.try_move(cell, facing, relative)
-	if dest == cell or (blocked.is_valid() and blocked.call(dest)):
+	if dest == cell:
+		var ahead := Grid.neighbor(cell, facing, relative)
+		if grid.is_closed_door(ahead):
+			door_bumped.emit(ahead)
+		_bump(relative)
+		return
+	if blocked.is_valid() and blocked.call(dest):
 		_bump(relative)
 		return
 	cell = dest

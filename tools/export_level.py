@@ -183,6 +183,31 @@ def read_scripts(bsp: bytes):
     return events, [{"op": c[0], "name": OPCODES.get(c[0]), "args": c[1:]} for c in cmds]
 
 
+def read_lines(bsp: bytes):
+    """BSP lines: (x1, y1, x2, y2) in game units, textures, flag bytes."""
+    p = 0x19
+    p += 2 + struct.unpack_from("<H", bsp, p)[0] * 10
+    n = struct.unpack_from("<H", bsp, p)[0]
+    p += 2
+    out = []
+    for i in range(n):
+        r = bsp[p + 10 * i:p + 10 * i + 10]
+        out.append({"x1": r[0] * 8, "y1": r[1] * 8, "x2": r[2] * 8, "y2": r[3] * 8, "tex": r[4],
+                    "flags": list(r[6:10])})
+    return out
+
+
+DOOR_SHADER_BASE = 257  # line texture byte -> shader id (doors use 273-283)
+DOOR_OPS = {"EV_*LINE", "EV_LOCK", "EV_UNLOCK", "EV_TOGGLELOCK"}
+
+
+def door_lines(lines, commands):
+    """Lines that scripts move (EV_*LINE) or lock, plus lines flagged 0x05 (door) in their first flag byte."""
+    ids = {c["args"][0] | (c["args"][1] << 8) for c in commands if c["name"] in DOOR_OPS}
+    ids |= {i for i, ln in enumerate(lines) if ln["flags"][0] == 5}
+    return sorted(i for i in ids if i < len(lines))
+
+
 def read_map_strings(data_root, name, language="English"):
     path = os.path.join(data_root, "strings", language, name + ".bin")
     if not os.path.isfile(path):
@@ -325,6 +350,8 @@ def export(data_root, name, out_root, bank=None, entities=None):
     out = os.path.join(out_root, name)
     os.makedirs(out, exist_ok=True)
 
+    events, commands = read_scripts(bsp)
+    lines = read_lines(bsp)
     surfaces = {}
     for _, polys in chunks:
         for poly in polys:
@@ -382,8 +409,22 @@ def export(data_root, name, out_root, bank=None, entities=None):
             props[str(tid)] = parts
     for t in things:
         t["prop"] = str(t["type"]) in props
-    events, commands = read_scripts(bsp)
-    level = {"name": name, "events": events, "commands": commands, "strings": read_map_strings(data_root, name),
+    # Doors are not in the render geometry: the engine draws a panel on the line with shader 257 + line texture.
+    door_out = []
+    for i in door_lines(lines, commands):
+        ln = lines[i]
+        sid = DOOR_SHADER_BASE + ln["tex"]
+        if sid not in bank.shaders:
+            continue
+        png = f"prop_door_{sid}.png"
+        if not os.path.isfile(os.path.join(out, png)):
+            im = bank.image(bank.shaders[sid][0].texture, bank.shaders[sid][0].palette, True)
+            im.save(os.path.join(out, png))
+            remaster.normal_map(im).save(os.path.join(out, png[:-4] + "_n.png"))
+        mid_x, mid_y = (ln["x1"] + ln["x2"]) / 2, (ln["y1"] + ln["y2"]) / 2
+        door_out.append({"line": i, "row": int(mid_y // 64), "col": int(mid_x // 64), "texture": png,
+                         "x1": ln["x1"], "y1": ln["y1"], "x2": ln["x2"], "y2": ln["y2"]})
+    level = {"name": name, "events": events, "doors": door_out, "commands": commands, "strings": read_map_strings(data_root, name),
              "props": props, "prop_meshes": prop_meshes, "grid": GRID, "tile_size": 64, "tiles": read_tiles(bsp), "spawn": read_spawn(bsp),
              "floor": floor_heights(chunks), "things": things, "materials": materials, "surfaces": mesh}
     with open(os.path.join(out, "level.json"), "w") as f:

@@ -65,6 +65,10 @@ interpreter's 120-case jump table (ARM9 `0x0204E5B8`), listed in `tools/export_l
 | 12–14 | `EV_LOCK` / `EV_UNLOCK` / `EV_TOGGLELOCK` | u16 line index |
 | 42 | `EV_PLAYSOUND` | sound record (music records set the level music) |
 
+Doors are not part of the render geometry: they are BSP lines (flag byte `0x05`, or referenced by `EV_*LINE` /
+lock commands) drawn at runtime with shader `257 + line texture byte` (door textures, shaders 273–283), crossing
+the middle of a walkable tile.
+
 Tile (0, 0) is always solid and holds the level's start-up script. Level exits (`EV_CHANGEMAP`) give the campaign
 graph: m01 → m02 → m03 → m04 → m05 → forge → m06 → m07 → m08, with the hub and the lava caverns as side areas.
 Map strings: `strings/<lang>/map_X.bin`, null-separated; `-` marks hyphenation points, `--` a real hyphen, `|` a

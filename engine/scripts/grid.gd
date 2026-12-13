@@ -42,8 +42,16 @@ func at(cell: Vector2i) -> int:
 	return tiles[cell.x * size + cell.y]
 
 
+## Closed doors block a walkable tile until opened.
+var closed_doors := {}
+
+
 func is_walkable(cell: Vector2i) -> bool:
-	return at(cell) in WALKABLE
+	return at(cell) in WALKABLE and not closed_doors.has(cell)
+
+
+func is_closed_door(cell: Vector2i) -> bool:
+	return closed_doors.has(cell)
 
 
 static func turn(facing: int, amount: int) -> int:

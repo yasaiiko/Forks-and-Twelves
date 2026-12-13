@@ -107,6 +107,7 @@ func _ready() -> void:
 	audio.setup(levels.simplify_path().get_base_dir().path_join("sounds"), map_name, remaster)
 	game.audio = audio
 	game.setup(grid, player, loader.entities, int(options.get("seed", "1")))
+	game.register_doors(loader.doors)
 	if not options.has("map") and not title_mode:
 		Session.restore(game)
 		Session.save()
