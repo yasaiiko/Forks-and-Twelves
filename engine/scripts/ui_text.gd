@@ -15,6 +15,10 @@ const BUILT_IN := {
 	"foes": {"English": "Foes", "Spanish": "Enemigos", "French": "Ennemis", "German": "Feinde", "Italian": "Nemici", "Dutch": "Vijanden"},
 	"paused": {"English": "PAUSED", "Spanish": "PAUSA", "French": "PAUSE", "German": "PAUSE", "Italian": "PAUSA", "Dutch": "PAUZE"},
 	"resume": {"English": "Resume", "Spanish": "Reanudar", "French": "Reprendre", "German": "Fortsetzen", "Italian": "Riprendi", "Dutch": "Hervatten"},
+	"fx_poison": {"English": "Poison", "Spanish": "Veneno", "French": "Poison", "German": "Gift", "Italian": "Veleno", "Dutch": "Gif"},
+	"fx_stun": {"English": "Stun", "Spanish": "Aturdido", "French": "Étourdi", "German": "Betäubt", "Italian": "Stordito", "Dutch": "Verdoofd"},
+	"fx_petrify": {"English": "Petrified", "Spanish": "Petrificado", "French": "Pétrifié", "German": "Versteinert", "Italian": "Pietrificato", "Dutch": "Versteend"},
+	"fx_drain_life": {"English": "Drain", "Spanish": "Drenado", "French": "Drain", "German": "Entzug", "Italian": "Drenato", "Dutch": "Leeggezogen"},
 	"you_died": {"English": "YOU DIED", "Spanish": "HAS MUERTO", "French": "VOUS ÊTES MORT", "German": "DU BIST TOT", "Italian": "SEI MORTO", "Dutch": "JE BENT DOOD"},
 	"restart_hint": {"English": "Press R / A to return", "Spanish": "Pulsa R / A para volver", "French": "Appuyez sur R / A pour revenir", "German": "R / A drücken zum Zurückkehren", "Italian": "Premi R / A per tornare", "Dutch": "Druk op R / A om terug te gaan"},
 }
@@ -129,6 +133,13 @@ static func item_desc(english_name: String) -> String:
 		return ""
 	var lst: Array = table.get(language, en)
 	return ScriptVM.clean(str(lst[i + 1])).replace("\\n", " ").replace("\\%", "%") if i + 1 < lst.size() else ""
+
+
+## Effect names: potions and ale by their item names, negative effects from this table.
+static func effect(name: String) -> String:
+	if BUILT_IN.has("fx_" + name):
+		return t("fx_" + name)
+	return item(name)
 
 
 static func menu(index: int) -> String:

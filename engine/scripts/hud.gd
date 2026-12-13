@@ -407,7 +407,7 @@ func toggle_tool_belt(game) -> void:
 func update_effects(listing: Array) -> void:
 	var lines: Array[String] = []
 	for e in listing:
-		lines.append("%s  %d" % [UiText.item(str(e["name"])), int(e["turns"])])
+		lines.append("%s  %d" % [UiText.effect(str(e["name"])), int(e["turns"])])
 	_effects_label.text = "\n".join(lines)
 
 

@@ -54,8 +54,8 @@ from start to finish, with no blockers) comes before **Part B** (the PC upgrade:
 | Melee | Hit / miss / crit, damage numbers, knockback on some weapons | ✅ (values provisional) |
 | Original numbers | Weapon base damage, accuracy, ideal range; monster health, damage, XP | ❌ not located yet (ROADMAP 4.3) |
 | Ranged | Crossbow family uses bolts; range and "out of range"; ammo messages (3, 2, 1 shots left) | 🟡 |
-| Status effects | Poisoned, drained, paralysed (stun), petrified, intimidated (flee), panicked; Remedy clears and protects | ❌ |
-| Monster actions | Slam (heavy, telegraphed), Major Heal, raise dead, devour corpse, disappear, flee, dodge, steal (Filch) | 🟡 heavy attacks only |
+| Status effects | Poisoned, drained, paralysed (stun), petrified, intimidated (flee), panicked; Remedy clears and protects | 🟡 poison, drain, fear/flee, remedy ✅; paralysis, petrify ❌ |
+| Monster actions | Slam (heavy, telegraphed), Major Heal, raise dead, devour corpse, disappear, flee, dodge, steal (Filch) | 🟡 heavy attacks, poison (spiders, centipedes), drain (wraiths), Major Heal (casters), dodge (shadows, assassins), flee (rats) ✅; raise dead, devour, disappear ❌ |
 | Gibbing corpses | Corpses can be destroyed (statistics count) | ❌ |
 | Death | Monsters drop gold and items | 🟡 |
 
@@ -86,7 +86,7 @@ work from a key; no rune input, no learning order.
 |---|---|---|
 | Potions | Health +40; Large Health +80; Strength +10 (30); Accuracy +10 (30); Defense +10 (30); Haste: two actions per turn (10); Remedy: clears and resists de-buffs (5); Troll's Blood +5 health per turn (30); Champion's Brew +15 to all (30); Avoidance: nullifies the next 4 attacks (30); Invisibility until you attack or are hurt (10); Parasitic Brew: drain life (20) | ✅ all effects (strength/defense as % of damage, provisional scale); drain heals half the damage (provisional) |
 | Ale | Elven Ale (15: str +5, def +5, acc −7); Dwarven Ale (30: +10, +10, −15); Sarbok's Brew (30: +40, +40, −60); drunk turns counted | ✅ effects; drunk-turn statistic ❌ |
-| Rings (one worn) | Strength +25 %, Accuracy +25 %, Defense +25 %, Regeneration +2/turn, Force (12 % knockback on hit), Fortitude (max health +50 %), Intimidation (12 % fear 3–5 turns), Sarbok's Ring (permanently drunk) , Family Ring (story) | ✅ one ring worn from the tool belt; Force and Intimidation procs ❌ |
+| Rings (one worn) | Strength +25 %, Accuracy +25 %, Defense +25 %, Regeneration +2/turn, Force (12 % knockback on hit), Fortitude (max health +50 %), Intimidation (12 % fear 3–5 turns), Sarbok's Ring (permanently drunk) , Family Ring (story) | ✅ one ring worn from the tool belt; Force knockback and Intimidation fear procs |
 | Armor | Leather, Chainmail, Elven Mail, Dragonscale: **deflection** (max damage stopped per hit) and **durability** (hits before it stops working); Armor Kit repairs 75; "armor low" warning | ✅ model and kit; values per armor provisional |
 | Food | Roasting Meat, Hunk of Meat: instant health | ✅ |
 | Gaya's Egg | Full health and armor, fire resistance, stronger attacks | ❌ |

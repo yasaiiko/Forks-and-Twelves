@@ -21,6 +21,18 @@ const FAMILY := {
 	13: [50, 12, 70],  # lava dweller
 }
 const BOSS := [140, 16, 80]
+## Monster abilities by family, from the original combat messages (Poisoned!, Drained!, %1 is healed!,
+## %1 dodged!, %1 flees!). Chances and amounts provisional.
+const POISON := {3: [0.25, 3, 5], 12: [0.2, 2, 4]}  # family: [chance, damage per turn, turns]
+const DRAIN_FAMILIES := [11]          # wraiths heal by the damage they deal
+const HEAL_FAMILIES := [8]            # conjurers, necromancers: Major Heal when hurt
+const HEAL_FRACTION := 0.4
+const HEAL_COOLDOWN := 5
+const DODGE := {5: 0.2, 10: 0.25}     # shadows, assassins
+const FLEE_FAMILIES := [1]            # rats run when badly hurt
+const FLEE_BELOW := 0.25
+## Rings: Force (knockback 12 %), Intimidation (fear 3-5 turns, 12 %).
+const RING_PROC := 0.12
 const TIER_HEALTH := [1.0, 1.8, 3.0]
 const TIER_DAMAGE := [1.0, 1.6, 2.4]
 

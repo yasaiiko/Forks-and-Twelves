@@ -7,6 +7,7 @@ extends Node3D
 ##   --screenshot=<png path>  render a few frames, save a screenshot and quit
 ##   --classic                original DS look (no dynamic lights, unshaded)
 ##   --autoplay=<keys>        scripted actions before the screenshot (see _autoplay)
+##   --log                    print every game message (automated checks)
 ##   --vm-pose=<name>         freeze the first-person weapon in a pose (wind, strike, guard) for captures
 ##   --seed=<n>               combat random seed
 ##   --quality=<low|medium|high|ultra>   graphics preset (default: high)
@@ -136,6 +137,7 @@ func _ready() -> void:
 		get_tree().reload_current_scene())
 	game.setup(grid, player, loader.entities, int(options.get("seed", "1")))
 	game_hud.target_provider = game.target_info
+	game.echo_log = options.has("log")
 	game.register_doors(loader.doors, loader.data.get("doors", []), loader.data.get("commands", []))
 	if not options.has("map") and not title_mode:
 		Session.restore(game)

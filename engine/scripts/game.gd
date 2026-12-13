@@ -100,7 +100,8 @@ func setup(level_grid: Grid, p: GridPlayer, entities: Array, seed_value: int = 1
 			var hidden := (int(t.get("flags", 0)) & FLAG_HIDDEN) != 0
 			var rec := {"name": str(t.get("name", "Monster")), "stats": stats, "sprite": e["sprite"],
 					"cell": cell, "awake": false, "alive": not hidden, "hidden": hidden,
-					"heavy": GameRules.is_heavy(sub), "winding": false, "stunned": 0, "family": sub}
+					"heavy": GameRules.is_heavy(sub), "winding": false, "stunned": 0, "family": sub,
+					"fear": 0, "heal_cd": 0, "fled": false}
 			e["monster"] = rec
 			if not monsters.has(cell) or not monsters[cell]["alive"]:
 				monsters[cell] = rec
@@ -309,6 +310,10 @@ func _strike(m: Dictionary) -> void:
 	effects.break_invisibility()  # attacking reveals you
 	var where: Vector3 = m["sprite"].position
 	var sneak: bool = not m["awake"]
+	var fam: int = int(m.get("family", -1))
+	if r["hit"] and m["awake"] and GameRules.DODGE.has(fam) and rng.randf() < float(GameRules.DODGE[fam]):
+		r["hit"] = false
+		_say(UiText.code(100, "%1 dodged!").replace("%1", UiText.item(m["name"])))
 	if r["hit"]:
 		r["damage"] = GameRules.outgoing_damage(r["damage"], stamina, m["awake"])
 	if stamina < GameRules.STAMINA_ATTACK:
@@ -324,6 +329,11 @@ func _strike(m: Dictionary) -> void:
 		m["stats"]["health"] -= r["damage"]
 		if effects.has_flag("drain"):
 			health = min(max_health, health + max(1, int(r["damage"]) / 2))  # Parasitic Brew (half, provisional)
+		if m["stats"]["health"] > 0 and ring == "Ring of Intimidation" and rng.randf() < GameRules.RING_PROC:
+			m["fear"] = rng.randi_range(3, 5)
+			_say(UiText.code(116, "%1 is intimidated!").replace("%1", UiText.item(m["name"])))
+		if m["stats"]["health"] > 0 and ring == "Ring of Force" and rng.randf() < GameRules.RING_PROC:
+			_knock_back(m)
 		_sfx("hit", where)
 		_damage_number(where, r["damage"], Color(1.0, 0.95, 0.5) if not r["crit"] else Color(1.0, 0.5, 0.2))
 		_hit_tint(m["sprite"])
@@ -484,7 +494,7 @@ func _tick_effects() -> void:
 		health = max(1, health - int(res["damage"]))
 		_say(UiText.code(183, "Poison deals %d damage!").replace("%1", str(res["damage"])))
 	for name in res["expired"]:
-		_say(UiText.msg("effect_over", [UiText.item(str(name))]))
+		_say(UiText.msg("effect_over", [UiText.effect(str(name))]))
 	if hud and hud.has_method("update_effects"):
 		hud.update_effects(effects.listing())
 
@@ -803,6 +813,13 @@ func _monsters_act() -> void:
 		if m["stunned"] > 0:
 			m["stunned"] -= 1
 			continue
+		if _monster_special(m):
+			continue
+		if m["fear"] > 0 or (int(m["family"]) in GameRules.FLEE_FAMILIES
+				and float(m["stats"]["health"]) < GameRules.FLEE_BELOW * float(m["stats"]["max_health"])):
+			m["fear"] = max(0, int(m["fear"]) - 1)
+			_flee(m, dist)
+			continue
 		if d == 1:
 			if m["heavy"] and not m["winding"]:
 				# Telegraph: wind up this turn, strike next turn.
@@ -830,6 +847,53 @@ func _monsters_act() -> void:
 			var sp = m["sprite"]
 			var target := Grid.cell_to_world(best, grid.floor_at(best))
 			sp.create_tween().tween_property(sp, "position", target, MONSTER_STEP_TIME)
+
+
+## Casters' Major Heal when badly hurt. Returns true when it used the monster's turn.
+func _monster_special(m: Dictionary) -> bool:
+	m["heal_cd"] = max(0, int(m["heal_cd"]) - 1)
+	var st: Dictionary = m["stats"]
+	if int(m["family"]) in GameRules.HEAL_FAMILIES and int(m["heal_cd"]) == 0 \
+			and float(st["health"]) < 0.5 * float(st["max_health"]):
+		st["health"] = min(int(st["max_health"]), int(st["health"]) + int(GameRules.HEAL_FRACTION * float(st["max_health"])))
+		m["heal_cd"] = GameRules.HEAL_COOLDOWN
+		_say(UiText.code(152, "%1 is healed!").replace("%1", UiText.item(m["name"])))
+		_flash(m["sprite"], FRAME_ATTACK[0])
+		return true
+	return false
+
+
+## Fleeing monsters (fear, badly hurt rats) step to the free neighbour farthest from the player.
+func _flee(m: Dictionary, dist: Dictionary) -> void:
+	if not m["fled"]:
+		m["fled"] = true
+		_say(UiText.code(138, "%1 flees!").replace("%1", UiText.item(m["name"])))
+	var cell: Vector2i = m["cell"]
+	var best := cell
+	var best_d: int = dist.get(cell, 0)
+	for i in 4:
+		var c: Vector2i = cell + Grid.DIRS[i]
+		if dist.get(c, -1) > best_d and not is_occupied(c) and not breakables.has(c) and c != player.cell \
+				and grid.can_step(cell, i):
+			best = c
+			best_d = dist[c]
+	if best != cell:
+		monsters.erase(cell)
+		m["cell"] = best
+		monsters[best] = m
+		var sp = m["sprite"]
+		sp.create_tween().tween_property(sp, "position", Grid.cell_to_world(best, grid.floor_at(best)), MONSTER_STEP_TIME)
+
+
+## Ring of Force: push the monster one tile away from the player.
+func _knock_back(m: Dictionary) -> void:
+	var dest: Vector2i = m["cell"] + Grid.DIRS[player.facing]
+	if grid.can_step(m["cell"], player.facing) and not is_occupied(dest) and not breakables.has(dest):
+		monsters.erase(m["cell"])
+		m["cell"] = dest
+		monsters[dest] = m
+		var sp = m["sprite"]
+		sp.create_tween().tween_property(sp, "position", Grid.cell_to_world(dest, grid.floor_at(dest)), 0.15)
 
 
 func _monster_attack(m: Dictionary) -> void:
@@ -873,6 +937,15 @@ func _monster_attack(m: Dictionary) -> void:
 		_say(UiText.msg("blocked"))
 	health -= r["damage"]
 	effects.break_invisibility()  # being hurt reveals you
+	var mf: int = int(m.get("family", -1))
+	if GameRules.POISON.has(mf) and rng.randf() < float(GameRules.POISON[mf][0]):
+		if effects.add_negative("poison", int(GameRules.POISON[mf][2]), int(GameRules.POISON[mf][1])):
+			_say(UiText.code(108, "Poisoned!"))
+		else:
+			_say(UiText.code(107, "Poison resisted!"))
+	if mf in GameRules.DRAIN_FAMILIES:
+		m["stats"]["health"] = min(int(m["stats"]["max_health"]), int(m["stats"]["health"]) + int(r["damage"]))
+		_say(UiText.code(110, "Drained!"))
 	_sfx("player_hurt")
 	_say(UiText.msg("monster_hit", [UiText.item(m["name"]), r["damage"]]))
 	player.hurt()
@@ -1018,7 +1091,12 @@ func _heal(amount: int, what: String) -> void:
 	_say(UiText.msg("healed", [UiText.item(what), health - before]))
 
 
+var echo_log := false  # --log: print every message (automated checks)
+
+
 func _say(text: String) -> void:
+	if echo_log:
+		print("LOG: ", text)
 	message.emit(text)
 	if hud:
 		hud.log_message(text)

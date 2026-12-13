@@ -362,7 +362,7 @@ func _draw() -> void:
 		draw_string(tf, Vector2(box.position.x, ey), UiText.msg("effects"), HORIZONTAL_ALIGNMENT_LEFT, -1, int(17 * u), _gold)
 		for k in min(listing.size(), 4):
 			var eff: Dictionary = listing[k]
-			draw_string(f, Vector2(box.position.x, ey + (24 + k * 21) * u), "%s · %s" % [UiText.item(str(eff["name"])),
+			draw_string(f, Vector2(box.position.x, ey + (24 + k * 21) * u), "%s · %s" % [UiText.effect(str(eff["name"])),
 					UiText.msg("turns_left", [int(eff["turns"])])], HORIZONTAL_ALIGNMENT_LEFT, box.size.x, int(16 * u),
 					Color(0.85, 0.9, 1.0))
 	draw_string(f, Vector2(p.position.x, p.position.y + 34 * u), UiText.msg("belt_hint"), HORIZONTAL_ALIGNMENT_CENTER,
