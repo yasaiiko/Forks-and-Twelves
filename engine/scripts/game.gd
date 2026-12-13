@@ -25,6 +25,11 @@ var gold := 0
 var effects := Effects.new()
 var armor := ""  # worn armor (the best carried)
 var armor_durability := 0
+var level := 1
+var xp := 0
+var level_str := 0  # level-up bonuses, in the same points as potions
+var level_def := 0
+var level_acc := 0
 var ring := ""  # the one ring worn ("" = none), as the original's Rings menu
 var _haste_free := false  # Potion of Haste: every second action is free (monsters do not act)
 var secrets := 0
@@ -265,13 +270,13 @@ func player_attack() -> void:
 
 
 func _strike(m: Dictionary) -> void:
-	var acc_bonus: int = (GameRules.RING_ACCURACY if ring == "Ring of Accuracy" else 0) + effects.accuracy()
+	var acc_bonus: int = (GameRules.RING_ACCURACY if ring == "Ring of Accuracy" else 0) + effects.accuracy() + level_acc
 	var r := GameRules.weapon_damage(rng, weapon, acc_bonus)
 	if ring == "Ring of Strength" and r["hit"]:
 		r["damage"] = int(round(r["damage"] * GameRules.RING_STRENGTH))
-	if r["hit"] and effects.strength() != 0:
-		# Potions and ale: +N strength = +N % damage (provisional scale).
-		r["damage"] = max(1, int(round(r["damage"] * (1.0 + effects.strength() / 100.0))))
+	if r["hit"] and effects.strength() + level_str != 0:
+		# Potions, ale and levels: +N strength = +N % damage (provisional scale).
+		r["damage"] = max(1, int(round(r["damage"] * (1.0 + (effects.strength() + level_str) / 100.0))))
 	effects.break_invisibility()  # attacking reveals you
 	var where: Vector3 = m["sprite"].position
 	var sneak: bool = not m["awake"]
@@ -664,7 +669,8 @@ func _end_player_turn() -> void:
 	if not _cast_this_turn:
 		wand_energy = min(GameRules.WAND_MAX, wand_energy + GameRules.WAND_REGEN)
 	_cast_this_turn = false
-	max_health = int(GameRules.PLAYER_HEALTH * (GameRules.RING_FORTITUDE if ring == "Ring of Fortitude" else 1.0))
+	max_health = int((GameRules.PLAYER_HEALTH + (level - 1) * GameRules.LEVEL_UP_HEALTH)
+			* (GameRules.RING_FORTITUDE if ring == "Ring of Fortitude" else 1.0))
 	if ring == "Ring of Regeneration" and not dead:
 		health = min(max_health, health + GameRules.RING_REGEN)
 	_tick_effects()
@@ -744,7 +750,7 @@ func _monster_attack(m: Dictionary) -> void:
 	var reduction := 0.0
 	if ring == "Ring of Defense":
 		reduction = 1.0 - GameRules.RING_DEFENSE
-	reduction = clampf(1.0 - (1.0 - reduction) * (1.0 - effects.defense() / 100.0), 0.0, 0.9)
+	reduction = clampf(1.0 - (1.0 - reduction) * (1.0 - (effects.defense() + level_def) / 100.0), 0.0, 0.9)
 	r["damage"] = max(1, int(round(r["damage"] * (1.0 - reduction))))
 	# Armor: deflects up to its deflection per hit while it has durability left (one point per hit).
 	if armor != "" and armor_durability > 0:
@@ -778,11 +784,30 @@ func _kill(m: Dictionary) -> void:
 	sp.frame = min(FRAME_CORPSE, sp.hframes - 1)
 	_say(UiText.msg("killed", [UiText.item(m["name"])]))
 	_sfx("monster_death", sp.position)
+	gain_xp(GameRules.monster_xp(m["stats"]))
 	if monsters_alive() == 0:
 		cleared = true
 		if hud:
 			hud.show_banner(UiText.msg("level_cleared"), UiText.msg("all_defeated", [_monster_total]))
 		level_cleared.emit()
+		gain_xp(GameRules.CLEAR_BONUS_XP)
+
+
+## Experience: LEVEL UP raises max health, strength, defense and accuracy.
+func gain_xp(amount: int) -> void:
+	xp += amount
+	_say(UiText.code(187, "Gained %1 XP!").replace("%1", str(amount)))
+	while xp >= GameRules.xp_for_next(level):
+		level += 1
+		max_health += GameRules.LEVEL_UP_HEALTH
+		health = min(max_health, health + GameRules.LEVEL_UP_HEALTH)
+		level_str += GameRules.LEVEL_UP_STAT
+		level_def += GameRules.LEVEL_UP_STAT
+		level_acc += GameRules.LEVEL_UP_STAT
+		_sfx("secret")
+		if hud:
+			hud.show_banner(UiText.code(188, "LEVEL UP!"), "%s +%d" % [UiText.menu(151).trim_suffix(":"), GameRules.LEVEL_UP_HEALTH])
+	_refresh_hud()
 
 
 ## Floating damage number above a monster (or the player) that rises and fades.
@@ -808,9 +833,13 @@ func _damage_number(at: Vector3, amount: int, color := Color(1.0, 0.85, 0.3)) ->
 func _hit_tint(sp) -> void:
 	if sp == null:
 		return
-	sp.modulate = Color(1.0, 0.35, 0.3) if sp is Sprite3D else sp.modulate
 	if sp is Sprite3D:
+		sp.modulate = Color(1.0, 0.35, 0.3)
 		sp.create_tween().tween_property(sp, "modulate", Color.WHITE, 0.25)
+	elif sp is GeometryInstance3D:
+		sp.set_instance_shader_parameter("tint", Vector3(1.0, 0.35, 0.3))
+		sp.create_tween().tween_method(func(v: Vector3): sp.set_instance_shader_parameter("tint", v),
+				Vector3(1.0, 0.35, 0.3), Vector3.ONE, 0.25)
 
 
 func _flash(sp, frame: int) -> void:
@@ -887,6 +916,7 @@ func _say(text: String) -> void:
 
 func _refresh_hud() -> void:
 	if hud:
+		hud.progress_text = "%s %d · XP %d/%d" % [UiText.menu(157).trim_suffix(":"), level, xp, GameRules.xp_for_next(level)]
 		hud.update_stats(health, max_health, gold, potions, large_potions, kills, monsters_alive())
 		hud.set_stamina(stamina, GameRules.STAMINA_MAX)
 		if hud.has_method("set_armor"):

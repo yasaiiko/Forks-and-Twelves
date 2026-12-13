@@ -70,6 +70,22 @@ const POTION_HEAL := 40
 const LARGE_POTION_HEAL := 80
 
 
+## Experience (original: XP per kill, bonus XP for 100 % secrets / monsters, LEVEL UP raising max health, defense,
+## strength and accuracy). Amounts provisional until the original tables are found (ROADMAP 4.3).
+const LEVEL_UP_HEALTH := 10
+const LEVEL_UP_STAT := 2  # strength / defense / accuracy points (+N % as with potions)
+const CLEAR_BONUS_XP := 50
+
+
+static func monster_xp(stats: Dictionary) -> int:
+	return int(stats.get("max_health", 10)) / 2 + int(stats.get("damage", 2))
+
+
+## Total XP needed to reach `level` + 1.
+static func xp_for_next(level: int) -> int:
+	return int(round(60.0 * pow(level, 1.6)))
+
+
 static func monster_stats(subtype: int, tier: int) -> Dictionary:
 	var base: Array = FAMILY.get(subtype, BOSS)
 	tier = clampi(tier, 0, 2)

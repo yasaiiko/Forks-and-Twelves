@@ -18,6 +18,8 @@ var fired := {}
 var ring := ""
 var effects := {}
 var armor_durability := -1  # -1: fresh armor
+## Experience: [level, xp, str, def, acc].
+var progress: Array = [1, 0, 0, 0, 0]
 
 
 func fired_for(map_name: String) -> Dictionary:
@@ -60,6 +62,7 @@ func new_campaign() -> void:
 	ring = ""
 	effects = {}
 	armor_durability = -1
+	progress = [1, 0, 0, 0, 0]
 
 
 func store(game) -> void:
@@ -73,6 +76,7 @@ func store(game) -> void:
 	ring = game.ring
 	effects = game.effects.to_dict()
 	armor_durability = game.armor_durability
+	progress = [game.level, game.xp, game.level_str, game.level_def, game.level_acc]
 
 
 func restore(game) -> void:
@@ -85,6 +89,11 @@ func restore(game) -> void:
 	game.ring = ring
 	game.effects.from_dict(effects)
 	game.update_armor()
+	game.level = int(progress[0])
+	game.xp = int(progress[1])
+	game.level_str = int(progress[2])
+	game.level_def = int(progress[3])
+	game.level_acc = int(progress[4])
 	if armor_durability >= 0:
 		game.armor_durability = min(armor_durability, game.armor_max())
 	if not game.inventory.has("Wand"):  # a save from before the starting kit existed
@@ -105,7 +114,7 @@ func save() -> void:
 	f.store_string(JSON.stringify({"next_map": next_map, "level_index": level_index, "health": health, "max_health": max_health,
 			"gold": gold, "potions": potions, "large_potions": large_potions, "kills": kills,
 			"inventory": inventory, "fired": fired, "ring": ring, "effects": effects,
-			"armor_durability": armor_durability}))
+			"armor_durability": armor_durability, "progress": progress}))
 
 
 func load_save() -> bool:
@@ -129,4 +138,5 @@ func load_save() -> bool:
 	ring = str(data.get("ring", ""))
 	effects = data.get("effects", {})
 	armor_durability = int(data.get("armor_durability", -1))
+	progress = data.get("progress", [1, 0, 0, 0, 0])
 	return true

@@ -7,6 +7,7 @@ uniform sampler2D normal_tex : hint_normal, filter_linear_mipmap;
 uniform float frames = 1.0;
 uniform float normal_strength = 0.8;
 instance uniform float frame = 0.0;
+instance uniform vec3 tint = vec3(1.0);  // hit flash (Game._hit_tint)
 
 void vertex() {
 	// Fixed-Y billboard (same as StandardMaterial3D BILLBOARD_FIXED_Y).
@@ -21,7 +22,7 @@ void vertex() {
 void fragment() {
 	vec2 uv = vec2((UV.x + frame) / frames, UV.y);
 	vec4 c = texture(albedo_tex, uv);
-	ALBEDO = c.rgb;
+	ALBEDO = c.rgb * tint;
 	ALPHA = c.a;
 	NORMAL_MAP = texture(normal_tex, uv).rgb;
 	NORMAL_MAP_DEPTH = normal_strength;

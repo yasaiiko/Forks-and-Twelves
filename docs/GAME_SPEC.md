@@ -43,7 +43,7 @@ from start to finish, with no blockers) comes before **Part B** (the PC upgrade:
 | Movement | Grid steps forward/back, strafe left/right, turn 90° | ✅ (plus free mouselook) |
 | Turn-based | Every action takes one turn; monsters act after the player | ✅ |
 | Health, armor, gold | Heart with the health number and shield with the armor durability (top screen), wand box with Ellon, enemy name plate and bar | ✅ original art (tools/ui_assets.py) |
-| Experience and levels | XP per kill, bonus XP for 100 % secrets and 100 % monsters per level; LEVEL UP raises max health, defense, strength, accuracy | ❌ |
+| Experience and levels | XP per kill, bonus XP for 100 % secrets and 100 % monsters per level; LEVEL UP raises max health, defense, strength, accuracy | ✅ kills, level cleared bonus, level-up stats (amounts provisional); 100 % secrets bonus ❌ |
 | Stats | Strength (damage dealt), Accuracy (hit and crit chance), Defense (damage received), Avoidance | 🟡 fixed values |
 | Collision | Tile grid plus wall lines (pillars, diagonal corners) | ✅ |
 

@@ -30,6 +30,8 @@ var _belt: ToolBelt
 var _effects_label: Label
 var _ds: DsHud
 var _vitals: PanelContainer
+## "Level N · XP a/b", set by Game before update_stats.
+var progress_text := ""
 var dialog_font: FontFile
 ## Returns {"name", "ratio"} for the monster in front, or {} (set by main to Game.target_info).
 var target_provider: Callable
@@ -309,6 +311,8 @@ func update_stats(health: int, max_health: int, gold: int, potions: int, large: 
 	_health_label.text = "%s  %d / %d" % [UiText.t("health", "Health"), health, max_health]
 	_stats.text = "%s %d   ·   %s %d + %d   ·   %s %d   ·   %s %d" % [UiText.t("gold", "Gold"), gold,
 			UiText.t("potions", "Potions"), potions, large, UiText.t("kills"), kills, UiText.t("foes"), alive]
+	if progress_text != "":
+		_stats.text = progress_text + "   ·   " + _stats.text
 
 
 ## Second bar: stamina (green). The wand energy bar arrives with spells.

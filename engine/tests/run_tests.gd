@@ -20,8 +20,9 @@ func _initialize() -> void:
 	test_required_item()
 	test_rune_lock()
 	test_effects()
+	test_xp_curve()
 	# A script error aborts a test silently, so also require every check to have run.
-	var expected := 35 + (0 if skipped_levels else 10)
+	var expected := 37 + (0 if skipped_levels else 10)
 	if passed + failures != expected:
 		failures += 1
 		printerr("FAIL: %d of %d checks ran (script error?)" % [passed + failures - 1, expected])
@@ -272,3 +273,10 @@ func test_effects() -> void:
 	var q := Effects.new()
 	q.from_dict(e.to_dict())
 	check(q.to_dict() == e.to_dict(), "effects survive a save")
+
+
+## Experience curve: increasing, and a first level reachable with a handful of kills.
+func test_xp_curve() -> void:
+	check(GameRules.xp_for_next(1) < GameRules.xp_for_next(2) and GameRules.xp_for_next(2) < GameRules.xp_for_next(5), "xp curve grows")
+	var orc := GameRules.monster_stats(0, 0)
+	check(GameRules.xp_for_next(1) / max(1, GameRules.monster_xp(orc)) <= 8, "level 2 within ~8 weak kills")
