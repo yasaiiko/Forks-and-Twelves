@@ -42,6 +42,25 @@ HUD = {
 }
 WEAPONS = {"sword": 210, "flaming_sword": 211, "wand": 209, "war_hammer": 218}
 ELLON_SHAPES = {"ellon_0": 42, "ellon_1": 43, "ellon_2": 44}
+# Tool belt (DS bottom screen): UI shape -> name, with a crop box for the weapon icon strip (shape 2).
+BELT_SHAPES = {
+    "icon_wand": (2, (0, 0, 26, 25)), "icon_sword": (2, (0, 25, 26, 52)), "icon_flaming_sword": (2, (0, 52, 26, 77)),
+    "icon_vorpal_sword": (2, (0, 77, 26, 104)), "icon_crossbow": (2, (0, 104, 26, 130)),
+    "icon_heavy_crossbow": (2, (0, 130, 26, 156)), "icon_war_hammer": (2, (0, 200, 26, 228)),
+    "icon_potion": (20, None), "icon_large_potion": (21, None), "icon_scroll": (109, None), "icon_ring": (123, None),
+    "dpad_down": (258, None),
+    "spell_fire": (300, None), "spell_force": (302, None), "spell_lightning": (304, None), "spell_stun": (306, None),
+}
+# The USE medallion per language (shapes 324-329, in the game's language order).
+USE_SHAPES = {"Dutch": 324, "English": 325, "French": 326, "German": 327, "Italian": 328, "Spanish": 329}
+
+
+def _drop_junk(im: Image.Image) -> Image.Image:
+    """UI shapes often carry a band of junk rows under the art: cut at the first empty row in the lower part."""
+    import numpy as np
+    a = np.asarray(im)[..., 3] > 0
+    empty = [y for y in range(a.shape[0]) if not a[y].any() and y > a.shape[0] * 0.55]
+    return im.crop((0, 0, im.width, empty[0])) if empty else im
 
 
 def _pieces(data_root: str) -> dict:
@@ -67,8 +86,27 @@ def _pieces(data_root: str) -> dict:
     if os.path.exists(pmap_path):
         with open(pmap_path) as f:
             pmap = json.load(f)
+        def shape(idx):
+            return ui_shapes.decode(shapes, srng[idx], ui_shapes.palette(pals, prng[pmap[idx]])).convert("RGBA")
+
         for name, idx in ELLON_SHAPES.items():
-            out[name] = ui_shapes.decode(shapes, srng[idx], ui_shapes.palette(pals, prng[pmap[idx]])).convert("RGBA")
+            out[name] = shape(idx)
+        for name, (idx, box) in BELT_SHAPES.items():
+            im = shape(idx)
+            im = im.crop(box) if box else _drop_junk(im)
+            bbox = im.getbbox()
+            out[name] = im.crop(bbox) if bbox else im
+        # The D-pad: the clean down arrow (258) turned for the other three; the lit state is brightened.
+        down = out["dpad_down"]
+        turns = {"down": down, "up": down.rotate(180, expand=True), "left": down.rotate(-90, expand=True),
+                 "right": down.rotate(90, expand=True)}
+        for k, im in turns.items():
+            out[f"dpad_{k}"] = im
+            lit = Image.eval(im.convert("RGB"), lambda v: min(255, int(v * 1.45) + 20)).convert("RGBA")
+            lit.putalpha(im.getchannel("A"))
+            out[f"dpad_{k}_lit"] = lit
+        for lang, idx in USE_SHAPES.items():
+            out[f"use_{lang.lower()}"] = shape(idx)
     return out
 
 
@@ -87,10 +125,16 @@ def export(data_root: str, out: str) -> list:
         for name, im in pieces.items():
             src = os.path.join(tmp_out, f"{name}.png")
             up = Image.open(src).convert("RGBA")
-            up.putalpha(im.getchannel("A").resize(up.size, Image.LANCZOS))  # the upscaler drops transparency
-            dst = os.path.join(out, f"{name}_hd.png")
-            up.save(dst)
             os.remove(src)
+            dst = os.path.join(out, f"{name}_hd.png")
+            if up.convert("L").getextrema()[1] < 8 and im.convert("L").getextrema()[1] > 30:
+                # The GPU upscaler sometimes returns black frames: keep the original-size art instead.
+                print(f"warning: upscale of {name} came out black; skipped")
+                if os.path.exists(dst):
+                    os.remove(dst)
+                continue
+            up.putalpha(im.getchannel("A").resize(up.size, Image.LANCZOS))  # the upscaler drops transparency
+            up.save(dst)
             written.append(dst)
     for d in (tmp_in, tmp_out):
         if os.path.isdir(d):
