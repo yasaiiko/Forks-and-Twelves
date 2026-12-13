@@ -34,6 +34,12 @@ Requisitos: Python 3.10+.
 ```sh
 # Desempaqueta tu ROM en gamedata/ (carpeta ignorada por git)
 python tools/unpack.py ruta/a/tu/orcs_elves.nds gamedata
+
+# Exporta la geometría de un nivel a OBJ (Blender, Godot…)
+python tools/mapgeo.py gamedata/data/maps/map_m01 work/map_m01.obj
+
+# Vuelca las texturas a PNG (requiere Pillow)
+python tools/textures.py gamedata/data work/tex
 ```
 
 Versión probada: `ORCS & ELVES`, código de juego `YOEP` (Europa, multi-idioma).
@@ -42,6 +48,8 @@ Versión probada: `ORCS & ELVES`, código de juego `YOEP` (Europa, multi-idioma)
 
 - [Contenido de la ROM](docs/formats/rom.md)
 - [Compresión LZ10](docs/formats/lz10.md)
+- [Mapas](docs/formats/maps.md)
+- [Texturas, paletas y materiales](docs/formats/textures.md)
 
 ## Licencia
 

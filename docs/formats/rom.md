@@ -12,7 +12,7 @@ El sistema de archivos NitroFS tiene 170 archivos. `.lz` = comprimido con [LZ10]
 | Archivo | Descripción |
 |---|---|
 | `entities.bin.lz` | Definiciones de entidades (monstruos, objetos…) |
-| `shaders.bin.lz` | Sin identificar |
+| `shaders.bin.lz` | Índice de texturas, paletas y modelos + bytecode de materiales ([texturas](textures.md)) |
 | `emitters.bin` | Emisores de partículas |
 | `sintable.bin.lz` | Tabla de senos precalculada |
 | `uifont.bin` | Anchos de carácter de la fuente de la UI |
@@ -24,17 +24,17 @@ El sistema de archivos NitroFS tiene 170 archivos. `.lz` = comprimido con [LZ10]
 
 | Archivo | Descripción |
 |---|---|
-| `map_X.bsp` | Árbol BSP / geometría |
-| `map_X.lz` | Datos del mapa (geometría de render, entidades, scripts…) |
+| `map_X.bsp` | BSP, paredes, objetos, eventos y mapa de casillas ([mapas](maps.md)) |
+| `map_X.lz` | Geometría 3D: display lists GX de la DS ([mapas](maps.md)) |
 | `map_X.light` | Iluminación; siempre 3072 bytes |
 
 ## `textures/`
 
 | Archivo | Descripción |
 |---|---|
-| `models.bin.lz` | Modelos / sprites |
+| `models.bin.lz` | Modelos / sprites (display lists GX) |
 | `palettes.bin.lz` | Paletas |
-| `texels.bin` | Datos de texel |
+| `texels.bin` | 431 texturas, cada una comprimida LZ10 |
 
 ## `images/`
 
