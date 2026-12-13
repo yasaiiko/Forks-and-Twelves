@@ -33,6 +33,7 @@ var grid: Grid
 var cell := Vector2i.ZERO
 var facing := 0
 var camera: Camera3D
+var viewmodel: Viewmodel
 
 var _busy := false
 var _queued := ""
@@ -49,11 +50,15 @@ func setup(level_grid: Grid, start: Vector2i, start_facing: int) -> void:
 	camera.near = 0.02
 	camera.far = 64.0
 	add_child(camera)
+	viewmodel = Viewmodel.new()
+	camera.add_child(viewmodel)
 
 
 func _unhandled_input(event: InputEvent) -> void:
 	if event is InputEventMouseMotion and Input.mouse_mode == Input.MOUSE_MODE_CAPTURED and not dead:
 		var k := MOUSE_SENSITIVITY * mouse_scale
+		if viewmodel:
+			viewmodel.add_sway(event.relative)
 		rotation.y -= event.relative.x * k
 		camera.rotation.x = clampf(camera.rotation.x - event.relative.y * k, -MAX_PITCH, MAX_PITCH)
 		facing = facing_from_yaw(rotation.y)
@@ -102,12 +107,16 @@ func _move(relative: int) -> void:
 	last_move_dir = posmod(facing + relative, 4)
 	last_cell = cell
 	cell = dest
+	if viewmodel:
+		viewmodel.step()
 	_animate("position", Grid.cell_to_world(cell, grid.floor_at(cell) + EYE_HEIGHT), STEP_TIME)
 	acted.emit()
 
 
-## Short forward lunge for melee attacks.
+## Melee attack: weapon swing plus a short forward lunge.
 func swing() -> void:
+	if viewmodel:
+		viewmodel.swing()
 	_bump(0)
 
 

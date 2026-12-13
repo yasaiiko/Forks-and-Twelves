@@ -124,3 +124,28 @@ static func dust() -> GPUParticles3D:
 	(quad.material as StandardMaterial3D).blend_mode = BaseMaterial3D.BLEND_MODE_MIX
 	p.draw_pass_1 = quad
 	return p
+
+
+## Bubbles rising inside a potion flask.
+static func bubbles(color := Color(0.9, 0.8, 1.0, 0.8)) -> GPUParticles3D:
+	var p := GPUParticles3D.new()
+	p.name = "Bubbles"
+	p.amount = 14
+	p.lifetime = 1.4
+	p.local_coords = true
+	var pm := ParticleProcessMaterial.new()
+	pm.emission_shape = ParticleProcessMaterial.EMISSION_SHAPE_SPHERE
+	pm.emission_sphere_radius = 0.05
+	pm.direction = Vector3(0, 1, 0)
+	pm.spread = 8.0
+	pm.initial_velocity_min = 0.05
+	pm.initial_velocity_max = 0.12
+	pm.gravity = Vector3(0, 0.05, 0)
+	pm.scale_min = 0.5
+	pm.scale_max = 1.2
+	pm.color = color
+	p.process_material = pm
+	var quad := _particle_mesh(0.018)
+	(quad.material as StandardMaterial3D).blend_mode = BaseMaterial3D.BLEND_MODE_ADD
+	p.draw_pass_1 = quad
+	return p

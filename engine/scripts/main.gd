@@ -151,7 +151,8 @@ func _ready() -> void:
 		# Tile (0, 0) is always solid: it holds the level's start-up script (the introduction in level 1).
 		# Events on the start tile run too.
 		# The start-up script (tile 0,0) triggers the level's opening events itself (EV_TRIGGER).
-		vm.on_enter.call_deferred(Vector2i(0, 0))
+		if not options.has("no-intro"):
+			vm.on_enter.call_deferred(Vector2i(0, 0))
 	game._refresh_hud()
 	if title_mode:
 		_enter_title()

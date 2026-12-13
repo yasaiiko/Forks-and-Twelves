@@ -21,6 +21,9 @@ const LIGHTS := {
 	"Geothermal Vent": [Color(1.0, 0.4, 0.12), 1.5, 3.5],
 }
 
+const POTIONS := ["Health", "Lg. Health", "Strength", "Accuracy", "Defense", "Haste", "Remedy", "Troll's Blood",
+		"Avoidance", "Invisibility", "Parasitic Brew", "Elven Ale", "Dwarven Ale", "Sarbok's Brew"]
+
 ## Flame effects per light source name: [scale, height above the floor in tiles].
 const FLAMES := {"Torchiere": [1.0, 0.72], "Sconce": [0.8, 0.7], "Fire": [2.6, 0.08], "Oven": [2.0, 0.3]}
 
@@ -187,14 +190,33 @@ func _build_things(dir: String, scale: float) -> Node3D:
 			layer.add_child(light)
 			lights.append(light)
 		if props.has(key):
+			var potion := remaster and str(t.get("name", "")) in POTIONS
+			var holder: Node3D = null
+			if potion:
+				# Potions float, turn slowly and bubble so they read as pick-ups.
+				holder = Node3D.new()
+				holder.position = base_pos + Vector3(0, lift, 0)
+				layer.add_child(holder)
+				var bub := Fx.bubbles()
+				bub.position = Vector3(0, 0.12, 0)
+				holder.add_child(bub)
+				var tw := holder.create_tween().set_loops()
+				tw.tween_property(holder, "position:y", holder.position.y + 0.04, 1.2).set_trans(Tween.TRANS_SINE)
+				tw.tween_property(holder, "position:y", holder.position.y, 1.2).set_trans(Tween.TRANS_SINE)
+				var spin := holder.create_tween().set_loops()
+				spin.tween_property(holder, "rotation:y", TAU, 6.0).from(0.0)
+				record["nodes"].append(holder)
 			for part in props[key]:
 				if not prop_cache.has(part):
 					prop_cache[part] = _prop_mesh(dir, data["prop_meshes"][part], scale)
 				var mi := MeshInstance3D.new()
 				mi.mesh = prop_cache[part]
-				mi.position = base_pos + Vector3(0, lift, 0)
-				layer.add_child(mi)
-				record["nodes"].append(mi)
+				if holder:
+					holder.add_child(mi)
+				else:
+					mi.position = base_pos + Vector3(0, lift, 0)
+					layer.add_child(mi)
+					record["nodes"].append(mi)
 			prop_count += 1
 		var info = t.get("sprite")
 		if info == null:

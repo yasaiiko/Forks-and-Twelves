@@ -232,6 +232,7 @@ func player_attack() -> void:
 			_end_player_turn()
 			return
 		_strike(monsters[t])
+		player.swing()
 		_end_player_turn()
 		return
 	var target := Grid.neighbor(player.cell, player.facing, 0)
@@ -288,6 +289,8 @@ func block() -> void:
 		return
 	stamina -= GameRules.STAMINA_BLOCK
 	blocking = true
+	if player.viewmodel:
+		player.viewmodel.guard(true)
 	_say(UiText.msg("guard"))
 	_end_player_turn()
 
@@ -424,6 +427,8 @@ func _on_player_acted() -> void:
 func _end_player_turn() -> void:
 	turn += 1
 	_monsters_act()
+	if blocking and player.viewmodel:
+		player.viewmodel.guard(false)
 	blocking = false
 	stamina = min(GameRules.STAMINA_MAX, stamina + GameRules.STAMINA_REGEN)
 	# The wand regains energy while stowed (not on the turn it was used).
@@ -641,6 +646,8 @@ func _refresh_hud() -> void:
 		hud.set_wand(wand_energy, GameRules.WAND_MAX, label if label != "" else spell)
 		var w: Array = GameRules.WEAPONS.get(weapon, GameRules.WEAPONS["Sword"])
 		hud.set_weapon(weapon, inventory.get(w[3], 0) if w[3] != "" else -1)
+		if player and player.viewmodel:
+			player.viewmodel.set_weapon(weapon)
 
 
 func _process(delta: float) -> void:
