@@ -11,7 +11,7 @@ var _bob := 0.0
 var _busy := false
 
 ## Original art per weapon (tools/viewmodels.py output name). Weapons without located art show nothing.
-const ART := {"Sword": "sword", "Flaming Sword": "sword", "Vorpal Sword": "sword", "War Hammer": "sword"}
+const ART := {"Sword": "sword", "Flaming Sword": "sword_glow", "Vorpal Sword": "sword_glow", "War Hammer": "sword"}
 const GLOW := {"Flaming Sword": Color(1.0, 0.45, 0.1), "Vorpal Sword": Color(0.35, 0.55, 1.0)}
 
 static var _art: Dictionary = {}

@@ -1,7 +1,7 @@
 """Exports the original first-person weapon art from the UI graphics, upscaled for the remaster.
 
 The palette of each UI shape is found by aligning the colors each shape uses with the palette sizes (they follow the
-same order). Shape 31 is the sword.
+same order). Shape 31 is the sword, 32 the same sword with a glow halo.
 
 Usage: python tools/viewmodels.py <gamedata/data> <out_dir>      (e.g. gamedata/viewmodels)
 """
@@ -16,7 +16,8 @@ sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import remaster  # noqa: E402
 import ui_shapes  # noqa: E402
 
-WEAPONS = {"sword": 31}
+# name: (shape, palette or None for the aligned palette). Shape 32 is the sword drawn with a glow halo.
+WEAPONS = {"sword": (31, None), "sword_glow": (32, 31)}
 
 
 def palette_map(shapes, srng, pals, prng):
@@ -77,8 +78,9 @@ def main():
     pmap = palette_map(shapes, srng, pals, prng)
     with open(os.path.join(out, "ui_palette_map.json"), "w") as f:
         json.dump(pmap, f)
-    for name, idx in WEAPONS.items():
-        im = crop_body(ui_shapes.decode(shapes, srng[idx], ui_shapes.palette(pals, prng[pmap[idx]])))
+    for name, (idx, pal) in WEAPONS.items():
+        pal = pmap[idx] if pal is None else pal
+        im = crop_body(ui_shapes.decode(shapes, srng[idx], ui_shapes.palette(pals, prng[pal])))
         # Remove the gold selection outline of the DS interface (2 px).
         im.putalpha(im.getchannel("A").filter(ImageFilter.MinFilter(5)))
         im.save(os.path.join(out, f"{name}.png"))
@@ -92,7 +94,7 @@ def main():
             rgb.putalpha(alpha)
             rgb.save(os.path.join(out, f"{name}_hd.png"))
             remaster.normal_map(rgb.convert("RGB"), remaster.STRENGTH).save(os.path.join(out, f"{name}_hd_n.png"))
-        print(f"{name}: shape {idx}, palette {pmap[idx]}, {im.size}")
+        print(f"{name}: shape {idx}, palette {pal}, {im.size}")
 
 
 if __name__ == "__main__":

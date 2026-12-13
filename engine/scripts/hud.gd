@@ -105,13 +105,14 @@ func _ready() -> void:
 	_log_box = VBoxContainer.new()
 	_log_box.anchor_left = 1.0
 	_log_box.anchor_right = 1.0
-	_log_box.anchor_top = 1.0
-	_log_box.anchor_bottom = 1.0
-	_log_box.offset_left = -760
+	# Top right: the lower right belongs to the first-person weapon.
+	_log_box.anchor_top = 0.0
+	_log_box.anchor_bottom = 0.0
+	_log_box.offset_left = -600
 	_log_box.offset_right = -28
-	_log_box.offset_top = -220
-	_log_box.offset_bottom = -24
-	_log_box.alignment = BoxContainer.ALIGNMENT_END
+	_log_box.offset_top = 24
+	_log_box.offset_bottom = 240
+	_log_box.alignment = BoxContainer.ALIGNMENT_BEGIN
 	_root.add_child(_log_box)
 
 	# Dialog / message box, lower center
@@ -268,7 +269,7 @@ func set_level_name(text: String) -> void:
 
 
 func log_message(text: String) -> void:
-	var l := _label(text, text_font, 21)
+	var l := _label(text, text_font, 18)
 	l.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
 	l.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	_log_box.add_child(l)
