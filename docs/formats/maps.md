@@ -77,6 +77,7 @@ interpreter's 120-case jump table (ARM9 `0x0204E5B8`), listed in `tools/export_l
 | 45 | `EV_WAKEMONSTER` | entity index |
 | 26 / 74 | `EV_GIVEITEM` / `EV_TAKEITEM` | item subtype, item id, amount (entity defs of kind 6/11: 3:2 = crossbow bolts, 1:4 = crossbow, 7:3 = dragonscale armor, 8:x = quest items) |
 | 3 | `EV_TRIGGER` | column, row: runs that tile's events (all commands, including mask-0 subroutines) |
+| 19 / 11 / 20 | `EV_CHANGESTATE` | column, row of a tile: 19 advances its state, 11 sets it to a2, 20 steps it back (20 inferred) |
 | 84 | `EV_AWARDSECRET` | none used (secret found) |
 | 83 | `EV_CRYSTALHEAL` | none (full heal) |
 | 85 | `EV_STEALGOLD` | u16 amount |
@@ -124,3 +125,11 @@ line break.
 | 2 | Sprite / entity tile id ([entities](entities.md)) |
 | 3 | Flags: `0x10` = hidden until a script shows it |
 | 4–5 | u16 parameter (script tag?) |
+
+### Tile states
+
+Byte 7 of every command (`args[6]`) is the tile state it belongs to: 0 = state 0, `1 << (n - 1)` = state n. A tile
+event only runs the commands of its tile's current state, read when the event starts; `EV_CHANGESTATE` moves tiles
+between states. This is how levers jam after one pull and how a counter tile says "2 more levers to go!", then
+"1 more lever to go!" (map_m02). 285 of 286 op-19 targets are tiles with events, 242 of them the tile itself.
+

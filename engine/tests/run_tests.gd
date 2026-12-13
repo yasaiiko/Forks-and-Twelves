@@ -15,8 +15,9 @@ func _initialize() -> void:
 	test_spawn_is_walkable()
 	test_level_loads_all_triangles()
 	test_rules()
+	test_lever_states()
 	# A script error aborts a test silently, so also require every check to have run.
-	var expected := 20 + (0 if skipped_levels else 6)
+	var expected := 20 + (0 if skipped_levels else 9)
 	if passed + failures != expected:
 		failures += 1
 		printerr("FAIL: %d of %d checks ran (script error?)" % [passed + failures - 1, expected])
@@ -129,3 +130,42 @@ func test_rules() -> void:
 		if GameRules.spell_damage(rng3, "Fire", 7) < 20 or GameRules.spell_damage(rng3, "Fire", 0) > 20:
 			best_ok = false
 	check(best_ok, "spells double damage against their best families (fire vs trolls)")
+
+
+class FakeHud:
+	var said: Array[String] = []
+	func show_dialog(_speaker: String, t: String) -> void:
+		said.append(t)
+	func log_message(t: String) -> void:
+		said.append(t)
+
+
+class FakePlayer:
+	func hurt() -> void:
+		pass
+
+
+class FakeGame:
+	var hud := FakeHud.new()
+	var audio = null
+	var player := FakePlayer.new()
+	var entity_list: Array = []
+
+
+## Prison levers (map_m02): the first pull counts down "2 more levers to go!", a second pull says it is jammed.
+func test_lever_states() -> void:
+	if skipped_levels:
+		return
+	var path := ProjectSettings.globalize_path("res://").path_join("../gamedata/levels/map_m02/level.json").simplify_path()
+	var level: Dictionary = JSON.parse_string(FileAccess.get_file_as_string(path))
+	var g := FakeGame.new()
+	var vm := ScriptVM.new()
+	vm.setup(level, g)
+	var lever := Vector2i(19, 16)
+	vm.on_use(lever, 0)
+	var first := "\n".join(g.hud.said)
+	check(first.contains("2 more levers"), "first lever pull counts down: " + first)
+	check(not first.contains("jammed"), "first lever pull is not jammed")
+	g.hud.said.clear()
+	vm.on_use(lever, 0)
+	check("\n".join(g.hud.said).contains("jammed"), "second pull is jammed: " + "\n".join(g.hud.said))

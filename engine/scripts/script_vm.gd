@@ -14,6 +14,9 @@ var strings: Array = []
 var wand_chats: Array = []
 var item_names := {}
 var fired := {}
+## Tile state machine: every command carries a state in byte 7 (args[6]: 0 = state 0, 1 << (n - 1) = state n) and only runs while its tile is in that
+## state; EV_CHANGESTATE moves tiles between states (levers that jam after use, "2 more levers to go").
+var stateful := {}  # Vector2i -> true for tiles that use states (they re-run on every visit instead of once)
 var game  # Game
 var unknown := {}
 var debug := false
@@ -32,6 +35,12 @@ func setup(level: Dictionary, g) -> void:
 		if not events.has(cell):
 			events[cell] = []
 		events[cell].append(e)
+		for i in range(int(e["start"]), int(e["start"]) + int(e["count"])):
+			if i < commands.size() and _cmd_state(commands[i]) != 0:
+				stateful[cell] = true
+	for c in commands:
+		if c["name"] == "EV_CHANGESTATE" and int(c["op"]) in [11, 19, 20]:
+			stateful[Vector2i(int(c["args"][1]), int(c["args"][0]))] = true
 
 
 ## Original strings mark hyphenation points with '-' inside words ("be-long"), use '--' for a real hyphen
@@ -79,6 +88,26 @@ static func matches(c: Dictionary, trigger: int, dir: int) -> bool:
 	return false
 
 
+## Tile states live in `fired` (saved per map by Session) under "state", keyed "row,col".
+func _state(cell: Vector2i) -> int:
+	return int(fired.get("state", {}).get("%d,%d" % [cell.x, cell.y], 0))
+
+
+func _set_state(cell: Vector2i, value: int) -> void:
+	if not fired.has("state"):
+		fired["state"] = {}
+	fired["state"]["%d,%d" % [cell.x, cell.y]] = value
+
+
+static func _cmd_state(c: Dictionary) -> int:
+	var m := int(c["args"][6])
+	var n := 0
+	while m > 0:
+		m >>= 1
+		n += 1
+	return n
+
+
 func has_event(cell: Vector2i) -> bool:
 	return events.has(cell)
 
@@ -88,7 +117,7 @@ func on_use(cell: Vector2i, dir: int) -> void:
 	if not events.has(cell):
 		return
 	for e in events[cell]:
-		if not _run_block(int(e["start"]), int(e["count"]), 0, Trigger.USE, dir):
+		if not _run_block(int(e["start"]), int(e["count"]), 0, Trigger.USE, dir, cell):
 			return
 
 
@@ -98,7 +127,7 @@ func on_leave(cell: Vector2i, dir: int) -> void:
 	if debug:
 		print("script: leave ", cell, " dir ", dir)
 	for e in events[cell]:
-		if not _run_block(int(e["start"]), int(e["count"]), 0, Trigger.LEAVE, dir):
+		if not _run_block(int(e["start"]), int(e["count"]), 0, Trigger.LEAVE, dir, cell):
 			return
 
 
@@ -114,17 +143,18 @@ func on_enter(cell: Vector2i, dir: int = -1) -> void:
 		for i in range(int(e["start"]), int(e["start"]) + int(e["count"])):
 			if i < commands.size() and commands[i]["name"] == "EV_CHANGEMAP":
 				is_exit = true
-		if fired.has(key) and not is_exit:
+		if fired.has(key) and not is_exit and not stateful.has(cell):
 			continue
 		var trigger := Trigger.ALL if dir < 0 else Trigger.ENTER
 		var any := false
+		var st: int = _state(cell)
 		for i in range(int(e["start"]), int(e["start"]) + int(e["count"])):
-			if matches(commands[i], trigger, max(dir, 0)):
+			if matches(commands[i], trigger, max(dir, 0)) and _cmd_state(commands[i]) == st:
 				any = true
 		if not any:
 			continue
 		fired[key] = true
-		if not _run_block(int(e["start"]), int(e["count"]), 0, trigger, max(dir, 0)):
+		if not _run_block(int(e["start"]), int(e["count"]), 0, trigger, max(dir, 0), cell):
 			return
 
 
@@ -139,10 +169,10 @@ func _trigger_tile(cell: Vector2i, depth: int) -> bool:
 		return true
 	for e in events[cell]:
 		var key := "%d" % int(e["id"])
-		if fired.has(key):
+		if fired.has(key) and not stateful.has(cell):
 			continue
 		fired[key] = true
-		if not _run_block(int(e["start"]), int(e["count"]), depth, Trigger.ALL, 0):
+		if not _run_block(int(e["start"]), int(e["count"]), depth, Trigger.ALL, 0, cell):
 			return false
 	return true
 
@@ -152,9 +182,11 @@ var previous_map := ""
 
 
 ## Runs commands [start, start + count). Returns false when execution must stop (level change).
-func _run_block(start: int, count: int, depth: int, trigger: int = Trigger.ALL, dir: int = 0) -> bool:
+func _run_block(start: int, count: int, depth: int, trigger: int = Trigger.ALL, dir: int = 0,
+		cell := Vector2i(-1, -1)) -> bool:
 	if depth > 4:
 		return true
+	var state: int = _state(cell)  # read once: changes apply from the next run
 	var exits: Array = []
 	for i in range(start, min(start + count, commands.size())):
 		if commands[i]["name"] == "EV_CHANGEMAP":
@@ -170,7 +202,7 @@ func _run_block(start: int, count: int, depth: int, trigger: int = Trigger.ALL, 
 		if i >= commands.size():
 			break
 		var c: Dictionary = commands[i]
-		if not matches(c, trigger, dir):
+		if not matches(c, trigger, dir) or _cmd_state(c) != state:
 			continue
 		if chosen >= 0 and c["name"] == "EV_CHANGEMAP" and i != chosen:
 			continue
@@ -235,6 +267,17 @@ func _run(c: Dictionary) -> bool:
 				game.open_line(int(a[0]) | (int(a[1]) << 8))
 		"EV_SCREENSHAKE":
 			game.player.hurt()
+		"EV_CHANGESTATE":
+			var t := Vector2i(int(a[1]), int(a[0]))  # args: column, row
+			match int(c["op"]):
+				19:
+					_set_state(t, _state(t) + 1)
+				11:
+					_set_state(t, int(a[2]))
+				20:
+					_set_state(t, max(0, _state(t) - 1))
+				_:
+					unknown["EV_CHANGESTATE %d" % int(c["op"])] = 1
 		"EV_AWARDSECRET":
 			game.award_secret()
 		"EV_CRYSTALHEAL":
