@@ -1,0 +1,92 @@
+extends SceneTree
+## Headless test runner:  godot --headless --path engine --script res://tests/run_tests.gd
+## Level tests need exported levels in <repo>/gamedata/levels and are skipped otherwise.
+
+var failures := 0
+var passed := 0
+var skipped_levels := false
+
+
+func _initialize() -> void:
+	test_grid_bounds_are_walls()
+	test_turns_wrap()
+	test_moves_and_blocking()
+	test_four_turns_is_identity()
+	test_spawn_is_walkable()
+	test_level_loads_all_triangles()
+	# A script error aborts a test silently, so also require every check to have run.
+	var expected := 9 + (0 if skipped_levels else 6)
+	if passed + failures != expected:
+		failures += 1
+		printerr("FAIL: %d of %d checks ran (script error?)" % [passed + failures - 1, expected])
+	print("%d passed, %d failed" % [passed, failures])
+	quit(1 if failures else 0)
+
+
+func check(cond: bool, label: String) -> void:
+	if cond:
+		passed += 1
+	else:
+		failures += 1
+		printerr("FAIL: ", label)
+
+
+func _corridor() -> Grid:
+	# 4x4 grid: row 1 is an open corridor from col 0 to col 2, everything else is wall.
+	var t := []
+	for i in 16:
+		t.append(5)
+	t[4] = 0
+	t[5] = 0
+	t[6] = 0
+	return Grid.new(t, 4)
+
+
+func test_grid_bounds_are_walls() -> void:
+	var g := _corridor()
+	check(g.at(Vector2i(-1, 0)) == Grid.WALL and g.at(Vector2i(0, 9)) == Grid.WALL, "out of bounds = wall")
+
+
+func test_turns_wrap() -> void:
+	check(Grid.turn(0, -1) == 3 and Grid.turn(3, 1) == 0, "turn wraps")
+
+
+func test_moves_and_blocking() -> void:
+	var g := _corridor()
+	var start := Vector2i(1, 0)
+	check(g.try_move(start, 1, 0) == Vector2i(1, 1), "forward east moves")
+	check(g.try_move(start, 0, 0) == start, "north wall blocks")
+	check(g.try_move(start, 0, 1) == Vector2i(1, 1), "strafe right while facing north moves east")
+	check(g.try_move(Vector2i(1, 2), 1, 0) == Vector2i(1, 2), "corridor end blocks")
+
+
+func test_four_turns_is_identity() -> void:
+	var f := 2
+	for i in 4:
+		f = Grid.turn(f, 1)
+	check(f == 2, "four right turns = identity")
+
+
+func test_spawn_is_walkable() -> void:
+	var g := _corridor()
+	var s := g.default_spawn()
+	check(g.is_walkable(s), "default spawn walkable")
+	check(g.open_facing(Vector2i(1, 0)) == 1, "open facing points down corridor")
+
+
+func test_level_loads_all_triangles() -> void:
+	var levels := ProjectSettings.globalize_path("res://").path_join("../gamedata/levels").simplify_path()
+	if not FileAccess.file_exists(levels.path_join("map_m01/level.json")):
+		print("SKIP level tests: no exported levels")
+		skipped_levels = true
+		return
+	var golden := {"map_test": 324, "map_m01": 16254}
+	for map_name in golden:
+		var loader := LevelLoader.new()
+		var node := loader.load_level(levels, map_name)
+		check(node != null, "%s loads" % map_name)
+		check(loader.triangle_count == golden[map_name], "%s triangle count %d" % [map_name, loader.triangle_count])
+		var g := loader.grid()
+		check(g.is_walkable(g.default_spawn()), "%s spawn walkable" % map_name)
+		if node:
+			node.free()

@@ -1,0 +1,109 @@
+extends Node3D
+## Entry point. Command line options (after `--`):
+##   --data=<levels dir>      default: <repo>/gamedata/levels
+##   --map=<map name>         default: map_m01
+##   --tile=<row>,<col>       start tile (default: automatic)
+##   --facing=<0..3>          start facing (default: longest open corridor)
+##   --screenshot=<png path>  render a few frames, save a screenshot and quit
+
+var options := {}
+var player: GridPlayer
+var hud: Label
+
+
+func _ready() -> void:
+	for arg in OS.get_cmdline_user_args():
+		var kv := arg.trim_prefix("--").split("=", true, 1)
+		options[kv[0]] = kv[1] if kv.size() > 1 else "true"
+	_setup_input()
+
+	var levels := str(options.get("data", ProjectSettings.globalize_path("res://").path_join("../gamedata/levels")))
+	var map_name := str(options.get("map", "map_m01"))
+	var loader := LevelLoader.new()
+	var level := loader.load_level(levels.simplify_path(), map_name)
+	if level == null:
+		_fatal(loader.error)
+		return
+	add_child(level)
+	_setup_environment()
+
+	var grid := loader.grid()
+	var start := grid.default_spawn()
+	if options.has("tile"):
+		var p := str(options["tile"]).split(",")
+		start = Vector2i(int(p[0]), int(p[1]))
+	var facing := int(options["facing"]) if options.has("facing") else grid.open_facing(start)
+	player = GridPlayer.new()
+	player.name = "Player"
+	add_child(player)
+	player.setup(grid, start, facing)
+	player.camera.make_current()
+
+	hud = Label.new()
+	hud.position = Vector2(12, 8)
+	add_child(hud)
+	print("Loaded %s: %d triangles, start %s facing %d" % [map_name, loader.triangle_count, start, facing])
+
+	if options.has("screenshot"):
+		_screenshot(str(options["screenshot"]))
+
+
+func _process(_delta: float) -> void:
+	if hud and player:
+		hud.text = "%s  tile %s  facing %s  %d fps" % [
+			options.get("map", "map_m01"), player.cell, "NESW"[player.facing], Engine.get_frames_per_second()]
+
+
+func _setup_environment() -> void:
+	var env := Environment.new()
+	env.background_mode = Environment.BG_COLOR
+	env.background_color = Color.BLACK
+	env.fog_enabled = true
+	env.fog_mode = Environment.FOG_MODE_DEPTH
+	env.fog_light_color = Color.BLACK
+	env.fog_depth_begin = 4.0
+	env.fog_depth_end = 14.0
+	var we := WorldEnvironment.new()
+	we.environment = env
+	add_child(we)
+
+
+func _setup_input() -> void:
+	# action: [keyboard keys], [gamepad buttons]
+	var binds := {
+		"move_forward": [[KEY_W, KEY_UP], [JOY_BUTTON_DPAD_UP]],
+		"move_back": [[KEY_S, KEY_DOWN], [JOY_BUTTON_DPAD_DOWN]],
+		"strafe_left": [[KEY_A], [JOY_BUTTON_LEFT_SHOULDER]],
+		"strafe_right": [[KEY_D], [JOY_BUTTON_RIGHT_SHOULDER]],
+		"turn_left": [[KEY_Q, KEY_LEFT], [JOY_BUTTON_DPAD_LEFT]],
+		"turn_right": [[KEY_E, KEY_RIGHT], [JOY_BUTTON_DPAD_RIGHT]],
+	}
+	for action in binds:
+		if not InputMap.has_action(action):
+			InputMap.add_action(action)
+		for key in binds[action][0]:
+			var k := InputEventKey.new()
+			k.physical_keycode = key
+			InputMap.action_add_event(action, k)
+		for button in binds[action][1]:
+			var b := InputEventJoypadButton.new()
+			b.button_index = button
+			InputMap.action_add_event(action, b)
+
+
+func _screenshot(path: String) -> void:
+	for i in 5:
+		await RenderingServer.frame_post_draw
+	get_viewport().get_texture().get_image().save_png(path)
+	print("Screenshot saved: ", path)
+	get_tree().quit()
+
+
+func _fatal(message: String) -> void:
+	push_error(message)
+	var l := Label.new()
+	l.text = message
+	l.position = Vector2(20, 20)
+	add_child(l)
+	if options.has("screenshot"):
+		get_tree().quit(1)

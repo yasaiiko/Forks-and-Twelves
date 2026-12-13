@@ -15,16 +15,20 @@ runs it with modern improvements (high resolution, widescreen, mouse and gamepad
 | 0 | ROM extraction and decompression | ✅ Done |
 | 1 | Map formats (render geometry, BSP, tiles), textures, materials | 🚧 Geometry and textures done |
 | 2 | Entities, sprites and models | ⏳ |
-| 3 | Gameplay: grid movement, turn-based combat, inventory | ⏳ |
-| 4 | Scripts, dialogue, quests and cutscenes | ⏳ |
-| 5 | Remaster: widescreen, high refresh rate, single-screen UI | ⏳ |
+| 3 | Engine core: level loading, grid movement ✅; doors, transitions, saves ⏳ | 🚧 |
+| 4 | Gameplay: turn-based combat, items, AI | ⏳ |
+| 5 | Scripts, dialogue, quests and cutscenes | ⏳ |
+| 6–8 | Audio, single-screen UI, remaster options | ⏳ |
+
+Full plan with steps, substeps and tests: [docs/ROADMAP.md](docs/ROADMAP.md).
 
 ## Layout
 
 ```
 tools/        Python utilities (stdlib; Pillow for PNG output) to extract and convert the ROM data
 docs/formats/ File format specifications, as they get reverse engineered
-engine/       Game engine (Godot 4), coming next
+engine/       Game engine (Godot 4.8)
+tests/        Tool tests (python -m unittest discover tests)
 ```
 
 ## Quick start
@@ -40,7 +44,28 @@ python tools/mapgeo.py gamedata/data/maps/map_m01 work/map_m01.obj gamedata/data
 
 # Dump every material (texture + palette) to PNG
 python tools/textures.py gamedata/data work/materials
+
+# Convert all levels for the engine
+python tools/export_level.py gamedata/data all gamedata/levels
 ```
+
+Run the engine with [Godot 4.8](https://godotengine.org): open `engine/project.godot`, or
+
+```sh
+godot --path engine -- --map=map_m01
+```
+
+Controls: `W`/`S` or arrows forward/back, `A`/`D` strafe, `Q`/`E` or left/right turn; gamepad D-pad and shoulders.
+Options: `--map=<name>`, `--tile=<row>,<col>`, `--facing=<0-3>`, `--data=<levels dir>`, `--screenshot=<png>`.
+
+## Tests
+
+```sh
+python -m unittest discover tests
+godot --headless --path engine --script res://tests/run_tests.gd
+```
+
+Tests that need game data are skipped when `gamedata/` is missing.
 
 Tested version: `ORCS & ELVES`, game code `YOEP` (Europe, multi-language).
 

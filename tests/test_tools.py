@@ -1,0 +1,109 @@
+"""Tests for tools/. Run: python -m unittest discover tests
+
+Unit tests use synthetic data and always run. Golden tests need an unpacked ROM in gamedata/
+(python tools/unpack.py <rom> gamedata) and are skipped otherwise.
+"""
+import os
+import struct
+import sys
+import unittest
+
+ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+sys.path.insert(0, os.path.join(ROOT, "tools"))
+DATA = os.path.join(ROOT, "gamedata", "data")
+HAVE_DATA = os.path.isfile(os.path.join(DATA, "shaders.bin"))
+
+import gx  # noqa: E402
+import lz10  # noqa: E402
+
+def read(*parts):
+    with open(os.path.join(DATA, *parts), "rb") as f:
+        return f.read()
+
+
+GOLDEN_POLYS = {
+    "map_bug": 4797, "map_forge": 8420, "map_hub": 4113, "map_lava": 10643, "map_m01": 8127,
+    "map_m02": 9783, "map_m03": 11132, "map_m04": 13824, "map_m05": 13081, "map_m06": 10896,
+    "map_m07": 10127, "map_m08": 8351, "map_menu": 4725, "map_test": 162,
+}
+
+
+class TestLZ10(unittest.TestCase):
+    def test_literals_and_backref(self):
+        # "abc" as literals, then a back-reference of length 6 at distance 3 -> "abcabcabc"
+        data = bytes([0x10, 9, 0, 0, 0b00010000, ord("a"), ord("b"), ord("c"), 0x30, 0x02])
+        self.assertEqual(lz10.decompress(data), b"abcabcabc")
+
+    def test_rejects_other_types(self):
+        with self.assertRaises(ValueError):
+            lz10.decompress(b"\x11\x00\x00\x00")
+
+
+class TestGX(unittest.TestCase):
+    def test_quad_with_scale_and_translation(self):
+        def vtx10(x, y, z):  # 4.6 fixed point
+            return (int(x * 64) & 0x3FF) | ((int(y * 64) & 0x3FF) << 10) | ((int(z * 64) & 0x3FF) << 20)
+
+        # command word bytes (low first): SCALE, TRANS, NOP, NOP; then SCALE x2 and TRANS (1, 0, 0)
+        data = struct.pack("<I", 0x00001C1B) + struct.pack("<6I", 2 << 12, 2 << 12, 2 << 12, 1 << 12, 0, 0)
+        # BEGIN quads, 3 vertices, then 1 vertex + END
+        data += struct.pack("<I", 0x24242440) + struct.pack("<4I", 1, vtx10(0, 0, 0), vtx10(1, 0, 0), vtx10(1, 1, 0))
+        data += struct.pack("<I", 0x00004124) + struct.pack("<I", vtx10(0, 1, 0))
+        g = gx.GX()
+        self.assertEqual(g.run(data), len(data))
+        self.assertEqual(len(g.polys), 1)
+        xs = sorted({v[0] for v in g.polys[0].verts})
+        self.assertEqual(xs, [2.0, 4.0])  # (x + 1) * 2
+
+
+@unittest.skipUnless(HAVE_DATA, "needs gamedata/ (python tools/unpack.py <rom> gamedata)")
+class TestGolden(unittest.TestCase):
+    def test_file_counts(self):
+        n = sum(len(f) for _, _, f in os.walk(DATA))
+        lz = sum(1 for _, _, fs in os.walk(DATA) for f in fs if f.endswith(".lz"))
+        self.assertEqual(lz, 133)
+        self.assertEqual(n, 170 + 133)  # originals + decompressed copies
+
+    def test_all_maps_parse_with_golden_polygon_counts(self):
+        import mapgeo
+        for name, expected in GOLDEN_POLYS.items():
+            with self.subTest(map=name):
+                chunks = mapgeo.read_chunks(read("maps", name))
+                polys = [p for _, ps in chunks for p in ps]
+                self.assertEqual(len(polys), expected)
+                self.assertTrue(all(p.shader is not None for p in polys))
+
+    def test_texture_and_shader_tables(self):
+        import textures
+        raw = read("shaders.bin")
+        texs, pals, mods, _ = textures.load_index(raw)
+        self.assertEqual((len(texs), len(pals), len(mods)), (431, 384, 61))
+        shaders = textures.load_shaders(raw)  # raises if misaligned
+        self.assertEqual(sum(len(v) for v in shaders.values()), 939)
+        texels = read("textures", "texels.bin")
+        self.assertEqual(texs[-1].end, len(texels))
+        for t in texs[:40]:
+            self.assertEqual(len(lz10.decompress(texels[t.start:t.end])), t.size)
+
+    def test_tile_grid_matches_geometry(self):
+        import export_level
+        import mapgeo
+        for name in ("map_test", "map_m01", "map_m04"):
+            with self.subTest(map=name):
+                bsp = read("maps", name + ".bsp")
+                tiles = export_level.read_tiles(bsp)
+                chunks = mapgeo.read_chunks(read("maps", name))
+                floor_tiles = set()
+                for _, ps in chunks:
+                    for p in ps:
+                        zs = [v[2] for v in p.verts]
+                        if max(zs) - min(zs) < 0.5 and max(zs) <= 8:  # flat and low: floor
+                            cx = sum(v[0] for v in p.verts) / len(p.verts)
+                            cy = sum(v[1] for v in p.verts) / len(p.verts)
+                            floor_tiles.add((int(cy // 64), int(cx // 64)))
+                walls = [t for t in floor_tiles if 0 <= t[0] < 32 and 0 <= t[1] < 32 and tiles[t[0] * 32 + t[1]] == 5]
+                self.assertLess(len(walls), len(floor_tiles) * 0.05, f"floor over wall tiles: {walls[:5]}")
+
+
+if __name__ == "__main__":
+    unittest.main()
