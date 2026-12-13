@@ -387,6 +387,42 @@ func damage_entity(index: int, amount: int) -> void:
 		_kill(m)
 
 
+## EV_LERPFLAT: scripted water levels (the flooded prison drains one lever at a time). Each flat is a level-wide
+## translucent plane; geometry above it stays dry. Height in game units (64 per tile), duration in milliseconds.
+var flats := {}
+
+
+func lerp_flat(flat: int, height: float, ms: int) -> void:
+	if flat != 0:
+		return  # flat 1 (lava levels, heights 64-128) does not map to a plain plane yet
+	var y := height / 64.0
+	if not flats.has(flat):
+		var mi := MeshInstance3D.new()
+		var plane := PlaneMesh.new()
+		plane.size = Vector2(grid.size + 8, grid.size + 8)
+		mi.mesh = plane
+		var mat := StandardMaterial3D.new()
+		mat.albedo_color = Color(0.16, 0.3, 0.32, 0.62)
+		mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+		mat.roughness = 0.06
+		mat.metallic = 0.3
+		mat.metallic_specular = 0.9
+		mat.cull_mode = BaseMaterial3D.CULL_DISABLED
+		mi.material_override = mat
+		mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		mi.position = Vector3(grid.size / 2.0, y, grid.size / 2.0)
+		add_child(mi)
+		flats[flat] = mi
+	var node: MeshInstance3D = flats[flat]
+	if ms <= 0:
+		node.position.y = y
+	else:
+		create_tween().tween_property(node, "position:y", y, ms / 1000.0).set_trans(Tween.TRANS_SINE)
+	node.visible = height > 0.0 or ms > 0
+	if height <= 0.0 and ms > 0:
+		get_tree().create_timer(ms / 1000.0).timeout.connect(func(): node.visible = false)
+
+
 func wake_monster(index: int) -> void:
 	var e = _entity(index)
 	if e != null and e.has("monster"):

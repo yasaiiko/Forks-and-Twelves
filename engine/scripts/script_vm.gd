@@ -38,6 +38,12 @@ func setup(level: Dictionary, g) -> void:
 		for i in range(int(e["start"]), int(e["start"]) + int(e["count"])):
 			if i < commands.size() and _cmd_state(commands[i]) != 0:
 				stateful[cell] = true
+	# Water flats start at the first level the scripts give them (EV_LERPFLAT args: flat, height, u16 ms).
+	var seen := {}
+	for c in commands:
+		if c["name"] == "EV_LERPFLAT" and not seen.has(int(c["args"][0])) and game.has_method("lerp_flat"):
+			seen[int(c["args"][0])] = true
+			game.lerp_flat(int(c["args"][0]), float(c["args"][1]), 0)
 	for c in commands:
 		if c["name"] == "EV_CHANGESTATE" and int(c["op"]) in [11, 19, 20]:
 			stateful[Vector2i(int(c["args"][1]), int(c["args"][0]))] = true
@@ -267,6 +273,8 @@ func _run(c: Dictionary) -> bool:
 				game.open_line(int(a[0]) | (int(a[1]) << 8))
 		"EV_SCREENSHAKE":
 			game.player.hurt()
+		"EV_LERPFLAT":
+			game.lerp_flat(int(a[0]), float(a[1]), int(a[2]) | (int(a[3]) << 8))
 		"EV_CHANGESTATE":
 			var t := Vector2i(int(a[1]), int(a[0]))  # args: column, row
 			match int(c["op"]):
