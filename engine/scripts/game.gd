@@ -145,6 +145,7 @@ func cast_spell() -> void:
 		mm["awake"] = true
 		mm["stats"]["health"] -= dmg
 		_spell_flash(mm["sprite"].position)
+		_damage_number(mm["sprite"].position, dmg, SPELL_COLORS.get(spell, Color.WHITE))
 		if mm["stats"]["health"] <= 0:
 			_kill(mm)
 		else:
@@ -268,6 +269,8 @@ func _strike(m: Dictionary) -> void:
 	else:
 		m["stats"]["health"] -= r["damage"]
 		_sfx("hit", where)
+		_damage_number(where, r["damage"], Color(1.0, 0.95, 0.5) if not r["crit"] else Color(1.0, 0.5, 0.2))
+		_hit_tint(m["sprite"])
 		if m["stats"]["health"] <= 0:
 			_kill(m)
 		else:
@@ -530,6 +533,34 @@ func _kill(m: Dictionary) -> void:
 		if hud:
 			hud.show_banner("LEVEL CLEARED", "All %d monsters defeated" % _monster_total)
 		level_cleared.emit()
+
+
+## Floating damage number above a monster (or the player) that rises and fades.
+func _damage_number(at: Vector3, amount: int, color := Color(1.0, 0.85, 0.3)) -> void:
+	var l := Label3D.new()
+	l.text = str(amount)
+	l.font = load("res://fonts/Cinzel.ttf")
+	l.font_size = 64
+	l.outline_size = 12
+	l.modulate = color
+	l.billboard = BaseMaterial3D.BILLBOARD_ENABLED
+	l.no_depth_test = true
+	l.pixel_size = 0.004
+	l.position = at + Vector3(0, 0.9, 0)
+	get_tree().current_scene.add_child(l)
+	var tw := l.create_tween().set_parallel(true)
+	tw.tween_property(l, "position:y", l.position.y + 0.45, 0.9)
+	tw.tween_property(l, "modulate:a", 0.0, 0.9)
+	tw.chain().tween_callback(l.queue_free)
+
+
+## Hit feedback: a short red tint on the sprite.
+func _hit_tint(sp) -> void:
+	if sp == null:
+		return
+	sp.modulate = Color(1.0, 0.35, 0.3) if sp is Sprite3D else sp.modulate
+	if sp is Sprite3D:
+		sp.create_tween().tween_property(sp, "modulate", Color.WHITE, 0.25)
 
 
 func _flash(sp, frame: int) -> void:
