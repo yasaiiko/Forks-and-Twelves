@@ -17,6 +17,7 @@ var hud: Label
 var game_hud: Hud
 var game: Game
 var audio: GameAudio
+var pause_menu: PauseMenu
 var things: Node3D
 var remaster := true
 var quality := 2
@@ -45,8 +46,9 @@ func _ready() -> void:
 		else:
 			map_name = Session.current_map()
 	var loader := LevelLoader.new()
-	remaster = not options.has("classic")
-	quality = ["low", "medium", "high", "ultra"].find(str(options.get("quality", "high")))
+	var cfg := PauseMenu.load_settings()
+	remaster = not (options.has("classic") or bool(cfg.get_value("video", "classic", false)))
+	quality = ["low", "medium", "high", "ultra"].find(str(options.get("quality", cfg.get_value("video", "quality", "high"))))
 	if quality < 0:
 		quality = 2
 	loader.remaster = remaster
@@ -100,12 +102,22 @@ func _ready() -> void:
 	game.name = "Game"
 	add_child(game)
 	game.hud = game_hud
-	game_hud.set_level_name(_level_title(map_name))
+	var strings: Array = loader.data.get("strings", [])
+	var area := ScriptVM.clean(strings[1]) if strings.size() > 1 and str(strings[1]) != "" else _level_title(map_name)
+	game_hud.set_level_name(area)
 	audio = GameAudio.new()
 	audio.name = "Audio"
 	add_child(audio)
 	audio.setup(levels.simplify_path().get_base_dir().path_join("sounds"), map_name, remaster)
 	game.audio = audio
+	PauseMenu.apply_audio(cfg)
+	pause_menu = PauseMenu.new()
+	add_child(pause_menu)
+	pause_menu.quit_to_title.connect(func():
+		get_tree().paused = false
+		Session.in_title = true
+		Session.next_map = ""
+		get_tree().reload_current_scene())
 	game.setup(grid, player, loader.entities, int(options.get("seed", "1")))
 	game.register_doors(loader.doors)
 	if not options.has("map") and not title_mode:
@@ -165,8 +177,8 @@ func _unhandled_input(event: InputEvent) -> void:
 		game_hud.toggle_inventory(game.inventory, game.gold, game.potions, game.large_potions)
 	elif event.is_action_pressed("debug"):
 		show_debug = not show_debug
-	elif event.is_action_pressed("quit"):
-		get_tree().quit()
+	elif (event.is_action_pressed("quit") or event.is_action_pressed("pause")) and pause_menu and not pause_menu.visible:
+		pause_menu.open()
 
 
 func _process(delta: float) -> void:
@@ -254,12 +266,13 @@ func _setup_input() -> void:
 		"use_potion": [[KEY_H], [JOY_BUTTON_Y]],
 		"block": [[KEY_C, KEY_SHIFT], [JOY_BUTTON_X]],
 		"wait": [[KEY_Z, KEY_PERIOD], [JOY_BUTTON_B]],
-		"restart": [[KEY_R], [JOY_BUTTON_START]],
+		"restart": [[KEY_R], [JOY_BUTTON_A]],
 		"fullscreen": [[KEY_F11], []],
 		"confirm": [[KEY_ENTER, KEY_KP_ENTER], [JOY_BUTTON_A]],
 		"debug": [[KEY_F3], []],
 		"quit": [[KEY_ESCAPE], []],
 		"inventory": [[KEY_I, KEY_TAB], [JOY_BUTTON_BACK]],
+		"pause": [[KEY_P], [JOY_BUTTON_START]],
 	}
 	for action in binds:
 		if not InputMap.has_action(action):

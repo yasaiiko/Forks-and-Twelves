@@ -1,0 +1,132 @@
+class_name PauseMenu
+extends CanvasLayer
+## Esc / Start: pause menu with PC settings. Settings persist in user://settings.cfg and apply on reload.
+
+signal resumed
+signal quit_to_title
+
+const SETTINGS_PATH := "user://settings.cfg"
+const QUALITIES := ["low", "medium", "high", "ultra"]
+
+var settings := ConfigFile.new()
+var _box: VBoxContainer
+var _buttons: Array[Button] = []
+
+
+static func load_settings() -> ConfigFile:
+	var c := ConfigFile.new()
+	c.load(SETTINGS_PATH)
+	return c
+
+
+func _ready() -> void:
+	process_mode = Node.PROCESS_MODE_ALWAYS
+	layer = 10
+	settings = load_settings()
+	var dim := ColorRect.new()
+	dim.color = Color(0, 0, 0, 0.6)
+	dim.set_anchors_preset(Control.PRESET_FULL_RECT)
+	add_child(dim)
+	var panel := PanelContainer.new()
+	panel.set_anchors_preset(Control.PRESET_CENTER)
+	panel.grow_horizontal = Control.GROW_DIRECTION_BOTH
+	panel.grow_vertical = Control.GROW_DIRECTION_BOTH
+	var style := StyleBoxFlat.new()
+	style.bg_color = Color(0.06, 0.045, 0.03, 0.95)
+	style.border_color = Color(0.72, 0.55, 0.28)
+	style.set_border_width_all(2)
+	style.set_corner_radius_all(4)
+	style.set_content_margin_all(28)
+	panel.add_theme_stylebox_override("panel", style)
+	add_child(panel)
+	_box = VBoxContainer.new()
+	_box.add_theme_constant_override("separation", 10)
+	panel.add_child(_box)
+	var title := Label.new()
+	title.text = "PAUSED"
+	title.add_theme_font_override("font", load("res://fonts/Cinzel.ttf"))
+	title.add_theme_font_size_override("font_size", 44)
+	title.add_theme_color_override("font_color", Color(0.98, 0.82, 0.45))
+	title.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	_box.add_child(title)
+	_add("Resume", _resume)
+	_add(_quality_text(), _cycle_quality)
+	_add(_look_text(), _toggle_look)
+	_add(_music_text(), _cycle_music)
+	_add("Quit to title", func(): quit_to_title.emit())
+	_add("Quit game", func(): get_tree().quit())
+	visible = false
+
+
+func _add(text: String, cb: Callable) -> void:
+	var b := Button.new()
+	b.text = text
+	b.custom_minimum_size = Vector2(380, 48)
+	b.add_theme_font_override("font", load("res://fonts/AlegreyaSans-Bold.ttf"))
+	b.add_theme_font_size_override("font_size", 24)
+	b.pressed.connect(cb)
+	_box.add_child(b)
+	_buttons.append(b)
+
+
+func open() -> void:
+	visible = true
+	get_tree().paused = true
+	_buttons[0].grab_focus()
+
+
+func _resume() -> void:
+	visible = false
+	get_tree().paused = false
+	resumed.emit()
+
+
+func _unhandled_input(event: InputEvent) -> void:
+	if visible and (event.is_action_pressed("quit") or event.is_action_pressed("pause")):
+		_resume()
+		get_viewport().set_input_as_handled()
+
+
+func _save() -> void:
+	settings.save(SETTINGS_PATH)
+
+
+func _quality_text() -> String:
+	return "Graphics: %s (applies on next level)" % str(settings.get_value("video", "quality", "high")).capitalize()
+
+
+func _cycle_quality() -> void:
+	var q := str(settings.get_value("video", "quality", "high"))
+	settings.set_value("video", "quality", QUALITIES[(QUALITIES.find(q) + 1) % QUALITIES.size()])
+	_save()
+	_buttons[1].text = _quality_text()
+
+
+func _look_text() -> String:
+	return "Look: %s" % ("Classic DS" if settings.get_value("video", "classic", false) else "Remaster")
+
+
+func _toggle_look() -> void:
+	settings.set_value("video", "classic", not settings.get_value("video", "classic", false))
+	_save()
+	_buttons[2].text = _look_text()
+
+
+func _music_text() -> String:
+	return "Music volume: %d%%" % int(settings.get_value("audio", "music", 80))
+
+
+func _cycle_music() -> void:
+	var v := (int(settings.get_value("audio", "music", 80)) + 20) % 120
+	settings.set_value("audio", "music", v)
+	_save()
+	_buttons[3].text = _music_text()
+	apply_audio(settings)
+
+
+static func apply_audio(c: ConfigFile) -> void:
+	var i := AudioServer.get_bus_index("Music")
+	if i >= 0:
+		var v := int(c.get_value("audio", "music", 80))
+		AudioServer.set_bus_mute(i, v == 0)
+		AudioServer.set_bus_volume_db(i, linear_to_db(max(0.001, v / 100.0)) - 4.0)
