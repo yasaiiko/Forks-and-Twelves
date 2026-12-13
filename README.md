@@ -75,9 +75,12 @@ On Windows, `play.bat [map]` starts the game (set `GODOT_EXE` if Godot is not in
 | Move / strafe | `W` `S` / `A` `D`, arrows | Left stick, D-pad, LB / RB |
 | Turn | `Q` `E`, left / right | Right stick, D-pad left / right |
 | Attack | `Space`, `F` | A, RT |
+| Block (parry heavy blows) | `C`, `Shift` | X |
+| Wait a turn (recover stamina) | `Z`, `.` | B |
 | Health potion | `H` | Y, LT |
+| Start / continue | `Enter` | A |
 | Restart after death | `R` | Start |
-| Fullscreen / quit | `F11` / `Esc` | — / View |
+| Fullscreen / debug info / quit | `F11` / `F3` / `Esc` | — / — / View |
 Options: `--map=<name>`, `--tile=<row>,<col>`, `--facing=<0-3>`, `--data=<levels dir>`, `--screenshot=<png>`.
 
 ## Tests

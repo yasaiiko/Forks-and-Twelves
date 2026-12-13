@@ -110,8 +110,8 @@ func _ready() -> void:
 	game._refresh_hud()
 	if title_mode:
 		_enter_title()
-	game_hud.log_message("Pad: sticks move/turn, A or RT attack, Y or LT potion")
-	game_hud.log_message("Keys: WASD move, Q/E turn, Space attack, H potion, F11 fullscreen, Esc quit")
+	game_hud.log_message("Pad: sticks move/turn, A/RT attack, X block, B wait, Y/LT potion")
+	game_hud.log_message("Keys: WASD move, Q/E turn, Space attack, C block, Z wait, H potion, F11, Esc")
 	print("Loaded %s: %d triangles, %d sprites, %d props, start %s facing %d" % [
 		map_name, loader.triangle_count, loader.sprite_count, loader.prop_count, start, facing])
 
@@ -237,6 +237,8 @@ func _setup_input() -> void:
 		"turn_right": [[KEY_E, KEY_RIGHT], [JOY_BUTTON_DPAD_RIGHT]],
 		"attack": [[KEY_SPACE, KEY_F], [JOY_BUTTON_A]],
 		"use_potion": [[KEY_H], [JOY_BUTTON_Y]],
+		"block": [[KEY_C, KEY_SHIFT], [JOY_BUTTON_X]],
+		"wait": [[KEY_Z, KEY_PERIOD], [JOY_BUTTON_B]],
 		"restart": [[KEY_R], [JOY_BUTTON_START]],
 		"fullscreen": [[KEY_F11], []],
 		"confirm": [[KEY_ENTER, KEY_KP_ENTER], [JOY_BUTTON_A]],
@@ -340,7 +342,7 @@ func _benchmark() -> void:
 ## Scripted input for tests and captures: w s a d (move), q e (turn), x (attack), h (potion), . (wait a beat).
 func _autoplay(keys: String) -> void:
 	var map := {"w": "move_forward", "s": "move_back", "a": "strafe_left", "d": "strafe_right",
-			"q": "turn_left", "e": "turn_right", "x": "attack", "h": "use_potion"}
+			"q": "turn_left", "e": "turn_right", "x": "attack", "h": "use_potion", "b": "block", "z": "wait"}
 	for k in keys:
 		await get_tree().create_timer(0.3).timeout
 		if map.has(k):

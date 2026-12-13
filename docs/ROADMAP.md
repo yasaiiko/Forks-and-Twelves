@@ -145,9 +145,9 @@ Design: [DESIGN_PC.md](DESIGN_PC.md). Opt-in over the Original ruleset.
 
 | ID | Step | Test | Status |
 |---|---|---|---|
-| 9.1 | Facing and flanking damage | Unit tests for side/back multipliers | ⏳ |
-| 9.2 | Stamina, block, parry | Turn-sequence tests | ⏳ |
-| 9.3 | Telegraphed heavy attacks | Wind-up visible one turn before the hit | ⏳ |
+| 9.1 | Facing and flanking damage — sneak attacks on unaware monsters ×3 ✅; side/back flanking ⏳ | Unit tests for side/back multipliers | 🚧 |
+| 9.2 | Stamina, block, parry | Turn-sequence tests | ✅ |
+| 9.3 | Telegraphed heavy attacks (trolls, gargoyles, lava dweller, bosses) | Wind-up visible one turn before the hit | ✅ |
 | 9.4 | Family behaviors (swarm, web, invisibility, split, summon, flank, phase) | One behavior test per family | ⏳ |
 | 9.5 | Noise, light and stealth, sneak attacks | Sleeping monster stays asleep when sneaking | ⏳ |
 | 9.6 | Elite affixes | Affix effects tested | ⏳ |
@@ -229,6 +229,6 @@ Per-item test: effect, duration and stacking against the values written in the i
 |---|---|---|
 | M1 Walkable world | Phases 0–1 + 3.1–3.4: walk every level in Godot | ✅ |
 | M2 Living world | Phase 2 + doors/transitions: monsters and items in place | 🚧 |
-| M3 Playable dungeon | Phase 4 on `map_m01`: fight, loot, die, save | 🚧 Fight, loot, die playable (provisional numbers) |
+| M3 Playable dungeon | Phase 4 on `map_m01`: fight, loot, die, save | 🚧 Campaign of 11 levels playable: title, fight, loot, die, level progression (provisional numbers, no saves yet) |
 | M4 Full campaign | Phases 4–6 on every level, start to credits | ⏳ |
 | M5 Remaster 1.0 | Phases 7–8, builds for all platforms | ⏳ |

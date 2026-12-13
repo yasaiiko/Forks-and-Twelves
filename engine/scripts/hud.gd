@@ -63,7 +63,7 @@ func _ready() -> void:
 	box.add_child(_health_label)
 	_health_bar = _bar(Color(0.78, 0.1, 0.08), Color(0.35, 0.02, 0.02))
 	box.add_child(_health_bar)
-	_energy_bar = _bar(Color(0.25, 0.55, 0.95), Color(0.05, 0.12, 0.3))
+	_energy_bar = _bar(Color(0.35, 0.75, 0.3), Color(0.06, 0.18, 0.05))
 	_energy_bar.custom_minimum_size.y = 10
 	_energy_bar.value = 100
 	box.add_child(_energy_bar)
@@ -178,6 +178,12 @@ func update_stats(health: int, max_health: int, gold: int, potions: int, large: 
 	_health_bar.value = health
 	_health_label.text = "Health  %d / %d" % [health, max_health]
 	_stats.text = "Gold %d   ·   Potions %d + %d   ·   Kills %d   ·   Foes %d" % [gold, potions, large, kills, alive]
+
+
+## Second bar: stamina (green). The wand energy bar arrives with spells.
+func set_stamina(value: int, max_value: int) -> void:
+	_energy_bar.max_value = max_value
+	_energy_bar.value = value
 
 
 func set_facing(facing: int) -> void:

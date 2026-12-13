@@ -25,6 +25,8 @@ var potions := 0
 var large_potions := 0
 var kills := 0
 var turn := 0
+var stamina := GameRules.STAMINA_MAX
+var blocking := false
 var dead := false
 var cleared := false
 
@@ -45,8 +47,10 @@ func setup(level_grid: Grid, p: GridPlayer, entities: Array, seed_value: int = 1
 		var cell: Vector2i = e["cell"]
 		if kind == "monster" and e["sprite"] != null:
 			var stats := GameRules.monster_stats(int(t.get("subtype", 0)), int(t.get("param", 0)))
+			var sub := int(t.get("subtype", 0))
 			monsters[cell] = {"name": str(t.get("name", "Monster")), "stats": stats, "sprite": e["sprite"],
-					"cell": cell, "awake": false, "alive": true}
+					"cell": cell, "awake": false, "alive": true, "heavy": GameRules.is_heavy(sub),
+					"winding": false, "stunned": 0}
 			_monster_total += 1
 		elif GameRules.PICKUPS.has(str(t.get("name", ""))):
 			var spec: Array = GameRules.PICKUPS[str(t["name"])]
@@ -57,6 +61,8 @@ func setup(level_grid: Grid, p: GridPlayer, entities: Array, seed_value: int = 1
 	player.acted.connect(_on_player_acted)
 	player.attack_requested.connect(player_attack)
 	player.item_requested.connect(use_potion)
+	player.block_requested.connect(block)
+	player.wait_requested.connect(wait)
 
 
 func monsters_alive() -> int:
@@ -84,6 +90,14 @@ func player_attack() -> void:
 	var m: Dictionary = monsters[target]
 	var r := GameRules.player_attack(rng)
 	var where: Vector3 = m["sprite"].position
+	var sneak: bool = not m["awake"]
+	if r["hit"]:
+		r["damage"] = GameRules.outgoing_damage(r["damage"], stamina, m["awake"])
+	if stamina < GameRules.STAMINA_ATTACK:
+		_say("You are exhausted: a weak blow.")
+	stamina = max(0, stamina - GameRules.STAMINA_ATTACK)
+	if sneak and r["hit"]:
+		_say("Sneak attack!")
 	m["awake"] = true
 	_sfx("swing")
 	if not r["hit"]:
@@ -98,6 +112,26 @@ func player_attack() -> void:
 			_flash(m["sprite"], FRAME_PAIN)
 			_sfx("monster_pain", where)
 	player.swing()
+	_end_player_turn()
+
+
+## Block until the next turn: frontal damage reduced; blocking a wound-up heavy attack parries it.
+func block() -> void:
+	if dead:
+		return
+	if stamina < GameRules.STAMINA_BLOCK:
+		_say("Too tired to raise your guard.")
+		return
+	stamina -= GameRules.STAMINA_BLOCK
+	blocking = true
+	_say("You raise your guard.")
+	_end_player_turn()
+
+
+func wait() -> void:
+	if dead:
+		return
+	stamina = min(GameRules.STAMINA_MAX, stamina + GameRules.STAMINA_REGEN_WAIT - GameRules.STAMINA_REGEN)
 	_end_player_turn()
 
 
@@ -130,6 +164,8 @@ func _on_player_acted() -> void:
 func _end_player_turn() -> void:
 	turn += 1
 	_monsters_act()
+	blocking = false
+	stamina = min(GameRules.STAMINA_MAX, stamina + GameRules.STAMINA_REGEN)
 	_refresh_hud()
 
 
@@ -146,9 +182,20 @@ func _monsters_act() -> void:
 			m["awake"] = true
 		if not m["awake"]:
 			continue
+		if m["stunned"] > 0:
+			m["stunned"] -= 1
+			continue
 		if d == 1:
+			if m["heavy"] and not m["winding"]:
+				# Telegraph: wind up this turn, strike next turn.
+				m["winding"] = true
+				_flash(m["sprite"], FRAME_ATTACK[0])
+				m["sprite"].set_meta("hold", 0.9)
+				_say("The %s winds up a heavy blow!" % m["name"])
+				continue
 			_monster_attack(m)
 			continue
+		m["winding"] = false
 		# Step to the neighbor closest to the player (distance field), if free.
 		var best: Vector2i = cell
 		var best_d := d
@@ -167,11 +214,27 @@ func _monsters_act() -> void:
 
 
 func _monster_attack(m: Dictionary) -> void:
+	var heavy: bool = m["winding"]
+	m["winding"] = false
+	var facing_attacker: bool = Grid.neighbor(player.cell, player.facing, 0) == m["cell"]
+	if heavy and blocking and facing_attacker:
+		# Parry: the heavy blow is deflected, the monster is stunned and takes a free counter.
+		m["stunned"] = 1
+		var counter := GameRules.player_attack(rng)
+		m["stats"]["health"] -= max(1, counter["damage"])
+		_say("PARRY! The %s is stunned." % m["name"])
+		_sfx("hit", m["sprite"].position)
+		if m["stats"]["health"] <= 0:
+			_kill(m)
+		return
 	var r := GameRules.monster_attack(rng, m["stats"])
 	_flash(m["sprite"], FRAME_ATTACK[rng.randi_range(0, 1)])
 	if not r["hit"]:
 		_say("The %s misses." % m["name"])
 		return
+	r["damage"] = GameRules.incoming_damage(r["damage"], heavy, blocking and facing_attacker)
+	if blocking and facing_attacker:
+		_say("You block part of the blow.")
 	health -= r["damage"]
 	_sfx("player_hurt")
 	_say("The %s hits you for %d." % [m["name"], r["damage"]])
@@ -270,6 +333,7 @@ func _say(text: String) -> void:
 func _refresh_hud() -> void:
 	if hud:
 		hud.update_stats(health, max_health, gold, potions, large_potions, kills, monsters_alive())
+		hud.set_stamina(stamina, GameRules.STAMINA_MAX)
 
 
 func _process(delta: float) -> void:

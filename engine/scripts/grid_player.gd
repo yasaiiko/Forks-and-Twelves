@@ -6,6 +6,8 @@ extends Node3D
 signal acted
 signal attack_requested
 signal item_requested
+signal block_requested
+signal wait_requested
 
 ## Optional occupancy test (monsters): Callable(Vector2i) -> bool.
 var blocked: Callable
@@ -39,7 +41,7 @@ func setup(level_grid: Grid, start: Vector2i, start_facing: int) -> void:
 
 func _unhandled_input(event: InputEvent) -> void:
 	for action in ["move_forward", "move_back", "strafe_left", "strafe_right", "turn_left", "turn_right",
-			"attack", "use_potion"]:
+			"attack", "use_potion", "block", "wait"]:
 		if event.is_action_pressed(action, true):
 			request(action)
 			get_viewport().set_input_as_handled()
@@ -55,6 +57,8 @@ func request(action: String) -> void:
 	match action:
 		"attack": attack_requested.emit()
 		"use_potion": item_requested.emit()
+		"block": block_requested.emit()
+		"wait": wait_requested.emit()
 		"move_forward": _move(0)
 		"strafe_right": _move(1)
 		"move_back": _move(2)

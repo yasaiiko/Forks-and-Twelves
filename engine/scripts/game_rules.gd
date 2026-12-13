@@ -42,6 +42,19 @@ const PICKUPS := {
 	"Elven Ale": ["heal", 5],
 	"Troll's Blood": ["heal", 30],
 }
+## PC edition mechanics (docs/DESIGN_PC.md, roadmap 9.1-9.3). Provisional tuning.
+const STAMINA_MAX := 100
+const STAMINA_ATTACK := 25
+const STAMINA_BLOCK := 15
+const STAMINA_REGEN := 10
+const STAMINA_REGEN_WAIT := 30
+const TIRED_DAMAGE := 0.5
+const SNEAK_MULTIPLIER := 3.0
+const BLOCK_REDUCTION := 0.3
+const HEAVY_MULTIPLIER := 2.0
+## Families that telegraph heavy attacks: trolls, gargoyles, lava dweller; unknown families (bosses) too.
+const HEAVY_FAMILIES := [7, 9, 13]
+
 const POTION_HEAL := 40
 const LARGE_POTION_HEAL := 80
 
@@ -67,3 +80,25 @@ static func monster_attack(rng: RandomNumberGenerator, stats: Dictionary) -> Dic
 		return {"hit": false, "damage": 0}
 	var d: int = stats["damage"]
 	return {"hit": true, "damage": rng.randi_range(max(1, d - 2), d + 2)}
+
+
+static func is_heavy(subtype: int) -> bool:
+	return subtype in HEAVY_FAMILIES or not FAMILY.has(subtype)
+
+
+## Damage a monster deals after the player's defense this turn.
+static func incoming_damage(base: int, heavy: bool, blocking: bool) -> int:
+	var d := float(base) * (HEAVY_MULTIPLIER if heavy else 1.0)
+	if blocking:
+		d *= BLOCK_REDUCTION
+	return max(0, int(round(d)))
+
+
+## Player damage with stamina and sneak attack modifiers.
+static func outgoing_damage(base: int, stamina: int, monster_awake: bool) -> int:
+	var d := float(base)
+	if stamina < STAMINA_ATTACK:
+		d *= TIRED_DAMAGE
+	if not monster_awake:
+		d *= SNEAK_MULTIPLIER
+	return int(round(d))
