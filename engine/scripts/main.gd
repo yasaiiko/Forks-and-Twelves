@@ -58,6 +58,7 @@ func _ready() -> void:
 		_fatal(loader.error)
 		return
 	add_child(level)
+	_apply_language(loader.data, map_name, cfg)
 	_setup_environment()
 	torch_lights = loader.lights
 
@@ -435,6 +436,26 @@ func _enter_title() -> void:
 	tw.tween_property(sub, "modulate:a", 1.0, 1.2)
 	# Center of the menu level geometry, slightly raised.
 	player.position = Vector3(17.0, 1.0, 18.4)
+
+
+## Game texts in the chosen language (tools/strings.py -> gamedata/strings.json). Default: the OS language.
+const LANG_BY_LOCALE := {"es": "Spanish", "de": "German", "fr": "French", "it": "Italian", "nl": "Dutch"}
+
+
+func _apply_language(level: Dictionary, map_name: String, cfg: ConfigFile) -> void:
+	var lang := str(cfg.get_value("game", "language", LANG_BY_LOCALE.get(OS.get_locale_language(), "English")))
+	var path := ProjectSettings.globalize_path("res://").path_join("../gamedata/strings.json").simplify_path()
+	if lang == "English" or not FileAccess.file_exists(path):
+		return
+	var all = JSON.parse_string(FileAccess.get_file_as_string(path))
+	if typeof(all) != TYPE_DICTIONARY:
+		return
+	var tables: Dictionary = all.get("tables", {})
+	if tables.has(map_name) and tables[map_name].has(lang):
+		# Already cleaned by tools/strings.py; re-mark '|' so ScriptVM.clean keeps them intact.
+		level["strings"] = tables[map_name][lang].map(func(t): return str(t).replace("\n", "|"))
+	if tables.has("WandChats") and tables["WandChats"].has(lang):
+		level["wand_chats"] = tables["WandChats"][lang].map(func(t): return str(t).replace("\n", "|"))
 
 
 func _level_title(map_name: String) -> String:

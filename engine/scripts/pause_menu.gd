@@ -53,6 +53,7 @@ func _ready() -> void:
 	_add(_quality_text(), _cycle_quality)
 	_add(_look_text(), _toggle_look)
 	_add(_music_text(), _cycle_music)
+	_add(_language_text(), _cycle_language)
 	_add("Quit to title", func(): quit_to_title.emit())
 	_add("Quit game", func(): get_tree().quit())
 	visible = false
@@ -122,6 +123,22 @@ func _cycle_music() -> void:
 	_save()
 	_buttons[3].text = _music_text()
 	apply_audio(settings)
+
+
+const LANGUAGES := ["English", "Spanish", "French", "German", "Italian", "Dutch"]
+
+
+func _language_text() -> String:
+	var default_lang: String = {"es": "Spanish", "de": "German", "fr": "French", "it": "Italian", "nl": "Dutch"}.get(
+			OS.get_locale_language(), "English")
+	return "Language: %s (next level)" % str(settings.get_value("game", "language", default_lang))
+
+
+func _cycle_language() -> void:
+	var cur := str(settings.get_value("game", "language", "English"))
+	settings.set_value("game", "language", LANGUAGES[(LANGUAGES.find(cur) + 1) % LANGUAGES.size()])
+	_save()
+	_buttons[4].text = _language_text()
 
 
 static func apply_audio(c: ConfigFile) -> void:

@@ -61,6 +61,7 @@ Remaster assets (optional, needs [realesrgan-ncnn-vulkan](https://github.com/xin
 python tools/remaster.py upscale gamedata/levels   # AI x4 textures and sprites, cached in gamedata/hd_cache
 python tools/sounds.py gamedata/data/sounds gamedata/sounds   # extract the 292 sounds
 python tools/audio_remaster.py gamedata/sounds                # 48 kHz remastered audio
+python tools/strings.py gamedata/data gamedata/strings.json   # texts in the 6 original languages
 ```
 
 Graphics presets: `--quality=low|medium|high|ultra` (default high). `--benchmark` prints the average FPS.
