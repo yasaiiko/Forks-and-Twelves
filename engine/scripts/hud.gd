@@ -26,6 +26,7 @@ var _sub: Label
 var _hurt: ColorRect
 var _dialog: PanelContainer
 var _dialog_text: Label
+var _dialog_title: Label
 var _dialog_queue: Array[String] = []
 var _inventory: PanelContainer
 var _inventory_text: Label
@@ -119,17 +120,25 @@ func _ready() -> void:
 	_dialog.anchor_right = 0.5
 	_dialog.anchor_top = 1.0
 	_dialog.anchor_bottom = 1.0
-	_dialog.offset_left = -430
-	_dialog.offset_right = 430
+	_dialog.offset_left = -500
+	_dialog.offset_right = 500
 	_dialog.offset_top = -330
-	_dialog.offset_bottom = -180
+	_dialog.offset_bottom = -230
+	_dialog.grow_vertical = Control.GROW_DIRECTION_BEGIN  # long texts grow upward, never over the HUD
 	_dialog.add_theme_stylebox_override("panel", _frame())
 	_dialog.visible = false
 	_root.add_child(_dialog)
-	_dialog_text = _label("", text_font, 24)
+	var dbox := VBoxContainer.new()
+	dbox.add_theme_constant_override("separation", 6)
+	_dialog.add_child(dbox)
+	_dialog_title = _label("", title_font, 24)
+	_dialog_title.add_theme_color_override("font_color", Color(0.98, 0.8, 0.42))
+	dbox.add_child(_dialog_title)
+	# Story text in IM Fell English (OFL): old-book look that suits the game, still readable.
+	_dialog_text = _label("", load("res://fonts/IMFellEnglish-Regular.ttf"), 27)
 	_dialog_text.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	_dialog_text.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
-	_dialog.add_child(_dialog_text)
+	_dialog_text.add_theme_color_override("font_color", Color(0.97, 0.92, 0.8))
+	dbox.add_child(_dialog_text)
 
 	# Inventory panel, right side
 	_inventory = PanelContainer.new()
@@ -292,7 +301,16 @@ func _next_dialog() -> void:
 		_dialog.visible = false
 		return
 	var more := _dialog_queue.size() > 1
-	_dialog_text.text = _dialog_queue.pop_front() + ("\n\n▸" if more else "")
+	var text: String = str(_dialog_queue.pop_front()).strip_edges()
+	# A first line in capitals is a heading (INTRODUCTION, MAGIC MAP...): shown as a gold title.
+	var first := text.get_slice("\n", 0)
+	if text.contains("\n") and first.length() < 48 and first == first.to_upper():
+		_dialog_title.text = first
+		_dialog_title.visible = true
+		text = text.substr(first.length() + 1).strip_edges()
+	else:
+		_dialog_title.visible = false
+	_dialog_text.text = text + ("   ▸" if more else "")
 	_dialog.visible = true
 	_dialog.modulate.a = 0.0
 	create_tween().tween_property(_dialog, "modulate:a", 1.0, 0.25)

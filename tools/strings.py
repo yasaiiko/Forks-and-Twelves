@@ -14,12 +14,17 @@ def read_table(path):
     return data.decode('latin-1').split('\0')
 
 def clean(text):
-    """Clean up the text by replacing specific patterns."""
-    text = text.replace('--', '\x01')
+    """DS text markup -> plain text: '-' inside words = hyphenation point (removed); '--' between letters = hyphen,
+    elsewhere = em dash; 0x7F = em dash; 0x81-0x84 = the four puzzle runes; '|' = line break."""
+    text = text.replace("\x7f", "\u2014")
+    for code, rune in zip("\x81\x82\x83\x84", "\u16a0\u16a2\u16a6\u16a8"):
+        text = text.replace(code, rune)
+    text = re.sub(r"(?<=\w)--(?=\w)", "\x01", text)
+    text = re.sub(r" ?--", " \u2014 ", text)
     text = re.sub(r"(?<=\w)-(?=\w)", "", text)
-    text = text.replace('\x01', '-')
-    text = text.replace('|', '\n')
-    return text
+    text = text.replace("\x01", "-").replace("|", "\n")
+    return re.sub(r" {2,}", " ", text)
+
 
 def export(data_root, out_path):
     """Export all text tables to a JSON file."""

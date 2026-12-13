@@ -19,6 +19,44 @@ const BUILT_IN := {
 	"restart_hint": {"English": "Press R / A to return", "Spanish": "Pulsa R / A para volver", "French": "Appuyez sur R / A pour revenir", "German": "R / A drücken zum Zurückkehren", "Italian": "Premi R / A per tornare", "Dutch": "Druk op R / A om terug te gaan"},
 }
 
+## Game messages: English and Spanish (other languages fall back to English for now).
+const MESSAGES := {
+	"no_target": ["Ellon has no target.", "Ellon no tiene objetivo."],
+	"spell_hit": ["%s: %s -%d", "%s: %s -%d"],
+	"weapon": ["Weapon: %s", "Arma: %s"],
+	"no_ammo": ["No %s left.", "No te quedan %s."],
+	"bolt_dark": ["Your bolt flies into the dark.", "Tu virote se pierde en la oscuridad."],
+	"swing_air": ["You swing at the air.", "Golpeas al aire."],
+	"exhausted": ["You are exhausted: a weak blow.", "Estás agotado: golpe débil."],
+	"sneak": ["Sneak attack!", "¡Ataque furtivo!"],
+	"miss": ["You miss the %s.", "Fallas el golpe contra %s."],
+	"hit": ["You hit the %s for %d.", "Golpeas a %s: %d de daño."],
+	"crit": ["Critical! You hit the %s for %d.", "¡Crítico! Golpeas a %s: %d de daño."],
+	"too_tired": ["Too tired to raise your guard.", "Demasiado cansado para cubrirte."],
+	"guard": ["You raise your guard.", "Alzas la guardia."],
+	"received": ["Received: %s%s.", "Recibido: %s%s."],
+	"taken": ["%s taken.", "Te quitan: %s."],
+	"locked": ["The door is locked.", "La puerta está cerrada con llave."],
+	"no_potions": ["No potions left.", "No te quedan pociones."],
+	"winds_up": ["The %s winds up a heavy blow!", "¡%s prepara un golpe pesado!"],
+	"parry": ["PARRY! The %s is stunned.", "¡PARADA! %s queda aturdido."],
+	"monster_miss": ["The %s misses.", "%s falla."],
+	"blocked": ["You block part of the blow.", "Bloqueas parte del golpe."],
+	"monster_hit": ["The %s hits you for %d.", "%s te golpea: %d de daño."],
+	"killed": ["You killed the %s!", "¡Has matado a %s!"],
+	"gold": ["+%d gold", "+%d de oro"],
+	"picked": ["Picked up: %s.", "Has cogido: %s."],
+	"healed": ["%s: +%d health.", "%s: +%d de salud."],
+	"level_cleared": ["LEVEL CLEARED", "NIVEL DESPEJADO"],
+	"find_way": ["Find the way onward", "Encuentra el camino"],
+	"all_defeated": ["All %d monsters defeated", "Los %d monstruos derrotados"],
+	"victory": ["VICTORY", "VICTORIA"],
+	"victory_text": ["The dwarven kingdom is free. Thank you for playing.", "El reino enano es libre. Gracias por jugar."],
+	"hint_pad": ["Pad: A attack · X block · B wait · Y spell · LT potion", "Mando: A atacar · X bloquear · B esperar · Y hechizo · LT poción"],
+	"hint_keys": ["Click attack · Right click block · Z wait · G spell · H potion · M map",
+			"Clic atacar · Clic dcho. bloquear · Z esperar · G hechizo · H poción · M mapa"],
+}
+
 static var language := "English"
 static var _tables := {}
 
@@ -71,3 +109,15 @@ static func _entry(table_name: String, index: int) -> String:
 	var table: Dictionary = _tables.get(table_name, {})
 	var lst: Array = table.get(language, table.get("English", []))
 	return str(lst[index]).replace("\n", " ") if index >= 0 and index < lst.size() else ""
+
+
+## Translated game message with format arguments.
+static func msg(key: String, args: Array = []) -> String:
+	var pair: Array = MESSAGES.get(key, [key, key])
+	var fmt: String = pair[1] if language == "Spanish" else pair[0]
+	return fmt % args if not args.is_empty() else fmt
+
+
+## Monster / item name in the chosen language, with the first letter capitalized for sentence starts.
+static func name_of(english_name: String) -> String:
+	return item(english_name)

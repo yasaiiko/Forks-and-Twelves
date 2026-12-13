@@ -113,6 +113,7 @@ func _ready() -> void:
 	audio.setup(levels.simplify_path().get_base_dir().path_join("sounds"), map_name, remaster)
 	game.audio = audio
 	PauseMenu.apply_audio(cfg)
+	GridPlayer.mouse_scale = float(cfg.get_value("input", "mouse", 0.35))
 	pause_menu = PauseMenu.new()
 	add_child(pause_menu)
 	pause_menu.resumed.connect(func(): Input.mouse_mode = Input.MOUSE_MODE_CAPTURED)
@@ -156,8 +157,8 @@ func _ready() -> void:
 		_enter_title()
 	elif not options.has("screenshot") and not options.has("benchmark") and not options.has("smoke-exit"):
 		Input.mouse_mode = Input.MOUSE_MODE_CAPTURED
-	game_hud.log_message("Pad: sticks move/turn, A/RT attack, X block, B wait, Y spell (L3 change), LT potion")
-	game_hud.log_message("Keys: WASD, Q/E turn, Space attack, C block, Z wait, G spell (T change), H potion")
+	game_hud.log_message(UiText.msg("hint_pad"))
+	game_hud.log_message(UiText.msg("hint_keys"))
 	print("Loaded %s: %d triangles, %d sprites, %d props, start %s facing %d" % [
 		map_name, loader.triangle_count, loader.sprite_count, loader.prop_count, start, facing])
 
@@ -428,9 +429,9 @@ func _on_level_cleared() -> void:
 	if options.has("map"):
 		return
 	if Session.has_next():
-		game_hud.show_banner("LEVEL CLEARED", "Find the way onward")
+		game_hud.show_banner(UiText.msg("level_cleared"), UiText.msg("find_way"))
 	else:
-		game_hud.show_banner("VICTORY", "The dwarven kingdom is free. Thank you for playing.")
+		game_hud.show_banner(UiText.msg("victory"), UiText.msg("victory_text"))
 
 
 ## Title screen: slow camera orbit inside the original menu level, title over it.

@@ -54,6 +54,7 @@ func _ready() -> void:
 	_add(_look_text(), _toggle_look)
 	_add(_music_text(), _cycle_music)
 	_add(_language_text(), _cycle_language)
+	_add(_mouse_text(), _cycle_mouse)
 	_add("Quit to title", func(): quit_to_title.emit())
 	_add(UiText.t("exit", "Quit game"), func(): get_tree().quit())
 	visible = false
@@ -123,6 +124,22 @@ func _cycle_music() -> void:
 	_save()
 	_buttons[3].text = _music_text()
 	apply_audio(settings)
+
+
+const MOUSE_STEPS := [0.15, 0.25, 0.35, 0.5, 0.7, 1.0]
+
+
+func _mouse_text() -> String:
+	return "Mouse: %d%%" % int(float(settings.get_value("input", "mouse", 0.35)) * 100)
+
+
+func _cycle_mouse() -> void:
+	var cur := float(settings.get_value("input", "mouse", 0.35))
+	var i := MOUSE_STEPS.find(cur)
+	settings.set_value("input", "mouse", MOUSE_STEPS[(i + 1) % MOUSE_STEPS.size()])
+	_save()
+	GridPlayer.mouse_scale = float(settings.get_value("input", "mouse", 0.35))
+	_buttons[5].text = _mouse_text()
 
 
 const LANGUAGES := ["English", "Spanish", "French", "German", "Italian", "Dutch"]

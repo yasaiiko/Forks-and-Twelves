@@ -37,11 +37,20 @@ func setup(level: Dictionary, g) -> void:
 ## Original strings mark hyphenation points with '-' inside words ("be-long"), use '--' for a real hyphen
 ## and '|' for line breaks. A '-' next to a space is a dash and is kept.
 static func clean(text: String) -> String:
-	var t := text.replace("--", "\u0001")
+	var t := text.replace("\u007f", "\u2014")
+	var runes := ["\u16a0", "\u16a2", "\u16a6", "\u16a8"]
+	for i in 4:
+		t = t.replace(char(0x81 + i), runes[i])
 	var re := RegEx.new()
+	re.compile("(?<=\\w)--(?=\\w)")
+	t = re.sub(t, "\u0001", true)
+	re.compile(" ?--")
+	t = re.sub(t, " \u2014 ", true)
 	re.compile("(?<=\\w)-(?=\\w)")
 	t = re.sub(t, "", true)
-	return t.replace("\u0001", "-").replace(" - ", " \u2014 ").replace("|", "\n")
+	t = t.replace("\u0001", "-").replace("|", "\n")
+	re.compile(" {2,}")
+	return re.sub(t, " ", true)
 
 
 func text(index: int) -> String:

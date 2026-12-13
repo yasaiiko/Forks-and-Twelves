@@ -126,7 +126,7 @@ func cast_spell() -> void:
 	var spec: Dictionary = GameRules.SPELLS[spell]
 	var t := _target_in_line(int(spec["range"]))
 	if t.x < 0:
-		_say("Ellon has no target.")
+		_say(UiText.msg("no_target"))
 		return
 	wand_energy -= GameRules.SPELL_COST
 	_cast_this_turn = true
@@ -149,7 +149,7 @@ func cast_spell() -> void:
 		if mm["stats"]["health"] <= 0:
 			_kill(mm)
 		else:
-			_say("%s: %s -%d" % [spell, mm["name"], dmg])
+			_say(UiText.msg("spell_hit", [spell, UiText.item(mm["name"]), dmg]))
 			if spec.has("stun"):
 				mm["stunned"] = int(spec["stun"])
 	if spec["knockback"] and m["alive"]:
@@ -189,7 +189,7 @@ func _spell_flash(at: Vector3) -> void:
 func cycle_weapon() -> void:
 	var owned := weapons_owned()
 	weapon = owned[(owned.find(weapon) + 1) % owned.size()]
-	_say("Weapon: %s" % weapon)
+	_say(UiText.msg("weapon", [UiText.item(weapon)]))
 	_refresh_hud()
 
 
@@ -197,7 +197,7 @@ func select_weapon(slot: int) -> void:
 	var owned := weapons_owned()
 	if slot < owned.size():
 		weapon = owned[slot]
-		_say("Weapon: %s" % weapon)
+		_say(UiText.msg("weapon", [UiText.item(weapon)]))
 		_refresh_hud()
 
 
@@ -221,14 +221,14 @@ func player_attack() -> void:
 	if ranged:
 		var ammo: String = w[3]
 		if inventory.get(ammo, 0) <= 0:
-			_say("No %s left." % ammo)
+			_say(UiText.msg("no_ammo", [UiText.item(ammo)]))
 			weapon = "Sword"
 			return
 		var t := _target_in_line(int(w[2]))
 		inventory[ammo] = inventory[ammo] - 1
 		if t.x < 0:
 			_sfx("swing")
-			_say("Your bolt flies into the dark.")
+			_say(UiText.msg("bolt_dark"))
 			_end_player_turn()
 			return
 		_strike(monsters[t])
@@ -241,7 +241,7 @@ func player_attack() -> void:
 			scripts.on_use(target, player.facing)
 			return
 		_sfx("swing")
-		_say("You swing at the air.")
+		_say(UiText.msg("swing_air"))
 		_end_player_turn()
 		return
 	_strike(monsters[target])
@@ -258,14 +258,14 @@ func _strike(m: Dictionary) -> void:
 	if r["hit"]:
 		r["damage"] = GameRules.outgoing_damage(r["damage"], stamina, m["awake"])
 	if stamina < GameRules.STAMINA_ATTACK:
-		_say("You are exhausted: a weak blow.")
+		_say(UiText.msg("exhausted"))
 	stamina = max(0, stamina - GameRules.STAMINA_ATTACK)
 	if sneak and r["hit"]:
-		_say("Sneak attack!")
+		_say(UiText.msg("sneak"))
 	m["awake"] = true
 	_sfx("swing")
 	if not r["hit"]:
-		_say("You miss the %s." % m["name"])
+		_say(UiText.msg("miss", [UiText.item(m["name"])]))
 	else:
 		m["stats"]["health"] -= r["damage"]
 		_sfx("hit", where)
@@ -274,7 +274,7 @@ func _strike(m: Dictionary) -> void:
 		if m["stats"]["health"] <= 0:
 			_kill(m)
 		else:
-			_say("%s %s for %d." % ["Critical! You hit the" if r["crit"] else "You hit the", m["name"], r["damage"]])
+			_say(UiText.msg("crit" if r["crit"] else "hit", [UiText.item(m["name"]), r["damage"]]))
 			_flash(m["sprite"], FRAME_PAIN)
 			_sfx("monster_pain", where)
 
@@ -284,11 +284,11 @@ func block() -> void:
 	if dead:
 		return
 	if stamina < GameRules.STAMINA_BLOCK:
-		_say("Too tired to raise your guard.")
+		_say(UiText.msg("too_tired"))
 		return
 	stamina -= GameRules.STAMINA_BLOCK
 	blocking = true
-	_say("You raise your guard.")
+	_say(UiText.msg("guard"))
 	_end_player_turn()
 
 
@@ -332,9 +332,9 @@ func give_item(item_name: String, amount: int) -> void:
 		inventory.erase(item_name)
 	if amount > 0:
 		_sfx("pickup")
-		_say("Received: %s%s." % [item_name, (" x%d" % amount) if amount > 1 else ""])
+		_say(UiText.msg("received", [UiText.item(item_name), (" x%d" % amount) if amount > 1 else ""]))
 	else:
-		_say("%s taken." % item_name)
+		_say(UiText.msg("taken", [UiText.item(item_name)]))
 
 
 func wake_monster(index: int) -> void:
@@ -383,7 +383,7 @@ func open_door(cell: Vector2i) -> void:
 	if not grid.closed_doors.has(cell):
 		return
 	if locked.has(cell):
-		_say("The door is locked.")
+		_say(UiText.msg("locked"))
 		return
 	grid.closed_doors.erase(cell)
 	var node: Node3D = doors.get(cell)
@@ -396,7 +396,7 @@ func use_potion() -> void:
 	if dead:
 		return
 	if health >= max_health:
-		_say("You are already at full health.")
+		_say(UiText.code(52, "Health at maximum"))
 		return
 	if large_potions > 0 and max_health - health > GameRules.POTION_HEAL:
 		large_potions -= 1
@@ -408,7 +408,7 @@ func use_potion() -> void:
 		large_potions -= 1
 		_heal(GameRules.LARGE_POTION_HEAL, "Large Health Potion")
 	else:
-		_say("No potions left.")
+		_say(UiText.msg("no_potions"))
 		return
 	_end_player_turn()
 
@@ -458,7 +458,7 @@ func _monsters_act() -> void:
 				m["winding"] = true
 				_flash(m["sprite"], FRAME_ATTACK[0])
 				m["sprite"].set_meta("hold", 0.9)
-				_say("The %s winds up a heavy blow!" % m["name"])
+				_say(UiText.msg("winds_up", [UiText.item(m["name"])]))
 				continue
 			_monster_attack(m)
 			continue
@@ -489,7 +489,7 @@ func _monster_attack(m: Dictionary) -> void:
 		m["stunned"] = 1
 		var counter := GameRules.player_attack(rng)
 		m["stats"]["health"] -= max(1, counter["damage"])
-		_say("PARRY! The %s is stunned." % m["name"])
+		_say(UiText.msg("parry", [UiText.item(m["name"])]))
 		_sfx("hit", m["sprite"].position)
 		if m["stats"]["health"] <= 0:
 			_kill(m)
@@ -497,7 +497,7 @@ func _monster_attack(m: Dictionary) -> void:
 	var r := GameRules.monster_attack(rng, m["stats"])
 	_flash(m["sprite"], FRAME_ATTACK[rng.randi_range(0, 1)])
 	if not r["hit"]:
-		_say("The %s misses." % m["name"])
+		_say(UiText.msg("monster_miss", [UiText.item(m["name"])]))
 		return
 	r["damage"] = GameRules.incoming_damage(r["damage"], heavy, blocking and facing_attacker)
 	var reduction := GameRules.armor_reduction(inventory)
@@ -505,10 +505,10 @@ func _monster_attack(m: Dictionary) -> void:
 		reduction = 1.0 - (1.0 - reduction) * GameRules.RING_DEFENSE
 	r["damage"] = max(1, int(round(r["damage"] * (1.0 - reduction))))
 	if blocking and facing_attacker:
-		_say("You block part of the blow.")
+		_say(UiText.msg("blocked"))
 	health -= r["damage"]
 	_sfx("player_hurt")
-	_say("The %s hits you for %d." % [m["name"], r["damage"]])
+	_say(UiText.msg("monster_hit", [UiText.item(m["name"]), r["damage"]]))
 	player.hurt()
 	if hud:
 		hud.flash_hurt()
@@ -526,12 +526,12 @@ func _kill(m: Dictionary) -> void:
 	var sp = m["sprite"]
 	sp.set_meta("idle_frames", 1)
 	sp.frame = min(FRAME_CORPSE, sp.hframes - 1)
-	_say("You killed the %s!" % m["name"])
+	_say(UiText.msg("killed", [UiText.item(m["name"])]))
 	_sfx("monster_death", sp.position)
 	if monsters_alive() == 0:
 		cleared = true
 		if hud:
-			hud.show_banner("LEVEL CLEARED", "All %d monsters defeated" % _monster_total)
+			hud.show_banner(UiText.msg("level_cleared"), UiText.msg("all_defeated", [_monster_total]))
 		level_cleared.emit()
 
 
@@ -595,21 +595,21 @@ func _collect(cell: Vector2i) -> void:
 			"gold":
 				_sfx("gold")
 				gold += p["amount"]
-				_say("+%d gold" % p["amount"])
+				_say(UiText.msg("gold", [p["amount"]]))
 			"potion":
 				_sfx("pickup")
 				potions += p["amount"]
-				_say("Picked up a Health Potion.")
+				_say(UiText.msg("picked", [UiText.item("Health Potion")]))
 			"large_potion":
 				_sfx("pickup")
 				large_potions += p["amount"]
-				_say("Picked up a Large Health Potion.")
+				_say(UiText.msg("picked", [UiText.item("Lg. Health Potion")]))
 			"heal":
 				_heal(p["amount"], p["name"])
 			"item":
 				inventory[p["name"]] = inventory.get(p["name"], 0) + 1
 				_sfx("pickup")
-				_say("Picked up: %s." % p["name"])
+				_say(UiText.msg("picked", [UiText.item(p["name"])]))
 		for n in p["nodes"]:
 			n.queue_free()
 	pickups.erase(cell)
@@ -624,7 +624,7 @@ func _heal(amount: int, what: String) -> void:
 	_sfx("potion")
 	var before := health
 	health = min(max_health, health + amount)
-	_say("%s: +%d health." % [what, health - before])
+	_say(UiText.msg("healed", [UiText.item(what), health - before]))
 
 
 func _say(text: String) -> void:

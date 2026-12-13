@@ -25,6 +25,8 @@ const STEP_TIME := 0.16
 const TURN_TIME := 0.14
 ## Free mouse look: yaw is continuous; the grid facing (movement, attacks) is the nearest cardinal direction.
 const MOUSE_SENSITIVITY := 0.0025
+## Multiplier from the pause menu (default 0.35).
+static var mouse_scale := 0.35
 const MAX_PITCH := 1.2
 
 var grid: Grid
@@ -51,8 +53,9 @@ func setup(level_grid: Grid, start: Vector2i, start_facing: int) -> void:
 
 func _unhandled_input(event: InputEvent) -> void:
 	if event is InputEventMouseMotion and Input.mouse_mode == Input.MOUSE_MODE_CAPTURED and not dead:
-		rotation.y -= event.relative.x * MOUSE_SENSITIVITY
-		camera.rotation.x = clampf(camera.rotation.x - event.relative.y * MOUSE_SENSITIVITY, -MAX_PITCH, MAX_PITCH)
+		var k := MOUSE_SENSITIVITY * mouse_scale
+		rotation.y -= event.relative.x * k
+		camera.rotation.x = clampf(camera.rotation.x - event.relative.y * k, -MAX_PITCH, MAX_PITCH)
 		facing = facing_from_yaw(rotation.y)
 		return
 	if paused.is_valid() and paused.call():
