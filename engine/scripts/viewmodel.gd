@@ -1,158 +1,165 @@
 class_name Viewmodel
 extends Node3D
-## First-person weapon in the lower right of the view: sway, walk bob, attack swing, block pose.
-## Uses the original DS weapon art (UI shapes exported by tools/viewmodels.py) on a lit panel with a normal map.
+## First-person weapon drawn as the DS does: the original weapon sprite at the bottom of the view (frame 0 at rest,
+## the last frame for the swing; the flaming sword animates its flame), HD versions from tools/ui_assets.py.
+## Sway with the mouse, bob while walking, swing, a held guard and a wand flash when a spell is cast.
 
 var weapon := ""
-var _rig: Node3D
-var _rest := Transform3D()
+var _layer: CanvasLayer
+var _sprite: Sprite2D
+var _frames: Array = []  # rest frames (more than one = animated)
+var _swing_frame: Texture2D
+var _wand: Array = []
 var _sway := Vector2.ZERO
 var _bob := 0.0
 var _busy := false
+var _anim_t := 0.0
+var _offset := Vector2.ZERO  # pose offset, in view heights
+var _rot := 0.0
+var _swinging := false
+var _casting := false
 
-## Original art per weapon (tools/viewmodels.py output name). Weapons without located art show nothing.
-const ART := {"Sword": "sword", "Flaming Sword": "sword_glow", "Vorpal Sword": "sword_glow", "War Hammer": "sword"}
-const GLOW := {"Flaming Sword": Color(1.0, 0.45, 0.1), "Vorpal Sword": Color(0.35, 0.55, 1.0)}
+## Art per weapon (gamedata/ui/<name>_<frame>.png) and a tint (Vorpal Sword: blue glow, as the DS shows it).
+const ART := {"Sword": "sword", "Flaming Sword": "flaming_sword", "Vorpal Sword": "sword", "War Hammer": "war_hammer"}
+const TINT := {"Vorpal Sword": Color(0.75, 0.9, 1.35)}
+## Size and place at rest, in view heights: the hilt low near the centre, blade up to the right (DS top screen).
+const HEIGHT := 0.56
+const REST := Vector2(0.06, 0.0)  # x from the centre (to the right), y up from the bottom
 
-static var _art: Dictionary = {}
-
-
-## The sword is held point up in the lower right; the node sits at the hand so swings turn about the grip.
-## The camera has a 70 degree vertical FOV: at DEPTH the view spans +-0.294.
-const DEPTH := 0.42
-const HEIGHT := 0.42
-const REST := Vector3(0.25, -0.31, -DEPTH)  # the hand, just below the bottom edge of the view
-## Where the hand holds the art (fraction of width from the left, of height from the bottom) once turned point up.
-const GRIP := Vector2(0.74, 0.14)
+static var _tex_cache: Dictionary = {}
 
 
 func _ready() -> void:
-	position = REST
+	_layer = CanvasLayer.new()
+	_layer.layer = 0  # under the HUD
+	add_child(_layer)
+	_sprite = Sprite2D.new()
+	_sprite.centered = false
+	_sprite.texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS
+	_layer.add_child(_sprite)
+	_wand = _load_frames("wand")
 	set_weapon("Sword")
 
 
-static func _load_art(name: String) -> Dictionary:
-	if _art.has(name):
-		return _art[name]
-	var dir := ProjectSettings.globalize_path("res://").path_join("../gamedata/viewmodels").simplify_path()
-	var res := {}
-	for suffix in ["_hd", ""]:
-		var path := dir.path_join(name + suffix + ".png")
+static func _load(name: String) -> Texture2D:
+	if _tex_cache.has(name):
+		return _tex_cache[name]
+	var dir := ProjectSettings.globalize_path("res://").path_join("../gamedata/ui").simplify_path()
+	var tex: Texture2D = null
+	for file in [name + "_hd.png", name + ".png"]:
+		var path: String = dir.path_join(file)
 		if FileAccess.file_exists(path):
 			var img := Image.load_from_file(path)
 			img.generate_mipmaps()
-			res["albedo"] = ImageTexture.create_from_image(img)
-			res["aspect"] = float(img.get_width()) / float(img.get_height())
-			var n := dir.path_join(name + suffix + "_n.png")
-			if FileAccess.file_exists(n):
-				var nimg := Image.load_from_file(n)
-				nimg.generate_mipmaps()
-				res["normal"] = ImageTexture.create_from_image(nimg)
+			tex = ImageTexture.create_from_image(img)
 			break
-	_art[name] = res
-	return res
+	_tex_cache[name] = tex
+	return tex
 
 
-func _panel(art_name: String, glow: Color) -> Node3D:
-	var root := Node3D.new()
-	var art := _load_art(art_name)
-	if art.is_empty():
-		return root
-	var mat := StandardMaterial3D.new()
-	mat.albedo_texture = art["albedo"]
-	mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA_DEPTH_PRE_PASS
-	mat.cull_mode = BaseMaterial3D.CULL_DISABLED
-	mat.texture_filter = BaseMaterial3D.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS_ANISOTROPIC
-	# Painted art already carries its highlights: keep the lighting soft so torches next to the camera don't blow it out.
-	mat.roughness = 0.8
-	mat.metallic = 0.0
-	mat.metallic_specular = 0.15
-	mat.albedo_color = Color(0.8, 0.8, 0.8)
-	if art.has("normal"):
-		mat.normal_enabled = true
-		mat.normal_texture = art["normal"]
-	if glow != Color.BLACK:
-		mat.emission_enabled = true
-		mat.emission_texture = art["albedo"]
-		mat.emission = glow
-		mat.emission_energy_multiplier = 0.9
-	var quad := QuadMesh.new()
-	quad.size = Vector2(HEIGHT * float(art["aspect"]), HEIGHT)
-	var mi := MeshInstance3D.new()
-	mi.mesh = quad
-	mi.material_override = mat
-	# The exported art has the grip on top (as the DS draws it): turn it point up, then shift it so the grip is
-	# at this node's origin.
-	mi.rotation = Vector3(0, 0, PI)
-	mi.position = Vector3((0.5 - GRIP.x) * quad.size.x, (0.5 - GRIP.y) * quad.size.y, 0.0)
-	mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-	root.add_child(mi)
-	return root
+static func _load_frames(base: String) -> Array:
+	var out: Array = []
+	for f in 8:
+		var t := _load("%s_%d" % [base, f])
+		if t == null:
+			break
+		out.append(t)
+	return out
 
 
 func set_weapon(name: String) -> void:
 	if name == weapon:
 		return
 	weapon = name
-	if _rig:
-		_rig.queue_free()
-	_rig = _panel(ART[name], GLOW.get(name, Color.BLACK)) if ART.has(name) else Node3D.new()
-	_rest = Transform3D(Basis.from_euler(Vector3(-0.12, -0.1, 0.05)), Vector3.ZERO)
-	_rig.transform = _rest
-	add_child(_rig)
+	var all := _load_frames(ART.get(name, "sword"))
+	if all.is_empty():
+		all = _load_frames("sword")
+	_swing_frame = all[-1] if all.size() > 1 else null
+	_frames = all.slice(0, all.size() - 1) if all.size() > 1 else all
+	if _sprite:
+		_sprite.modulate = TINT.get(name, Color.WHITE)
 
 
 ## Mouse motion feeds a little inertia so the weapon lags behind the view.
 func add_sway(relative: Vector2) -> void:
-	_sway = (_sway + relative * 0.0004).limit_length(0.06)
+	_sway = (_sway + relative * 0.0004).limit_length(0.05)
 
 
 func step() -> void:
 	_bob += 1.0
 
 
+func _set_pose(offset: Vector2, rot: float = 0.0) -> void:
+	_offset = offset
+	_rot = rot
+
+
 func swing() -> void:
-	if _busy or _rig == null:
+	if _busy or _frames.is_empty():
 		return
 	_busy = true
 	var tw := create_tween().set_trans(Tween.TRANS_QUAD)
-	# Raise it back over the shoulder, then chop forward and down across the view, then recover.
-	var wind := pose_transform("wind")
-	var strike := pose_transform("strike")
-	tw.tween_property(_rig, "transform", wind, 0.1).set_ease(Tween.EASE_OUT)
-	tw.tween_property(_rig, "transform", strike, 0.11).set_ease(Tween.EASE_IN)
-	tw.tween_interval(0.05)
-	tw.tween_property(_rig, "transform", _rest, 0.24).set_ease(Tween.EASE_OUT)
+	# Draw back, then the swing frame across the view, then back to rest.
+	tw.tween_method(func(v: Vector2): _set_pose(v), Vector2.ZERO, Vector2(0.05, -0.04), 0.08).set_ease(Tween.EASE_OUT)
+	tw.tween_callback(func(): _swinging = true)
+	tw.tween_method(func(v: Vector2): _set_pose(v), Vector2(-0.1, 0.02), Vector2(-0.16, 0.0), 0.14)
+	tw.tween_callback(func(): _swinging = false)
+	tw.tween_method(func(v: Vector2): _set_pose(v), Vector2(0.0, -0.06), Vector2.ZERO, 0.18).set_ease(Tween.EASE_OUT)
 	tw.finished.connect(func(): _busy = false)
 
 
-## Key poses of the weapon rig (relative to the hand).
-func pose_transform(name: String) -> Transform3D:
-	match name:
-		"wind":  # raised back over the shoulder
-			return Transform3D(Basis.from_euler(Vector3(0.45, -0.15, -0.3)), Vector3(0.05, 0.05, 0.04))
-		"strike":  # chopped forward and down across the view
-			return Transform3D(Basis.from_euler(Vector3(-1.25, 0.25, 0.55)), Vector3(-0.12, 0.03, -0.06))
-		"guard":  # blade across the view, point to the left
-			return Transform3D(Basis.from_euler(Vector3(-0.1, 0.2, 1.15)), Vector3(-0.1, 0.17, 0.0))
-	return _rest
+## Guard: the blade turned across the view, held until the player acts again.
+func guard(on: bool) -> void:
+	var tw := create_tween().set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_OUT)
+	tw.tween_method(func(t: float): _set_pose(Vector2(-0.2 * t, 0.16 * t), 0.85 * t), 0.0 if on else 1.0,
+			1.0 if on else 0.0, 0.12)
 
 
-## Captures: freeze the weapon in one pose (--vm-pose).
+## Spell cast: the wand in hand, briefly.
+func cast_flash() -> void:
+	if _wand.size() < 2:
+		return
+	_casting = true
+	get_tree().create_timer(0.35).timeout.connect(func(): _casting = false)
+
+
+## Captures (--vm-pose): rest, wind, strike (the swing frame), guard or cast.
 func hold_pose(name: String) -> void:
 	_busy = true
-	_rig.transform = pose_transform(name)
-
-
-func guard(on: bool) -> void:
-	if _rig == null:
-		return
-	var pose := pose_transform("guard") if on else _rest
-	create_tween().tween_property(_rig, "transform", pose, 0.12)
+	match name:
+		"strike":
+			_swinging = true
+			_set_pose(Vector2(-0.1, 0.02))
+		"wind":
+			_set_pose(Vector2(0.05, -0.04))
+		"guard":
+			_set_pose(Vector2(-0.2, 0.16), 0.85)
+		"cast":
+			_casting = true
+		_:
+			_set_pose(Vector2.ZERO)
 
 
 func _process(delta: float) -> void:
+	if _sprite == null or _frames.is_empty():
+		return
 	_sway = _sway.lerp(Vector2.ZERO, clampf(delta * 8.0, 0.0, 1.0))
 	_bob = max(0.0, _bob - delta * 4.0)
-	var b := sin(_bob * PI) * 0.012
-	position = REST + Vector3(-_sway.x, _sway.y - b, 0.0)
+	_anim_t += delta
+	var tex: Texture2D = _frames[int(_anim_t * 8.0) % _frames.size()]
+	if _swinging and _swing_frame:
+		tex = _swing_frame
+	if _casting and _wand.size() > 1:
+		tex = _wand[1]
+	_sprite.texture = tex
+	_sprite.modulate = Color.WHITE if _casting else TINT.get(weapon, Color.WHITE)
+	var view := get_viewport().get_visible_rect().size
+	var s: float = view.y * HEIGHT / float(tex.get_height())
+	_sprite.scale = Vector2(s, s)
+	# Pivot at the hilt (low, left in the art) so the guard turns about the hand.
+	_sprite.offset = -Vector2(tex.get_width() * 0.2, tex.get_height() * 0.95)
+	_sprite.rotation = _rot
+	var bob := sin(_bob * PI) * 0.012
+	var x: float = view.x * 0.5 + (REST.x + _offset.x - _sway.x) * view.y
+	var y: float = view.y * 1.02 - (REST.y + _offset.y + _sway.y - bob) * view.y
+	_sprite.position = Vector2(x, y)

@@ -132,6 +132,8 @@ func cast_spell() -> void:
 		_say(UiText.code(27, "Not enough energy to cast spells."))
 		return
 	var spec: Dictionary = GameRules.SPELLS[spell]
+	if player and player.viewmodel:
+		player.viewmodel.cast_flash()
 	var t := _target_in_line(int(spec["range"]))
 	if t.x < 0:
 		_say(UiText.msg("no_target"))
