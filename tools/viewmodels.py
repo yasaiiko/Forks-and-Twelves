@@ -98,43 +98,60 @@ def strip_outline(im: Image.Image, passes: int = 6) -> Image.Image:
     return Image.fromarray(px)
 
 
-def extend_blade(im: Image.Image, length: float = 1.5) -> Image.Image:
-    """The DS art stops where the screen cuts the blade. Rebuilds the missing end so the weapon can be shown whole:
-    the last full row of the blade is carried on along the blade's own slant, narrowing to a point; each new row
-    resamples that row's colours across its width, so the bevels and the shading run on into the tip."""
+def _widest_run(row):
+    """(start, end) of the longest opaque run in a row of the alpha mask, or None."""
+    best, s = None, None
+    for c in range(len(row) + 1):
+        on = c < len(row) and row[c]
+        if on and s is None:
+            s = c
+        elif not on and s is not None:
+            if best is None or c - 1 - s > best[1] - best[0]:
+                best = (s, c - 1)
+            s = None
+    return best
+
+
+def extend_blade(im: Image.Image, length: float = 1.1) -> Image.Image:
+    """The DS art stops where the screen cuts the blade. Rebuilds the point so the weapon can be shown whole: the
+    blade axis is fitted over its last 25 rows (the widest run of each row, so the side spikes are ignored), and a
+    straight-sided point grows from the last full row to an apex on that axis. Each new row resamples the colours
+    of the last rows across its width, so the bevels run on into the point."""
     px = np.asarray(im).copy()
     a = px[..., 3] > 0
     h = a.shape[0]
-    rows = [(r, np.where(a[r])[0]) for r in range(h - 20, h)]
-    widths = [c[-1] - c[0] + 1 if len(c) else 0 for _, c in rows]
-    full = float(np.median(widths[:10]))
-    base = max(r for (r, c), w in zip(rows, widths) if w >= 0.85 * full)
-    ref = h - 20
-    span = lambda r: (np.where(a[r])[0][0], np.where(a[r])[0][-1])
-    (l0, r0), (l1, r1) = span(ref), span(base)
-    slope = ((l1 + r1) / 2 - (l0 + r0) / 2) / max(base - ref, 1)
-    src = px[base - 2:base + 1, l1:r1 + 1].astype(np.float32).mean(axis=0)  # average 3 rows against noise
-    n = int(round((r1 - l1 + 1) * length))
-    out = np.zeros((base + 1 + n, max(px.shape[1], int(np.ceil((l1 + r1) / 2 + slope * n + (r1 - l1)))) + 1, 4),
-                   np.uint8)
-    out[:base + 1, :px.shape[1]] = px[:base + 1]
+    runs = {r: _widest_run(a[r]) for r in range(h - 30, h)}
+    widths = {r: (v[1] - v[0] + 1 if v else 0) for r, v in runs.items()}
+    full = float(np.median([widths[r] for r in range(h - 30, h - 10)]))
+    base = max(r for r in runs if widths[r] >= 0.85 * full)
+    rows = [r for r in range(base - 25, base + 1) if runs.get(r) and widths[r] >= 0.6 * full]
+    centres = [(runs[r][0] + runs[r][1]) / 2 for r in rows]
+    slope = float(np.polyfit(rows, centres, 1)[0])  # straight blade axis: columns per row
+    l1, r1 = runs[base]
     w0 = r1 - l1 + 1
+    src = px[base - 2:base + 1, l1:r1 + 1].astype(np.float32).mean(axis=0)  # average 3 rows against noise
+    n = max(2, int(round(w0 * length)))
+    apex = (l1 + r1) / 2 + slope * n
+    width_out = int(np.ceil(max(px.shape[1], apex + 2, r1 + 2)))
+    out = np.zeros((base + 1 + n, width_out, 4), np.uint8)
+    out[:base + 1, :px.shape[1]] = px[:base + 1]
     for k in range(1, n + 1):
-        frac = (1.0 - k / n) ** 0.8  # slightly convex sides, like a forged point
-        width = w0 * frac
-        centre = (l1 + r1) / 2 + slope * k
-        x0, x1 = centre - width / 2, centre + width / 2
-        for x in range(int(np.floor(x0)), int(np.ceil(x1)) + 1):
+        t = k / n
+        x0 = l1 + (apex - l1) * t  # straight sides meeting at the apex
+        x1 = r1 + 1 + (apex - r1 - 1) * t
+        width = x1 - x0
+        if width <= 0.05:
+            continue
+        for x in range(int(np.floor(x0)), int(np.ceil(x1))):
             cover = min(x + 1, x1) - max(x, x0)
-            if cover <= 0 or x < 0 or x >= out.shape[1]:
+            if cover <= 0 or x < 0 or x >= width_out:
                 continue
-            u = (x + 0.5 - x0) / max(width, 1e-3)
-            c = src[min(int(u * w0), w0 - 1)]
+            u = (x + 0.5 - x0) / width
+            c = src[min(max(int(u * w0), 0), w0 - 1)]
             out[base + k, x, :3] = c[:3]
             out[base + k, x, 3] = int(255 * min(cover, 1.0))
     img = Image.fromarray(out)
     return img.crop(img.getbbox())
-
 
 HD_FACTOR = 8  # the weapon fills a large part of the screen: two 4x passes, then down to 8x
 
