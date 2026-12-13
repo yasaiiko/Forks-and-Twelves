@@ -55,6 +55,7 @@ const MESSAGES := {
 	"in_hand": ["in hand", "en mano"],
 	"effects": ["Active effects", "Efectos activos"],
 	"turns_left": ["%d turns", "%d turnos"],
+	"boulder_stuck": ["The boulder will not budge.", "La roca no se mueve."],
 	"secret": ["You found a secret!", "¡Has encontrado un secreto!"],
 	"stolen": ["A thief stole %d gold!", "¡Un ladrón te ha robado %d de oro!"],
 	"gold_found": ["You found %d gold.", "Has encontrado %d de oro."],

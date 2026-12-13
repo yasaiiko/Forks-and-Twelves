@@ -32,6 +32,9 @@ var level_def := 0
 var level_acc := 0
 ## Breakable objects by cell (barricades, chests, rubble, broken tables): they block until broken.
 var breakables := {}
+## Boulders by cell (pushed one tile with use / attack) and burning tiles (lava, vents).
+var boulders := {}
+var hazards := {}
 var ring := ""  # the one ring worn ("" = none), as the original's Rings menu
 var _haste_free := false  # Potion of Haste: every second action is free (monsters do not act)
 var secrets := 0
@@ -78,6 +81,12 @@ func setup(level_grid: Grid, p: GridPlayer, entities: Array, seed_value: int = 1
 		if kind == "breakable" and not (int(t.get("flags", 0)) & FLAG_HIDDEN) \
 				and GameRules.BREAKABLES.has(str(t.get("name", ""))):
 			breakables[cell] = {"name": str(t["name"]), "nodes": e["nodes"]}
+		var tname := str(t.get("name", ""))
+		var shown := not (int(t.get("flags", 0)) & FLAG_HIDDEN)
+		if tname == "Boulder" and shown:
+			boulders[cell] = e["nodes"]
+		if kind == "hazard" and GameRules.HAZARDS.has(tname) and int(t.get("flags", 0)) == 0:
+			hazards[cell] = tname
 		if kind == "monster" and e["sprite"] != null:
 			var stats := GameRules.monster_stats(int(t.get("subtype", 0)), int(t.get("param", 0)))
 			var sub := int(t.get("subtype", 0))
@@ -98,7 +107,7 @@ func setup(level_grid: Grid, p: GridPlayer, entities: Array, seed_value: int = 1
 		if int(e["thing"].get("flags", 0)) & FLAG_HIDDEN:
 			for n in e["nodes"]:
 				n.visible = false
-	player.blocked = func(c: Vector2i) -> bool: return is_occupied(c) or breakables.has(c)
+	player.blocked = func(c: Vector2i) -> bool: return is_occupied(c) or breakables.has(c) or boulders.has(c)
 	player.acted.connect(_on_player_acted)
 	player.attack_requested.connect(player_attack)
 	player.item_requested.connect(use_potion)
@@ -260,6 +269,9 @@ func player_attack() -> void:
 		_end_player_turn()
 		return
 	var target := Grid.neighbor(player.cell, player.facing, 0)
+	if boulders.has(target):
+		_push_boulder(target)
+		return
 	if breakables.has(target) and not is_occupied(target):
 		_break(target)
 		player.swing()
@@ -497,6 +509,24 @@ func use_item(item: String) -> bool:
 	_say(UiText.msg("cannot_use", [UiText.item(item)]))
 	return false
 
+## Use on a boulder: it rolls one tile away unless something stops it (help: "not stuck or blocked").
+func _push_boulder(cell: Vector2i) -> void:
+	var to := Grid.neighbor(cell, player.facing, 0)
+	if not grid.can_step(cell, player.facing) or is_occupied(to) or breakables.has(to) or boulders.has(to) \
+			or to == player.cell:
+		_say(UiText.msg("boulder_stuck"))
+		return
+	var nodes: Array = boulders[cell]
+	boulders.erase(cell)
+	boulders[to] = nodes
+	var shift := Grid.cell_to_world(to, grid.floor_at(to)) - Grid.cell_to_world(cell, grid.floor_at(cell))
+	for n in nodes:
+		if is_instance_valid(n) and n is Node3D:
+			n.create_tween().tween_property(n, "position", n.position + shift, 0.35).set_trans(Tween.TRANS_QUAD)
+	_sfx("hit")
+	_end_player_turn()
+
+
 ## Short-range weapons break barricades, chests, rubble and tables; chests give their contents.
 func _break(cell: Vector2i) -> void:
 	var b: Dictionary = breakables[cell]
@@ -686,6 +716,18 @@ func use_potion() -> void:
 
 func _on_player_acted() -> void:
 	_lower_guard()
+	if hazards.has(player.cell) and not dead:
+		var burn: int = int(GameRules.HAZARDS[hazards[player.cell]])
+		health = max(0, health - burn)
+		_say(UiText.code(133 if burn >= 10 else 132, "It burns!"))
+		player.hurt()
+		if hud:
+			hud.flash_hurt()
+		if health <= 0:
+			dead = true
+			player.dead = true
+			if hud:
+				hud.show_banner(UiText.t("you_died"), UiText.t("restart_hint"))
 	if audio:
 		audio.footstep()
 	_collect(player.cell)

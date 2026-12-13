@@ -101,14 +101,14 @@ work from a key; no rune input, no learning order.
 |---|---|---|
 | Doors | Open with use; locked doors need scripts or keys | ✅ |
 | Rune Locks / Rune Doors (red, green, blue) | Enter the rune sequence (codes found in scrolls or from dwarves); a wrong code hurts (`EV_PASSWORD`) | ✅ panel with the lock's own runes; clues show them inline (digit → D-pad mapping assumed; damage provisional) |
-| Barricades, insect walls, unstable dirt, rubble, broken tables | Destroyed with a short-range weapon | ✅ barricades, rubble, tables, chests (block until broken; chest loot provisional); insect walls and dirt ❌ |
-| Boulders | Pushed with use unless stuck | ❌ |
+| Barricades, insect walls, unstable dirt, rubble, broken tables | Destroyed with a short-range weapon | ✅ barricades, rubble, tables, chests, insect walls, unstable dirt (block until broken; chest loot provisional) |
+| Boulders | Pushed with use unless stuck | ✅ |
 | Levers and switches | Toggle once, jam afterwards (tile states) | ✅ |
 | Moving walls, crushers | `EV_LERPBLOCK` | ❌ |
 | Water and lava levels | `EV_LERPFLAT` (prison drains) | 🟡 water only |
 | Fire Portals | Teleport to completed levels (hub) | ❌ |
 | Healing Crystals | Restore health and wand energy | ✅ |
-| Traps | "It's a trap!", fire ("It burns!"), crushers | 🟡 |
+| Traps | "It's a trap!", fire ("It burns!"), crushers | 🟡 lava and vents burn (damage provisional); crushers ❌ |
 | Secrets | Found-secret message, count per level | 🟡 no count |
 | Notes and signs | Messages and Quest Log entries | 🟡 |
 
