@@ -239,9 +239,8 @@ class TestCollision(unittest.TestCase):
             events, commands = export_level.read_scripts(bsp)
             tiles = export_level.read_tiles(bsp)
             lines = export_level.read_lines(bsp)
-            mask = collision.move_blocks(lines, tiles, set(export_level.door_lines(lines, commands)))
-            spawn = export_level.read_spawn(bsp)
-            start = (spawn["row"], spawn["col"]) if isinstance(spawn, dict) else tuple(spawn[:2])
+            start = collision.spawn_cell(bsp)
+            mask = collision.move_blocks(lines, tiles, set(export_level.door_lines(lines, commands)), start=start)
 
             def reach(use_lines):
                 seen, todo = {start}, [start]

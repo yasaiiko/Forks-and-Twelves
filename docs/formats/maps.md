@@ -150,7 +150,9 @@ which tiles a block closes could cut the campaign path.
 The grid alone lets the player walk through pillars and diagonal corners. The original also collides with BSP
 lines: a step between two tiles is blocked when a line crosses the segment joining the tile centres (touching only
 a line end does not count). Lines with bit 3 of flag byte 2 (`8`) do not block: they frame exits and doorways (their
-flag byte 1, 8/16/32/64, names the tile edge). Doors are handled by the door logic. `tools/collision.py` writes
+flag byte 1, 8/16/32/64, names the tile edge). Doors are handled by the door logic. Open tiles whose centre (where the camera
+stands) is within 24 units of a diagonal wall (a 45-degree corner chamfer sits at 22.6) cannot be entered either,
+unless closing one would cut off part of the level: some corridor bends are the only way through (map_m02 (27, 26)). `tools/collision.py` writes
 `move_block` per tile (bit i = engine direction i: 0 N, 1 E, 2 S, 3 W); a test checks that every campaign exit the
 plain grid reaches stays reachable.
 

@@ -450,7 +450,8 @@ def export(data_root, name, out_root, bank=None, entities=None):
     level = {"name": name, "events": events, "doors": door_out, "wand_chats": wand, "item_names": items, "commands": commands, "strings": read_map_strings(data_root, name),
              "props": props, "prop_meshes": prop_meshes, "grid": GRID, "tile_size": 64, "tiles": read_tiles(bsp), "spawn": read_spawn(bsp),
              "floor": floor_heights(chunks), "things": things, "materials": materials, "surfaces": mesh,
-             "move_block": collision.move_blocks(lines, read_tiles(bsp), set(door_lines(lines, commands)))}
+             "move_block": collision.move_blocks(lines, read_tiles(bsp), set(door_lines(lines, commands)),
+                                                 start=collision.spawn_cell(bsp))}
     with open(os.path.join(out, "level.json"), "w") as f:
         json.dump(level, f, separators=(",", ":"))
     tris = sum(len(s["pos"]) // 9 for s in mesh)

@@ -121,6 +121,7 @@ func cycle_spell() -> void:
 func cast_spell() -> void:
 	if dead:
 		return
+	_lower_guard()
 	if wand_energy < GameRules.SPELL_COST:
 		_say(UiText.code(27, "Not enough energy to cast spells."))
 		return
@@ -217,6 +218,7 @@ func _target_in_line(reach: int) -> Vector2i:
 func player_attack() -> void:
 	if dead:
 		return
+	_lower_guard()
 	var w: Array = GameRules.WEAPONS.get(weapon, GameRules.WEAPONS["Sword"])
 	var ranged: bool = int(w[2]) > 1
 	if ranged:
@@ -281,7 +283,14 @@ func _strike(m: Dictionary) -> void:
 			_sfx("monster_pain", where)
 
 
-## Block until the next turn: frontal damage reduced; blocking a wound-up heavy attack parries it.
+## Raise the guard: it stays up (frontal damage reduced, wound-up heavy attacks parried) until the player does
+## something else.
+func _lower_guard() -> void:
+	if blocking and player.viewmodel:
+		player.viewmodel.guard(false)
+	blocking = false
+
+
 func block() -> void:
 	if dead:
 		return
@@ -299,6 +308,7 @@ func block() -> void:
 func wait() -> void:
 	if dead:
 		return
+	_lower_guard()
 	stamina = min(GameRules.STAMINA_MAX, stamina + GameRules.STAMINA_REGEN_WAIT - GameRules.STAMINA_REGEN)
 	_end_player_turn()
 
@@ -481,6 +491,7 @@ func open_door(cell: Vector2i) -> void:
 func use_potion() -> void:
 	if dead:
 		return
+	_lower_guard()
 	if health >= max_health:
 		_say(UiText.code(52, "Health at maximum"))
 		return
@@ -500,6 +511,7 @@ func use_potion() -> void:
 
 
 func _on_player_acted() -> void:
+	_lower_guard()
 	if audio:
 		audio.footstep()
 	_collect(player.cell)
@@ -512,9 +524,6 @@ func _on_player_acted() -> void:
 func _end_player_turn() -> void:
 	turn += 1
 	_monsters_act()
-	if blocking and player.viewmodel:
-		player.viewmodel.guard(false)
-	blocking = false
 	stamina = min(GameRules.STAMINA_MAX, stamina + GameRules.STAMINA_REGEN)
 	# The wand regains energy while stowed (not on the turn it was used).
 	if not _cast_this_turn:
