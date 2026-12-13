@@ -247,7 +247,7 @@ func _unhandled_input(event: InputEvent) -> void:
 		automap.visible = not automap.visible
 		automap.queue_redraw()
 	elif event.is_action_pressed("inventory") and game:
-		game_hud.toggle_inventory(game.inventory, game.gold, game.potions, game.large_potions)
+		game_hud.toggle_tool_belt(game)
 	elif event.is_action_pressed("debug"):
 		show_debug = not show_debug
 	elif (event.is_action_pressed("quit") or event.is_action_pressed("pause")) and pause_menu and not pause_menu.visible:
@@ -554,7 +554,8 @@ func _benchmark() -> void:
 	get_tree().quit()
 
 
-## Scripted input for tests and captures: w s a d (move), q e (turn), x (attack), h (potion), n (next dialog),
+## Scripted input for tests and captures: w s a d (move), q e (turn), x (attack), h (potion), n (next dialog), i (tool belt),
+## j (drink the Elven Ale),
 ## . (wait a beat).
 func _autoplay(keys: String) -> void:
 	var map := {"w": "move_forward", "s": "move_back", "a": "strafe_left", "d": "strafe_right",
@@ -564,6 +565,10 @@ func _autoplay(keys: String) -> void:
 		await get_tree().create_timer(0.3).timeout
 		if k == "n" and game_hud:
 			game_hud.advance_dialog()
+		elif k == "i" and game_hud:
+			game_hud.toggle_tool_belt(game)
+		elif k == "j" and game:
+			game.use_item("Elven Ale")
 		elif k == "m" and automap:
 			automap.visible = true
 			automap.queue_redraw()

@@ -25,6 +25,10 @@ const TIER_HEALTH := [1.0, 1.8, 3.0]
 const TIER_DAMAGE := [1.0, 1.6, 2.4]
 
 const PLAYER_HEALTH := 100
+## What Elli carries at the start (the level 1 introduction lists it): the talking wand Ellon, a sword, leather
+## armor, the enchanted map, the quest log, a health potion (counted in Game.potions), ale and the heirloom ring.
+## The ale is Elven Ale: Sarbok later turns down "weak Elven Brew" and asks for Dwarven Ale.
+const STARTING_KIT := {"Wand": 1, "Sword": 1, "Leather Armor": 1, "Quest Log": 1, "Elven Ale": 1, "Family Ring": 1}
 const SWORD_DAMAGE := Vector2i(8, 14)
 const PLAYER_ACCURACY := 85
 const CRIT_CHANCE := 10
@@ -38,10 +42,17 @@ const PICKUPS := {
 	"Lg. Health": ["large_potion", 1],
 	"Hunk of Meat": ["heal", 10],
 	"Roasting Meat": ["heal", 20],
-	"Dwarven Ale": ["heal", 5],
-	"Elven Ale": ["heal", 5],
-	"Troll's Blood": ["heal", 30],
+	# Potions and ale are carried and drunk from the tool belt (Effects); entity names are the short ones.
+	"Strength": ["item", 1], "Accuracy": ["item", 1], "Defense": ["item", 1], "Haste": ["item", 1],
+	"Remedy": ["item", 1], "Troll's Blood": ["item", 1], "Avoidance": ["item", 1], "Invisibility": ["item", 1],
+	"Champion's Brew": ["item", 1], "Parasitic Brew": ["item", 1],
+	"Dwarven Ale": ["item", 1], "Elven Ale": ["item", 1], "Sarbok's Brew": ["item", 1],
 }
+## Short entity names of carried items -> the full item names used by the inventory and Effects.
+const ITEM_NAMES := {"Strength": "Potion of Strength", "Accuracy": "Potion of Accuracy",
+	"Defense": "Potion of Defense", "Haste": "Potion of Haste", "Remedy": "Potion of Remedy",
+	"Troll's Blood": "Troll's Blood Potion", "Avoidance": "Potion of Avoidance",
+	"Invisibility": "Potion of Invisibility"}
 ## PC edition mechanics (docs/DESIGN_PC.md, roadmap 9.1-9.3). Provisional tuning.
 const STAMINA_MAX := 100
 const STAMINA_ATTACK := 25

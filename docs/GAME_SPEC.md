@@ -26,7 +26,7 @@ from start to finish, with no blockers) comes before **Part B** (the PC upgrade:
 | Item | Original | Status |
 |---|---|---|
 | Pause menu | Resume, save, load, restart level, options, help, quit to main menu (with confirmations) | 🟡 resume, save, settings, quit |
-| Tool belt | Weapons, Potions, Ale, Rings, Magic Storage Bag (Other items, Quest Log, Other Loot) | 🟡 inventory list |
+| Tool belt | Weapons, Potions, Ale, Rings, Magic Storage Bag (Other items, Quest Log, Other Loot) | ✅ tabs with the original menu names and item descriptions; use, wield, wear (one ring); Quest Log screen ❌ |
 | Item details | Description, base damage, accuracy, ideal range, ammo use, armor deflect and durability | ❌ |
 | Status screen | Health, armor, gold, level, XP, next-level XP, defense, strength, accuracy | ❌ |
 | Statistics | This level and overall: secrets, monsters, turns, XP gained, time, deaths, gold, gold spent, heaviest blow, total damage, corpses gibbed, turns drunk; favourites (weapon, potion, ring) | ❌ |
@@ -39,7 +39,7 @@ from start to finish, with no blockers) comes before **Part B** (the PC upgrade:
 
 | Item | Original | Status |
 |---|---|---|
-| Starting kit | Wand Ellon, Sword, Leather Armor, enchanted map, Quest Log, 1 Health Potion, Ale, Family Ring | ❌ starts empty |
+| Starting kit | Wand Ellon, Sword, Leather Armor, enchanted map, Quest Log, 1 Health Potion, Ale, Family Ring | ✅ (the ale is Elven Ale) |
 | Movement | Grid steps forward/back, strafe left/right, turn 90° | ✅ (plus free mouselook) |
 | Turn-based | Every action takes one turn; monsters act after the player | ✅ |
 | Health, armor, gold | Health bar, armor durability, gold count | 🟡 no armor durability |
@@ -84,9 +84,9 @@ work from a key; no rune input, no learning order.
 
 | Group | Items and effects (duration in turns) | Status |
 |---|---|---|
-| Potions | Health +40; Large Health +80; Strength +10 (30); Accuracy +10 (30); Defense +10 (30); Haste: two actions per turn (10); Remedy: clears and resists de-buffs (5); Troll's Blood +5 health per turn (30); Champion's Brew +15 to all (30); Avoidance: nullifies the next 4 attacks (30); Invisibility until you attack or are hurt (10); Parasitic Brew: drain life (20) | 🟡 health potions only |
-| Ale | Elven Ale (15: str +5, def +5, acc −7); Dwarven Ale (30: +10, +10, −15); Sarbok's Brew (30: +40, +40, −60); drunk turns counted | ❌ |
-| Rings (one worn) | Strength +25 %, Accuracy +25 %, Defense +25 %, Regeneration +2/turn, Force (12 % knockback on hit), Fortitude (max health +50 %), Intimidation (12 % fear 3–5 turns), Sarbok's Ring (permanently drunk) , Family Ring (story) | 🟡 effects without equip choice |
+| Potions | Health +40; Large Health +80; Strength +10 (30); Accuracy +10 (30); Defense +10 (30); Haste: two actions per turn (10); Remedy: clears and resists de-buffs (5); Troll's Blood +5 health per turn (30); Champion's Brew +15 to all (30); Avoidance: nullifies the next 4 attacks (30); Invisibility until you attack or are hurt (10); Parasitic Brew: drain life (20) | ✅ all effects (strength/defense as % of damage, provisional scale); drain heals half the damage (provisional) |
+| Ale | Elven Ale (15: str +5, def +5, acc −7); Dwarven Ale (30: +10, +10, −15); Sarbok's Brew (30: +40, +40, −60); drunk turns counted | ✅ effects; drunk-turn statistic ❌ |
+| Rings (one worn) | Strength +25 %, Accuracy +25 %, Defense +25 %, Regeneration +2/turn, Force (12 % knockback on hit), Fortitude (max health +50 %), Intimidation (12 % fear 3–5 turns), Sarbok's Ring (permanently drunk) , Family Ring (story) | ✅ one ring worn from the tool belt; Force and Intimidation procs ❌ |
 | Armor | Leather, Chainmail, Elven Mail, Dragonscale: **deflection** (max damage stopped per hit) and **durability** (hits before it stops working); Armor Kit repairs 75; "armor low" warning | 🟡 flat reduction |
 | Food | Roasting Meat, Hunk of Meat: instant health | ✅ |
 | Gaya's Egg | Full health and armor, fire resistance, stronger attacks | ❌ |
@@ -137,10 +137,10 @@ both ways; a full start-to-finish run is not yet verified (see Part A).
 
 1. **Progress blockers**: rune locks ✅, remaining script conditions, a reachability test that
    walks the real campaign path through doors and locks.
-2. **Starting kit** and the tool belt (weapons, potions, ale, rings with one worn, bag, quest log).
+2. **Starting kit** ✅ and the tool belt ✅ (quest log screen still ❌).
 3. **Original numbers**: locate weapon, armor and monster tables in the ROM; until then keep provisional values.
 4. **Armor** deflection and durability, Armor Kits; **XP and levels**; status screen.
-5. **Potions, ale and status effects** (poison, drain, stun, petrify, fear, haste, invisibility, avoidance).
+5. **Potions, ale** ✅ and **status effects** from monsters (poison, drain, stun, petrify, fear) ❌.
 6. **World objects**: breakables, boulders, fire portals, moving walls, lava.
 7. **Gaya's shop** (barter) and the remaining weapons (Phoenix Eggs, Medusa Scroll, Dragon's Breath, hammer spin).
 8. **Monster abilities**; **cutscenes**.

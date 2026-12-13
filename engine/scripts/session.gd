@@ -14,6 +14,9 @@ var arrival_facing := -1
 var previous_map := ""
 ## Story events already played, per map (event id -> true): introductions do not replay on return.
 var fired := {}
+## Worn ring and active potion/ale effects (Effects.to_dict) carried between levels.
+var ring := ""
+var effects := {}
 
 
 func fired_for(map_name: String) -> Dictionary:
@@ -51,8 +54,10 @@ func new_campaign() -> void:
 	potions = 1
 	large_potions = 0
 	kills = 0
-	inventory = {}
+	inventory = GameRules.STARTING_KIT.duplicate()
 	fired = {}
+	ring = ""
+	effects = {}
 
 
 func store(game) -> void:
@@ -63,6 +68,8 @@ func store(game) -> void:
 	large_potions = game.large_potions
 	kills += game.kills
 	inventory = game.inventory.duplicate()
+	ring = game.ring
+	effects = game.effects.to_dict()
 
 
 func restore(game) -> void:
@@ -72,6 +79,11 @@ func restore(game) -> void:
 	game.potions = potions
 	game.large_potions = large_potions
 	game.inventory = inventory.duplicate()
+	game.ring = ring
+	game.effects.from_dict(effects)
+	if not game.inventory.has("Wand"):  # a save from before the starting kit existed
+		for item in GameRules.STARTING_KIT:
+			game.inventory[item] = max(int(game.inventory.get(item, 0)), int(GameRules.STARTING_KIT[item]))
 
 
 const SAVE_PATH := "user://savegame.json"
@@ -86,7 +98,7 @@ func save() -> void:
 	var f := FileAccess.open(SAVE_PATH, FileAccess.WRITE)
 	f.store_string(JSON.stringify({"next_map": next_map, "level_index": level_index, "health": health, "max_health": max_health,
 			"gold": gold, "potions": potions, "large_potions": large_potions, "kills": kills,
-			"inventory": inventory, "fired": fired}))
+			"inventory": inventory, "fired": fired, "ring": ring, "effects": effects}))
 
 
 func load_save() -> bool:
@@ -107,4 +119,6 @@ func load_save() -> bool:
 	kills = int(data.get("kills", 0))
 	inventory = data.get("inventory", {})
 	fired = data.get("fired", {})
+	ring = str(data.get("ring", ""))
+	effects = data.get("effects", {})
 	return true

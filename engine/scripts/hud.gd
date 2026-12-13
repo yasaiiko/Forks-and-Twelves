@@ -26,6 +26,8 @@ var _sub: Label
 var _hurt: ColorRect
 var _dialog: PanelContainer
 var _rune_lock: RuneLock
+var _belt: ToolBelt
+var _effects_label: Label
 var _dialog_text: RichTextLabel
 var _dialog_title: Label
 var _dialog_queue: Array[String] = []
@@ -135,6 +137,26 @@ func _ready() -> void:
 	_rune_lock.title_font = title_font
 	_rune_lock.text_font = text_font
 	_root.add_child(_rune_lock)
+
+	_belt = ToolBelt.new()
+	_belt.title_font = title_font
+	_belt.text_font = text_font
+	_root.add_child(_belt)
+
+	# Active effects, right side (the original lists them at the right of the top screen).
+	_effects_label = _label("", text_font, 17)
+	_effects_label.anchor_left = 1.0
+	_effects_label.anchor_right = 1.0
+	_effects_label.anchor_top = 0.5
+	_effects_label.anchor_bottom = 0.5
+	_effects_label.offset_left = -330
+	_effects_label.offset_right = -24
+	_effects_label.offset_top = -120
+	_effects_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
+	_effects_label.add_theme_color_override("font_color", Color(0.85, 0.9, 1.0))
+	_effects_label.add_theme_color_override("font_outline_color", Color(0, 0, 0, 0.8))
+	_effects_label.add_theme_constant_override("outline_size", 4)
+	_root.add_child(_effects_label)
 	var dbox := VBoxContainer.new()
 	dbox.add_theme_constant_override("separation", 6)
 	_dialog.add_child(dbox)
@@ -320,7 +342,24 @@ func show_dialog(_speaker: String, text: String) -> void:
 
 
 func dialog_open() -> bool:
-	return _dialog.visible or _rune_lock.visible
+	return _dialog.visible or _rune_lock.visible or _belt.visible
+
+
+## Tool belt (I / Tab): items by tab; using one goes through game.use_item.
+func toggle_tool_belt(game) -> void:
+	if _belt.visible:
+		_belt.close()
+		return
+	if not _belt.use_requested.is_connected(game.use_item):
+		_belt.use_requested.connect(game.use_item)
+	_belt.open(game)
+
+
+func update_effects(listing: Array) -> void:
+	var lines: Array[String] = []
+	for e in listing:
+		lines.append("%s  %d" % [UiText.item(str(e["name"])), int(e["turns"])])
+	_effects_label.text = "\n".join(lines)
 
 
 ## EV_PASSWORD: ask for a rune code; `done` gets true when it is right.

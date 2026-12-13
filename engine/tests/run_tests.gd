@@ -19,8 +19,9 @@ func _initialize() -> void:
 	test_lever_states()
 	test_required_item()
 	test_rune_lock()
+	test_effects()
 	# A script error aborts a test silently, so also require every check to have run.
-	var expected := 28 + (0 if skipped_levels else 10)
+	var expected := 34 + (0 if skipped_levels else 10)
 	if passed + failures != expected:
 		failures += 1
 		printerr("FAIL: %d of %d checks ran (script error?)" % [passed + failures - 1, expected])
@@ -242,3 +243,27 @@ func test_rune_lock() -> void:
 	vm.on_enter(Vector2i(2, 2), 0)
 	check(g.hud.said.has("The rune door opens."), "right code: the block goes on")
 	check(g.lock_results == [false, true], "results reported: %s" % [g.lock_results])
+
+
+## Potions and ale (Effects): values from the original item texts.
+func test_effects() -> void:
+	var e := Effects.new()
+	e.apply("Dwarven Ale")
+	check(e.strength() == 10 and e.accuracy() == -15 and e.is_drunk(), "dwarven ale: str 10, acc -15, drunk")
+	for i in 30:
+		e.tick()
+	check(e.listing().is_empty(), "ale wears off after 30 turns")
+	e.apply("Potion of Avoidance")
+	var dodged := 0
+	for i in 6:
+		if e.consume_avoid():
+			dodged += 1
+		e.tick()
+	check(dodged == 4, "avoidance nullifies 4 attacks, got %d" % dodged)
+	var p := Effects.new()
+	check(p.add_negative("poison", 5, 3) and int(p.tick()["damage"]) == 3, "poison hurts each turn")
+	p.apply("Potion of Remedy")
+	check(not p.has_flag("poison") and not p.add_negative("poison", 5, 3), "remedy clears and protects")
+	var q := Effects.new()
+	q.from_dict(e.to_dict())
+	check(q.to_dict() == e.to_dict(), "effects survive a save")

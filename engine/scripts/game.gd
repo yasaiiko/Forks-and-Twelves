@@ -22,6 +22,9 @@ var rng := RandomNumberGenerator.new()
 var health := GameRules.PLAYER_HEALTH
 var max_health := GameRules.PLAYER_HEALTH
 var gold := 0
+var effects := Effects.new()
+var ring := ""  # the one ring worn ("" = none), as the original's Rings menu
+var _haste_free := false  # Potion of Haste: every second action is free (monsters do not act)
 var secrets := 0
 var potions := 0
 var large_potions := 0
@@ -51,6 +54,9 @@ const FLAG_HIDDEN := 0x10  # thing flag: hidden until a script shows it (EV_SHOW
 
 
 func setup(level_grid: Grid, p: GridPlayer, entities: Array, seed_value: int = 1) -> void:
+	if inventory.is_empty():
+		inventory = GameRules.STARTING_KIT.duplicate()  # direct --map runs start with the kit too
+		potions = max(potions, 1)
 	grid = level_grid
 	player = p
 	rng.seed = seed_value
@@ -254,9 +260,14 @@ func player_attack() -> void:
 
 
 func _strike(m: Dictionary) -> void:
-	var r := GameRules.weapon_damage(rng, weapon, GameRules.RING_ACCURACY if inventory.has("Ring of Accuracy") else 0)
-	if inventory.has("Ring of Strength") and r["hit"]:
+	var acc_bonus: int = (GameRules.RING_ACCURACY if ring == "Ring of Accuracy" else 0) + effects.accuracy()
+	var r := GameRules.weapon_damage(rng, weapon, acc_bonus)
+	if ring == "Ring of Strength" and r["hit"]:
 		r["damage"] = int(round(r["damage"] * GameRules.RING_STRENGTH))
+	if r["hit"] and effects.strength() != 0:
+		# Potions and ale: +N strength = +N % damage (provisional scale).
+		r["damage"] = max(1, int(round(r["damage"] * (1.0 + effects.strength() / 100.0))))
+	effects.break_invisibility()  # attacking reveals you
 	var where: Vector3 = m["sprite"].position
 	var sneak: bool = not m["awake"]
 	if r["hit"]:
@@ -272,6 +283,8 @@ func _strike(m: Dictionary) -> void:
 		_say(UiText.msg("miss", [UiText.item(m["name"])]))
 	else:
 		m["stats"]["health"] -= r["damage"]
+		if effects.has_flag("drain"):
+			health = min(max_health, health + max(1, int(r["damage"]) / 2))  # Parasitic Brew (half, provisional)
 		_sfx("hit", where)
 		_damage_number(where, r["damage"], Color(1.0, 0.95, 0.5) if not r["crit"] else Color(1.0, 0.5, 0.2))
 		_hit_tint(m["sprite"])
@@ -366,6 +379,60 @@ func rune_lock_result(ok: bool) -> void:
 		player.hurt()
 	_say(UiText.msg("rune_bad", [RUNE_LOCK_DAMAGE]))
 	_refresh_hud()
+
+## One turn of potions, ale and status effects.
+func _tick_effects() -> void:
+	if dead:
+		return
+	if ring == "Sarbok's Ring":
+		effects.apply("Sarbok's Brew")  # the ring keeps its wearer drunk
+	var res: Dictionary = effects.tick()
+	if int(res["heal"]) > 0:
+		health = min(max_health, health + int(res["heal"]))
+	if int(res["damage"]) > 0:
+		health = max(1, health - int(res["damage"]))
+		_say(UiText.code(183, "Poison deals %d damage!").replace("%1", str(res["damage"])))
+	for name in res["expired"]:
+		_say(UiText.msg("effect_over", [UiText.item(str(name))]))
+	if hud and hud.has_method("update_effects"):
+		hud.update_effects(effects.listing())
+
+
+## Tool belt: use or equip an item. Returns true when it took the turn.
+func use_item(item: String) -> bool:
+	if dead:
+		return false
+	if GameRules.WEAPONS.has(item) and item in weapons_owned():
+		weapon = item
+		if player and player.viewmodel:
+			player.viewmodel.set_weapon(item)
+		_say(UiText.msg("wield", [UiText.item(item)]))
+		_refresh_hud()
+		return false
+	if item == "Health Potion" or item == "Lg. Health Potion":
+		use_potion()
+		return true
+	if item.begins_with("Ring of") or item == "Family Ring" or item == "Sarbok's Ring":
+		ring = "" if ring == item else item
+		_say(UiText.msg("ring_on" if ring != "" else "ring_off", [UiText.item(item)]))
+		if item == "Sarbok's Ring" and ring == item:
+			effects.apply("Sarbok's Brew")  # "eternally intoxicated": refreshed while worn
+		_refresh_hud()
+		return false
+	if Effects.is_effect_item(item) and int(inventory.get(item, 0)) > 0:
+		_lower_guard()
+		inventory[item] = int(inventory[item]) - 1
+		if int(inventory[item]) <= 0:
+			inventory.erase(item)
+		effects.apply(item)
+		_sfx("potion")
+		_say(UiText.msg("drank", [UiText.item(item)]))
+		if hud and hud.has_method("update_effects"):
+			hud.update_effects(effects.listing())
+		_end_player_turn()
+		return true
+	_say(UiText.msg("cannot_use", [UiText.item(item)]))
+	return false
 
 ## EV_AWARDSECRET: a hidden area was found.
 func award_secret() -> void:
@@ -539,15 +606,20 @@ func _on_player_acted() -> void:
 
 func _end_player_turn() -> void:
 	turn += 1
-	_monsters_act()
+	if effects.has_flag("haste") and not _haste_free:
+		_haste_free = true  # this action was the free one: monsters wait
+	else:
+		_haste_free = false
+		_monsters_act()
 	stamina = min(GameRules.STAMINA_MAX, stamina + GameRules.STAMINA_REGEN)
 	# The wand regains energy while stowed (not on the turn it was used).
 	if not _cast_this_turn:
 		wand_energy = min(GameRules.WAND_MAX, wand_energy + GameRules.WAND_REGEN)
 	_cast_this_turn = false
-	max_health = int(GameRules.PLAYER_HEALTH * (GameRules.RING_FORTITUDE if inventory.has("Ring of Fortitude") else 1.0))
-	if inventory.has("Ring of Regeneration") and not dead:
+	max_health = int(GameRules.PLAYER_HEALTH * (GameRules.RING_FORTITUDE if ring == "Ring of Fortitude" else 1.0))
+	if ring == "Ring of Regeneration" and not dead:
 		health = min(max_health, health + GameRules.RING_REGEN)
+	_tick_effects()
 	_refresh_hud()
 
 
@@ -597,6 +669,8 @@ func _monsters_act() -> void:
 
 
 func _monster_attack(m: Dictionary) -> void:
+	if effects.has_flag("invisible"):
+		return  # concealed: monsters cannot find the player until it attacks or is hurt
 	var heavy: bool = m["winding"]
 	m["winding"] = false
 	var facing_attacker: bool = Grid.neighbor(player.cell, player.facing, 0) == m["cell"]
@@ -616,13 +690,18 @@ func _monster_attack(m: Dictionary) -> void:
 		_say(UiText.msg("monster_miss", [UiText.item(m["name"])]))
 		return
 	r["damage"] = GameRules.incoming_damage(r["damage"], heavy, blocking and facing_attacker)
+	if effects.consume_avoid():
+		_say(UiText.code(114, "Dodged!"))
+		return
 	var reduction := GameRules.armor_reduction(inventory)
-	if inventory.has("Ring of Defense"):
+	if ring == "Ring of Defense":
 		reduction = 1.0 - (1.0 - reduction) * GameRules.RING_DEFENSE
+	reduction = clampf(1.0 - (1.0 - reduction) * (1.0 - effects.defense() / 100.0), 0.0, 0.9)
 	r["damage"] = max(1, int(round(r["damage"] * (1.0 - reduction))))
 	if blocking and facing_attacker:
 		_say(UiText.msg("blocked"))
 	health -= r["damage"]
+	effects.break_invisibility()  # being hurt reveals you
 	_sfx("player_hurt")
 	_say(UiText.msg("monster_hit", [UiText.item(m["name"]), r["damage"]]))
 	player.hurt()
@@ -723,9 +802,10 @@ func _collect(cell: Vector2i) -> void:
 			"heal":
 				_heal(p["amount"], p["name"])
 			"item":
-				inventory[p["name"]] = inventory.get(p["name"], 0) + 1
+				var full: String = GameRules.ITEM_NAMES.get(p["name"], p["name"])
+				inventory[full] = int(inventory.get(full, 0)) + 1
 				_sfx("pickup")
-				_say(UiText.msg("picked", [UiText.item(p["name"])]))
+				_say(UiText.msg("picked", [UiText.item(full)]))
 		for n in p["nodes"]:
 			n.queue_free()
 	pickups.erase(cell)

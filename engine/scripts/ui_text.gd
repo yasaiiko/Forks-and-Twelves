@@ -42,6 +42,19 @@ const MESSAGES := {
 	"rune_hint": ["Arrows, 1-4 or click: rune · Backspace: undo · Esc: leave", "Flechas, 1-4 o clic: runa · Retroceso: borrar · Esc: salir"],
 	"rune_ok": ["Correct code!", "¡Código correcto!"],
 	"rune_bad": ["Wrong code! The lock burns you for %d damage.", "¡Código incorrecto! La cerradura te quema: %d de daño."],
+	"effect_over": ["%s wears off.", "Se pasa el efecto: %s."],
+	"wield": ["You wield the %s.", "Empuñas: %s."],
+	"ring_on": ["You put on the %s.", "Te pones: %s."],
+	"ring_off": ["You take off the %s.", "Te quitas: %s."],
+	"drank": ["You drink: %s.", "Bebes: %s."],
+	"cannot_use": ["%s cannot be used now.", "No puedes usar ahora: %s."],
+	"tab_ale": ["Ale", "Cerveza"],
+	"belt_hint": ["←/→ tab · ↑/↓ item · Enter use · I / Esc close", "←/→ pestaña · ↑/↓ objeto · Intro usar · I / Esc cerrar"],
+	"belt_empty": ["Nothing here yet.", "Aquí no hay nada todavía."],
+	"worn": ["worn", "puesto"],
+	"in_hand": ["in hand", "en mano"],
+	"effects": ["Active effects", "Efectos activos"],
+	"turns_left": ["%d turns", "%d turnos"],
 	"secret": ["You found a secret!", "¡Has encontrado un secreto!"],
 	"stolen": ["A thief stole %d gold!", "¡Un ladrón te ha robado %d de oro!"],
 	"gold_found": ["You found %d gold.", "Has encontrado %d de oro."],
@@ -100,6 +113,19 @@ static func item(english_name: String) -> String:
 	var i: int = table.get("English", []).find(english_name)
 	var lst: Array = table.get(language, [])
 	return str(lst[i]) if i >= 0 and i < lst.size() else english_name
+
+
+## Item description: in EntityStrings the description follows the item's name (e.g. "Health Potion", "Restores...").
+static func item_desc(english_name: String) -> String:
+	if _tables.is_empty():
+		return ""
+	var table: Dictionary = _tables.get("EntityStrings", {})
+	var en: Array = table.get("English", [])
+	var i: int = en.find(english_name)
+	if i < 0 or i + 1 >= en.size() or str(en[i + 1]).length() < 25:
+		return ""
+	var lst: Array = table.get(language, en)
+	return ScriptVM.clean(str(lst[i + 1])).replace("\\n", " ").replace("\\%", "%") if i + 1 < lst.size() else ""
 
 
 static func menu(index: int) -> String:
