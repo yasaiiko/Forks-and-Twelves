@@ -178,6 +178,19 @@ func _material(dir: String, m: Dictionary) -> StandardMaterial3D:
 				mat.normal_enabled = true
 				mat.normal_scale = 1.0
 				mat.normal_texture = ImageTexture.create_from_image(nimg)
+		var h_path := (hd if use_hd else tex_path).get_basename() + "_h.png"
+		if remaster and use_hd and FileAccess.file_exists(h_path):
+			var himg := Image.load_from_file(h_path)
+			if himg:
+				# Parallax occlusion: mortar and cracks sink into the surface.
+				mat.heightmap_enabled = true
+				mat.heightmap_texture = ImageTexture.create_from_image(himg)
+				mat.heightmap_scale = 4.0
+				mat.heightmap_deep_parallax = true
+				mat.heightmap_min_layers = 8
+				mat.heightmap_max_layers = 24
+				mat.roughness = 0.75
+				mat.metallic_specular = 0.6
 	if m.get("transparent", false):
 		mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA_SCISSOR
 		mat.alpha_scissor_threshold = 0.5

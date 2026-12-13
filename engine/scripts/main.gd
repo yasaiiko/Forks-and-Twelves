@@ -58,7 +58,7 @@ func _ready() -> void:
 		# The player's own light: a warm lantern, like carrying a torch.
 		var lantern := OmniLight3D.new()
 		lantern.light_color = Color(1.0, 0.88, 0.72)
-		lantern.light_energy = 1.4
+		lantern.light_energy = 2.2
 		lantern.omni_range = 7.0
 		lantern.omni_attenuation = 1.2
 		lantern.position = Vector3(0.15, 0.1, 0)
@@ -107,9 +107,9 @@ func _setup_environment() -> void:
 	if remaster:
 		env.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR
 		env.ambient_light_color = Color(0.55, 0.5, 0.48)
-		env.ambient_light_energy = 1.0
+		env.ambient_light_energy = 1.5
 		env.tonemap_mode = Environment.TONE_MAPPER_FILMIC
-		env.tonemap_exposure = 1.25
+		env.tonemap_exposure = 1.45
 		env.ssao_enabled = true
 		env.ssao_radius = 0.6
 		env.ssao_intensity = 2.0

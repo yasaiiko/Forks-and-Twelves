@@ -38,6 +38,14 @@ def normal_map(img: Image.Image, strength: float = STRENGTH) -> Image.Image:
     return Image.fromarray(out, "RGB")
 
 
+def height_map(img: Image.Image) -> Image.Image:
+    """Height for parallax: bright stone = high, dark mortar/cracks = deep. Contrast-stretched, softened."""
+    lum = np.asarray(img.convert("L"), np.float32)
+    lo, hi = np.percentile(lum, 3), np.percentile(lum, 97)
+    h = np.clip((lum - lo) / max(hi - lo, 1), 0, 1) ** 0.8
+    return Image.fromarray((h * 255).astype(np.uint8), "L").filter(ImageFilter.GaussianBlur(1.2))
+
+
 def write_normals(level_dir: str) -> int:
     n = 0
     for png in glob.glob(os.path.join(level_dir, "mat_*.png")):
@@ -211,7 +219,8 @@ def upscale_levels(levels_dir: str, cache_dir: str) -> dict:
             hd = Image.open(os.path.join(cache_dir, kind, h + ".png"))
             for d in dests:
                 hd.save(d[:-4] + "_hd.png")
-                normal_map(hd, STRENGTH / 2).save(d[:-4] + "_hd_n.png")
+                normal_map(hd, STRENGTH * 1.6).save(d[:-4] + "_hd_n.png")
+                height_map(hd).save(d[:-4] + "_hd_h.png")
     return stats
 
 
