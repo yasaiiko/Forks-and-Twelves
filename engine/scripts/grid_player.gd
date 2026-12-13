@@ -1,6 +1,15 @@
 class_name GridPlayer
 extends Node3D
 ## First-person grid movement: one tile per step, 90-degree turns, tweened, with one buffered input.
+## Moving ends the turn (acted); turning is free, as in the original.
+
+signal acted
+signal attack_requested
+signal item_requested
+
+## Optional occupancy test (monsters): Callable(Vector2i) -> bool.
+var blocked: Callable
+var dead := false
 
 const EYE_HEIGHT := 0.5
 const STEP_TIME := 0.16
@@ -29,7 +38,8 @@ func setup(level_grid: Grid, start: Vector2i, start_facing: int) -> void:
 
 
 func _unhandled_input(event: InputEvent) -> void:
-	for action in ["move_forward", "move_back", "strafe_left", "strafe_right", "turn_left", "turn_right"]:
+	for action in ["move_forward", "move_back", "strafe_left", "strafe_right", "turn_left", "turn_right",
+			"attack", "use_potion"]:
 		if event.is_action_pressed(action, true):
 			request(action)
 			get_viewport().set_input_as_handled()
@@ -37,10 +47,14 @@ func _unhandled_input(event: InputEvent) -> void:
 
 
 func request(action: String) -> void:
+	if dead:
+		return
 	if _busy:
 		_queued = action
 		return
 	match action:
+		"attack": attack_requested.emit()
+		"use_potion": item_requested.emit()
 		"move_forward": _move(0)
 		"strafe_right": _move(1)
 		"move_back": _move(2)
@@ -51,11 +65,27 @@ func request(action: String) -> void:
 
 func _move(relative: int) -> void:
 	var dest := grid.try_move(cell, facing, relative)
-	if dest == cell:
+	if dest == cell or (blocked.is_valid() and blocked.call(dest)):
 		_bump(relative)
 		return
 	cell = dest
 	_animate("position", Grid.cell_to_world(cell, grid.floor_at(cell) + EYE_HEIGHT), STEP_TIME)
+	acted.emit()
+
+
+## Short forward lunge for melee attacks.
+func swing() -> void:
+	_bump(0)
+
+
+## Camera shake when hit.
+func hurt() -> void:
+	if camera == null:
+		return
+	var tw := create_tween()
+	for i in 4:
+		tw.tween_property(camera, "h_offset", (0.04 if i % 2 == 0 else -0.04), 0.03)
+	tw.tween_property(camera, "h_offset", 0.0, 0.03)
 
 
 func _turn(amount: int) -> void:

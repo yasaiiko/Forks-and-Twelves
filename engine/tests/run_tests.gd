@@ -14,8 +14,9 @@ func _initialize() -> void:
 	test_four_turns_is_identity()
 	test_spawn_is_walkable()
 	test_level_loads_all_triangles()
+	test_rules()
 	# A script error aborts a test silently, so also require every check to have run.
-	var expected := 9 + (0 if skipped_levels else 6)
+	var expected := 13 + (0 if skipped_levels else 6)
 	if passed + failures != expected:
 		failures += 1
 		printerr("FAIL: %d of %d checks ran (script error?)" % [passed + failures - 1, expected])
@@ -90,3 +91,20 @@ func test_level_loads_all_triangles() -> void:
 		check(g.is_walkable(g.default_spawn()), "%s spawn walkable" % map_name)
 		if node:
 			node.free()
+
+
+func test_rules() -> void:
+	var weak := GameRules.monster_stats(0, 0)
+	var strong := GameRules.monster_stats(0, 2)
+	check(strong["health"] > weak["health"] and strong["damage"] > weak["damage"], "tiers scale stats")
+	var rng := RandomNumberGenerator.new()
+	rng.seed = 42
+	var ok := true
+	for i in 200:
+		var r := GameRules.player_attack(rng)
+		if r["hit"] and (r["damage"] < GameRules.SWORD_DAMAGE.x or r["damage"] > GameRules.SWORD_DAMAGE.y * 2):
+			ok = false
+	check(ok, "player damage within sword range (x2 on crit)")
+	check(GameRules.PICKUPS["Bag of Coins"] == ["gold", 50], "pickup table")
+	var boss := GameRules.monster_stats(99, 0)
+	check(boss["health"] == GameRules.BOSS[0], "unknown family uses boss stats")

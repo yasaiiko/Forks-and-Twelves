@@ -93,6 +93,8 @@ func spawn():
 ## Billboard sprites for every placed thing that has one. Frames 0-1 are the idle animation.
 var sprite_count := 0
 var prop_count := 0
+## One record per placed thing: {thing: Dictionary, cell: Vector2i, nodes: Array[Node3D], sprite: Sprite3D}.
+var entities: Array = []
 
 
 func _prop_mesh(dir: String, m: Dictionary, scale: float) -> ArrayMesh:
@@ -128,19 +130,36 @@ func _build_things(dir: String, scale: float) -> Node3D:
 	var g := grid()
 	sprite_count = 0
 	prop_count = 0
+	entities = []
 	var prop_cache := {}
 	var props: Dictionary = data.get("props", {})
 	for t in data.get("things", []):
 		var cell0 := Vector2i(int(t["y"]) / 64, int(t["x"]) / 64)
 		var key := str(int(t["type"]))  # JSON numbers are floats
+		var record := {"thing": t, "cell": cell0, "nodes": [], "sprite": null}
+		entities.append(record)
+		var base_pos := Vector3(float(t["x"]) * scale, g.floor_at(cell0), float(t["y"]) * scale)
+		if remaster and LIGHTS.has(str(t.get("name", ""))):
+			var spec: Array = LIGHTS[str(t["name"])]
+			var light := OmniLight3D.new()
+			light.light_color = spec[0]
+			light.light_energy = spec[1]
+			light.omni_range = spec[2]
+			light.omni_attenuation = 1.4
+			light.shadow_enabled = true
+			light.position = base_pos + Vector3(0, 0.7, 0)
+			light.set_meta("base_energy", spec[1])
+			layer.add_child(light)
+			lights.append(light)
 		if props.has(key):
 			for part in props[key]:
 				if not prop_cache.has(part):
 					prop_cache[part] = _prop_mesh(dir, data["prop_meshes"][part], scale)
 				var mi := MeshInstance3D.new()
 				mi.mesh = prop_cache[part]
-				mi.position = Vector3(float(t["x"]) * scale, g.floor_at(cell0), float(t["y"]) * scale)
+				mi.position = base_pos
 				layer.add_child(mi)
+				record["nodes"].append(mi)
 			prop_count += 1
 		var info = t.get("sprite")
 		if info == null:
@@ -177,19 +196,9 @@ func _build_things(dir: String, scale: float) -> Node3D:
 		sp.set_meta("kind", t.get("kind", ""))
 		sp.set_meta("idle_frames", 2 if t.get("kind", "") in ["monster", "npc"] else int(info["frames"]))
 		layer.add_child(sp)
+		record["nodes"].append(sp)
+		record["sprite"] = sp
 		sprite_count += 1
-		if remaster and LIGHTS.has(str(t.get("name", ""))):
-			var spec: Array = LIGHTS[str(t["name"])]
-			var light := OmniLight3D.new()
-			light.light_color = spec[0]
-			light.light_energy = spec[1]
-			light.omni_range = spec[2]
-			light.omni_attenuation = 1.4
-			light.shadow_enabled = true
-			light.position = sp.position + Vector3(0, float(info["frame_h"]) * SPRITE_PIXEL_SIZE * 0.85, 0)
-			light.set_meta("base_energy", spec[1])
-			layer.add_child(light)
-			lights.append(light)
 	return layer
 
 

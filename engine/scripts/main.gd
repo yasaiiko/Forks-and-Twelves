@@ -6,10 +6,14 @@ extends Node3D
 ##   --facing=<0..3>          start facing (default: longest open corridor)
 ##   --screenshot=<png path>  render a few frames, save a screenshot and quit
 ##   --classic                original DS look (no dynamic lights, unshaded)
+##   --autoplay=<keys>        scripted actions before the screenshot (see _autoplay)
+##   --seed=<n>               combat random seed
 
 var options := {}
 var player: GridPlayer
 var hud: Label
+var game_hud: Hud
+var game: Game
 var things: Node3D
 var remaster := true
 var torch_lights: Array[OmniLight3D] = []
@@ -67,11 +71,27 @@ func _ready() -> void:
 	hud = Label.new()
 	hud.position = Vector2(12, 8)
 	add_child(hud)
+	game_hud = Hud.new()
+	add_child(game_hud)
+	game = Game.new()
+	game.name = "Game"
+	add_child(game)
+	game.hud = game_hud
+	game.setup(grid, player, loader.entities, int(options.get("seed", "1")))
+	game._refresh_hud()
+	game_hud.log_message("Space: attack   H: potion   WASD/QE: move/turn")
 	print("Loaded %s: %d triangles, %d sprites, %d props, start %s facing %d" % [
 		map_name, loader.triangle_count, loader.sprite_count, loader.prop_count, start, facing])
 
+	if options.has("autoplay"):
+		await _autoplay(str(options["autoplay"]))
 	if options.has("screenshot"):
 		_screenshot(str(options["screenshot"]))
+
+
+func _unhandled_input(event: InputEvent) -> void:
+	if event.is_action_pressed("restart") and game and game.dead:
+		get_tree().reload_current_scene()
 
 
 func _process(delta: float) -> void:
@@ -87,7 +107,7 @@ func _process(delta: float) -> void:
 		_anim_time = 0.0
 		for sp in things.get_children():
 			var n: int = sp.get_meta("idle_frames", 1)
-			if n > 1:
+			if n > 1 and not sp.has_meta("hold"):
 				sp.frame = (sp.frame + 1) % n
 
 	if hud and player:
@@ -137,6 +157,9 @@ func _setup_input() -> void:
 		"strafe_right": [[KEY_D], [JOY_BUTTON_RIGHT_SHOULDER]],
 		"turn_left": [[KEY_Q, KEY_LEFT], [JOY_BUTTON_DPAD_LEFT]],
 		"turn_right": [[KEY_E, KEY_RIGHT], [JOY_BUTTON_DPAD_RIGHT]],
+		"attack": [[KEY_SPACE, KEY_F], [JOY_BUTTON_A]],
+		"use_potion": [[KEY_H], [JOY_BUTTON_Y]],
+		"restart": [[KEY_R], [JOY_BUTTON_START]],
 	}
 	for action in binds:
 		if not InputMap.has_action(action):
@@ -149,6 +172,18 @@ func _setup_input() -> void:
 			var b := InputEventJoypadButton.new()
 			b.button_index = button
 			InputMap.action_add_event(action, b)
+
+
+## Scripted input for tests and captures: w s a d (move), q e (turn), x (attack), h (potion), . (wait a beat).
+func _autoplay(keys: String) -> void:
+	var map := {"w": "move_forward", "s": "move_back", "a": "strafe_left", "d": "strafe_right",
+			"q": "turn_left", "e": "turn_right", "x": "attack", "h": "use_potion"}
+	for k in keys:
+		await get_tree().create_timer(0.3).timeout
+		if map.has(k):
+			player.request(map[k])
+	await get_tree().create_timer(0.5).timeout
+	print("Autoplay done: health %d, kills %d, gold %d, turn %d" % [game.health, game.kills, game.gold, game.turn])
 
 
 func _screenshot(path: String) -> void:

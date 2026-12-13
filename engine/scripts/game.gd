@@ -1,0 +1,264 @@
+class_name Game
+extends Node
+## Turn-based game loop: the player acts, then every awake monster acts. Owns monsters, pickups and the HUD.
+
+signal message(text: String)
+
+const WAKE_DISTANCE := 7
+const MONSTER_STEP_TIME := 0.18
+## Sprite frames used for monster states (provisional mapping, see docs/formats/entities.md).
+const FRAME_ATTACK := [2, 3]
+const FRAME_PAIN := 6
+const FRAME_CORPSE := 8
+
+var grid: Grid
+var player: GridPlayer
+var hud: Hud
+var rng := RandomNumberGenerator.new()
+
+var health := GameRules.PLAYER_HEALTH
+var max_health := GameRules.PLAYER_HEALTH
+var gold := 0
+var potions := 0
+var large_potions := 0
+var kills := 0
+var turn := 0
+var dead := false
+
+## cell -> monster record {name, stats, sprite, cell, awake, alive}
+var monsters := {}
+## cell -> Array of pickup records {name, kind, amount, nodes}
+var pickups := {}
+var _monster_total := 0
+
+
+func setup(level_grid: Grid, p: GridPlayer, entities: Array, seed_value: int = 1) -> void:
+	grid = level_grid
+	player = p
+	rng.seed = seed_value
+	for e in entities:
+		var t: Dictionary = e["thing"]
+		var kind := str(t.get("kind", ""))
+		var cell: Vector2i = e["cell"]
+		if kind == "monster" and e["sprite"] != null:
+			var stats := GameRules.monster_stats(int(t.get("subtype", 0)), int(t.get("param", 0)))
+			monsters[cell] = {"name": str(t.get("name", "Monster")), "stats": stats, "sprite": e["sprite"],
+					"cell": cell, "awake": false, "alive": true}
+			_monster_total += 1
+		elif GameRules.PICKUPS.has(str(t.get("name", ""))):
+			var spec: Array = GameRules.PICKUPS[str(t["name"])]
+			if not pickups.has(cell):
+				pickups[cell] = []
+			pickups[cell].append({"name": str(t["name"]), "kind": spec[0], "amount": spec[1], "nodes": e["nodes"]})
+	player.blocked = is_occupied
+	player.acted.connect(_on_player_acted)
+	player.attack_requested.connect(player_attack)
+	player.item_requested.connect(use_potion)
+
+
+func monsters_alive() -> int:
+	var n := 0
+	for m in monsters.values():
+		if m["alive"]:
+			n += 1
+	return n
+
+
+func is_occupied(cell: Vector2i) -> bool:
+	return monsters.has(cell) and monsters[cell]["alive"]
+
+
+# --- player actions -----------------------------------------------------------
+func player_attack() -> void:
+	if dead:
+		return
+	var target := Grid.neighbor(player.cell, player.facing, 0)
+	if not is_occupied(target):
+		_say("You swing at the air.")
+		_end_player_turn()
+		return
+	var m: Dictionary = monsters[target]
+	var r := GameRules.player_attack(rng)
+	m["awake"] = true
+	if not r["hit"]:
+		_say("You miss the %s." % m["name"])
+	else:
+		m["stats"]["health"] -= r["damage"]
+		if m["stats"]["health"] <= 0:
+			_kill(m)
+		else:
+			_say("%s %s for %d." % ["Critical! You hit the" if r["crit"] else "You hit the", m["name"], r["damage"]])
+			_flash(m["sprite"], FRAME_PAIN)
+	player.swing()
+	_end_player_turn()
+
+
+func use_potion() -> void:
+	if dead:
+		return
+	if health >= max_health:
+		_say("You are already at full health.")
+		return
+	if large_potions > 0 and max_health - health > GameRules.POTION_HEAL:
+		large_potions -= 1
+		_heal(GameRules.LARGE_POTION_HEAL, "Large Health Potion")
+	elif potions > 0:
+		potions -= 1
+		_heal(GameRules.POTION_HEAL, "Health Potion")
+	elif large_potions > 0:
+		large_potions -= 1
+		_heal(GameRules.LARGE_POTION_HEAL, "Large Health Potion")
+	else:
+		_say("No potions left.")
+		return
+	_end_player_turn()
+
+
+func _on_player_acted() -> void:
+	_collect(player.cell)
+	_end_player_turn()
+
+
+func _end_player_turn() -> void:
+	turn += 1
+	_monsters_act()
+	_refresh_hud()
+
+
+# --- monsters -----------------------------------------------------------------
+func _monsters_act() -> void:
+	var dist := _distance_field(player.cell, WAKE_DISTANCE + 2)
+	# Snapshot of records (not cells): a monster that moves this turn must not act twice.
+	for m in monsters.values().duplicate():
+		var cell: Vector2i = m["cell"]
+		if not m["alive"] or dead:
+			continue
+		var d: int = dist.get(cell, 999)
+		if not m["awake"] and d <= WAKE_DISTANCE:
+			m["awake"] = true
+		if not m["awake"]:
+			continue
+		if d == 1:
+			_monster_attack(m)
+			continue
+		# Step to the neighbor closest to the player (distance field), if free.
+		var best: Vector2i = cell
+		var best_d := d
+		for dir in Grid.DIRS:
+			var c: Vector2i = cell + dir
+			if dist.has(c) and dist[c] < best_d and not is_occupied(c) and c != player.cell:
+				best = c
+				best_d = dist[c]
+		if best != cell:
+			monsters.erase(cell)
+			m["cell"] = best
+			monsters[best] = m
+			var sp: Sprite3D = m["sprite"]
+			var target := Grid.cell_to_world(best, grid.floor_at(best))
+			sp.create_tween().tween_property(sp, "position", target, MONSTER_STEP_TIME)
+
+
+func _monster_attack(m: Dictionary) -> void:
+	var r := GameRules.monster_attack(rng, m["stats"])
+	_flash(m["sprite"], FRAME_ATTACK[rng.randi_range(0, 1)])
+	if not r["hit"]:
+		_say("The %s misses." % m["name"])
+		return
+	health -= r["damage"]
+	_say("The %s hits you for %d." % [m["name"], r["damage"]])
+	player.hurt()
+	if hud:
+		hud.flash_hurt()
+	if health <= 0:
+		health = 0
+		dead = true
+		player.dead = true
+		if hud:
+			hud.show_banner("YOU DIED", "Press R to restart")
+
+
+func _kill(m: Dictionary) -> void:
+	m["alive"] = false
+	kills += 1
+	var sp: Sprite3D = m["sprite"]
+	sp.set_meta("idle_frames", 1)
+	sp.frame = min(FRAME_CORPSE, sp.hframes - 1)
+	_say("You killed the %s!" % m["name"])
+	if monsters_alive() == 0 and hud:
+		hud.show_banner("LEVEL CLEARED", "All %d monsters defeated" % _monster_total)
+
+
+func _flash(sp: Sprite3D, frame: int) -> void:
+	if sp == null or frame >= sp.hframes:
+		return
+	sp.set_meta("hold", 0.3)
+	sp.frame = frame
+
+
+## Breadth-first walking distance from `origin` over walkable tiles (monsters do not block the field).
+func _distance_field(origin: Vector2i, limit: int) -> Dictionary:
+	var dist := {origin: 0}
+	var queue: Array[Vector2i] = [origin]
+	while not queue.is_empty():
+		var c: Vector2i = queue.pop_front()
+		if dist[c] >= limit:
+			continue
+		for dir in Grid.DIRS:
+			var n: Vector2i = c + dir
+			if not dist.has(n) and grid.is_walkable(n):
+				dist[n] = dist[c] + 1
+				queue.append(n)
+	return dist
+
+
+# --- pickups ------------------------------------------------------------------
+func _collect(cell: Vector2i) -> void:
+	if not pickups.has(cell):
+		return
+	for p in pickups[cell]:
+		match p["kind"]:
+			"gold":
+				gold += p["amount"]
+				_say("+%d gold" % p["amount"])
+			"potion":
+				potions += p["amount"]
+				_say("Picked up a Health Potion.")
+			"large_potion":
+				large_potions += p["amount"]
+				_say("Picked up a Large Health Potion.")
+			"heal":
+				_heal(p["amount"], p["name"])
+		for n in p["nodes"]:
+			n.queue_free()
+	pickups.erase(cell)
+
+
+func _heal(amount: int, what: String) -> void:
+	var before := health
+	health = min(max_health, health + amount)
+	_say("%s: +%d health." % [what, health - before])
+
+
+func _say(text: String) -> void:
+	message.emit(text)
+	if hud:
+		hud.log_message(text)
+
+
+func _refresh_hud() -> void:
+	if hud:
+		hud.update_stats(health, max_health, gold, potions, large_potions, kills, monsters_alive())
+
+
+func _process(delta: float) -> void:
+	# Return flashed monster frames (attack/pain) to idle.
+	for m in monsters.values():
+		var sp: Sprite3D = m["sprite"]
+		if sp and sp.has_meta("hold"):
+			var h: float = sp.get_meta("hold") - delta
+			if h <= 0:
+				sp.remove_meta("hold")
+				if m["alive"]:
+					sp.frame = 0
+			else:
+				sp.set_meta("hold", h)
