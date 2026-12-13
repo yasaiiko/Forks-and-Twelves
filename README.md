@@ -92,6 +92,12 @@ On Windows, `play.bat [map]` starts the game (set `GODOT_EXE` if Godot is not in
 | Fullscreen / debug info | `F11` / `F3` | — |
 Options: `--map=<name>`, `--tile=<row>,<col>`, `--facing=<0-3>`, `--data=<levels dir>`, `--screenshot=<png>`.
 
+## Game specification
+
+`docs/GAME_SPEC.md` lists every system, menu, item and monster of the original game and its state here. For the
+original text itself (menus, help, items, every dialog in script order, six languages) run
+`python tools/transcribe.py`; it writes to `gamedata/transcript/`, which stays on your machine.
+
 ## Tests
 
 ```sh
