@@ -29,6 +29,9 @@ var turn := 0
 ## Carried items by name (rings, armor, weapons, scrolls, quest items).
 var inventory := {}
 var weapon := "Sword"
+var wand_energy := GameRules.WAND_MAX
+var spell := "Force"
+var _cast_this_turn := false
 var stamina := GameRules.STAMINA_MAX
 var blocking := false
 var dead := false
@@ -61,7 +64,7 @@ func setup(level_grid: Grid, p: GridPlayer, entities: Array, seed_value: int = 1
 			var hidden := (int(t.get("flags", 0)) & FLAG_HIDDEN) != 0
 			var rec := {"name": str(t.get("name", "Monster")), "stats": stats, "sprite": e["sprite"],
 					"cell": cell, "awake": false, "alive": not hidden, "hidden": hidden,
-					"heavy": GameRules.is_heavy(sub), "winding": false, "stunned": 0}
+					"heavy": GameRules.is_heavy(sub), "winding": false, "stunned": 0, "family": sub}
 			e["monster"] = rec
 			if not monsters.has(cell) or not monsters[cell]["alive"]:
 				monsters[cell] = rec
@@ -81,6 +84,7 @@ func setup(level_grid: Grid, p: GridPlayer, entities: Array, seed_value: int = 1
 	player.item_requested.connect(use_potion)
 	player.block_requested.connect(block)
 	player.door_bumped.connect(open_door)
+	player.cast_requested.connect(cast_spell)
 	player.wait_requested.connect(wait)
 
 
@@ -103,6 +107,82 @@ func weapons_owned() -> Array:
 		if w != "Sword" and inventory.has(w):
 			out.append(w)
 	return out
+
+
+func cycle_spell() -> void:
+	spell = GameRules.SPELL_ORDER[(GameRules.SPELL_ORDER.find(spell) + 1) % GameRules.SPELL_ORDER.size()]
+	var t := UiText.menu(int(GameRules.SPELLS[spell]["text"]))
+	_say(t if t != "" else "Spell: %s" % spell)
+	_refresh_hud()
+
+
+## Wand Ellon: casts the selected spell at the monster in front (Lightning reaches down the line).
+func cast_spell() -> void:
+	if dead:
+		return
+	if wand_energy < GameRules.SPELL_COST:
+		_say(UiText.code(27, "Not enough energy to cast spells."))
+		return
+	var spec: Dictionary = GameRules.SPELLS[spell]
+	var t := _target_in_line(int(spec["range"]))
+	if t.x < 0:
+		_say("Ellon has no target.")
+		return
+	wand_energy -= GameRules.SPELL_COST
+	_cast_this_turn = true
+	var m: Dictionary = monsters[t]
+	var targets := [m]
+	if spec["area"]:
+		for d in Grid.DIRS:
+			var n: Vector2i = t + d
+			if is_occupied(n) and n != player.cell:
+				targets.append(monsters[n])
+	for k in targets.size():
+		var mm: Dictionary = targets[k]
+		var dmg := GameRules.spell_damage(rng, spell, int(mm.get("family", -1)))
+		if k > 0:
+			dmg = dmg / 2
+		mm["awake"] = true
+		mm["stats"]["health"] -= dmg
+		_spell_flash(mm["sprite"].position)
+		if mm["stats"]["health"] <= 0:
+			_kill(mm)
+		else:
+			_say("%s: %s -%d" % [spell, mm["name"], dmg])
+			if spec.has("stun"):
+				mm["stunned"] = int(spec["stun"])
+	if spec["knockback"] and m["alive"]:
+		var dir: Vector2i = Grid.DIRS[player.facing]
+		var dest: Vector2i = m["cell"] + dir
+		if grid.is_walkable(dest) and not is_occupied(dest):
+			monsters.erase(m["cell"])
+			m["cell"] = dest
+			monsters[dest] = m
+			m["sprite"].create_tween().tween_property(m["sprite"], "position",
+					Grid.cell_to_world(dest, grid.floor_at(dest)), 0.15)
+	_sfx("hit", m["sprite"].position)
+	_end_player_turn()
+
+
+const SPELL_COLORS := {"Force": Color(0.7, 0.8, 1.0), "Fire": Color(1.0, 0.45, 0.1),
+		"Lightning": Color(0.6, 0.75, 1.0), "Stun": Color(0.9, 0.6, 1.0)}
+
+
+func _spell_flash(at: Vector3) -> void:
+	var light := OmniLight3D.new()
+	light.light_color = SPELL_COLORS.get(spell, Color.WHITE)
+	light.light_energy = 6.0
+	light.omni_range = 4.0
+	light.position = at + Vector3(0, 0.5, 0)
+	get_tree().current_scene.add_child(light)
+	var tw := light.create_tween()
+	tw.tween_property(light, "light_energy", 0.0, 0.5)
+	tw.finished.connect(light.queue_free)
+	if spell == "Fire":
+		var f := Fx.fire(2.0)
+		f.position = at + Vector3(0, 0.2, 0)
+		get_tree().current_scene.add_child(f)
+		get_tree().create_timer(1.2).timeout.connect(f.queue_free)
 
 
 func cycle_weapon() -> void:
@@ -343,6 +423,10 @@ func _end_player_turn() -> void:
 	_monsters_act()
 	blocking = false
 	stamina = min(GameRules.STAMINA_MAX, stamina + GameRules.STAMINA_REGEN)
+	# The wand regains energy while stowed (not on the turn it was used).
+	if not _cast_this_turn:
+		wand_energy = min(GameRules.WAND_MAX, wand_energy + GameRules.WAND_REGEN)
+	_cast_this_turn = false
 	max_health = int(GameRules.PLAYER_HEALTH * (GameRules.RING_FORTITUDE if inventory.has("Ring of Fortitude") else 1.0))
 	if inventory.has("Ring of Regeneration") and not dead:
 		health = min(max_health, health + GameRules.RING_REGEN)
@@ -522,6 +606,8 @@ func _refresh_hud() -> void:
 	if hud:
 		hud.update_stats(health, max_health, gold, potions, large_potions, kills, monsters_alive())
 		hud.set_stamina(stamina, GameRules.STAMINA_MAX)
+		var label := UiText.menu(int(GameRules.SPELLS[spell]["text"])).get_slice(":", 0).capitalize()
+		hud.set_wand(wand_energy, GameRules.WAND_MAX, label if label != "" else spell)
 		var w: Array = GameRules.WEAPONS.get(weapon, GameRules.WEAPONS["Sword"])
 		hud.set_weapon(weapon, inventory.get(w[3], 0) if w[3] != "" else -1)
 

@@ -16,6 +16,8 @@ var _energy_bar: ProgressBar
 var _health_label: Label
 var _stats: Label
 var _weapon: Label
+var _wand_bar: ProgressBar
+var _spell: Label
 var _compass: Label
 var _level: Label
 var _log_box: VBoxContainer
@@ -58,7 +60,7 @@ func _ready() -> void:
 	panel.anchor_top = 1.0
 	panel.anchor_bottom = 1.0
 	panel.offset_left = 24
-	panel.offset_top = -176
+	panel.offset_top = -196
 	panel.offset_bottom = -24
 	panel.add_theme_stylebox_override("panel", _frame())
 	_root.add_child(panel)
@@ -73,6 +75,9 @@ func _ready() -> void:
 	_energy_bar.custom_minimum_size.y = 10
 	_energy_bar.value = 100
 	box.add_child(_energy_bar)
+	_wand_bar = _bar(Color(0.25, 0.5, 1.0), Color(0.04, 0.08, 0.25))
+	_wand_bar.custom_minimum_size.y = 10
+	box.add_child(_wand_bar)
 	_weapon = _label("Sword", title_font, 18)
 	_weapon.add_theme_color_override("font_color", Color(0.85, 0.85, 0.9))
 	box.add_child(_weapon)
@@ -229,10 +234,20 @@ func set_stamina(value: int, max_value: int) -> void:
 	_energy_bar.value = value
 
 
+func set_wand(energy: int, max_energy: int, spell_name: String) -> void:
+	_wand_bar.max_value = max_energy
+	_wand_bar.value = energy
+	_wand_spell = spell_name
+
+
+var _wand_spell := ""
+
+
 func set_weapon(weapon_name: String, ammo: int) -> void:
 	if _weapon == null:
 		return
-	_weapon.text = UiText.item(weapon_name) + (("  (%d)" % ammo) if ammo >= 0 else "")
+	_weapon.text = UiText.item(weapon_name) + (("  (%d)" % ammo) if ammo >= 0 else "") + \
+			(("   ·   Ellon: %s" % _wand_spell) if _wand_spell != "" else "")
 
 
 func set_facing(facing: int) -> void:

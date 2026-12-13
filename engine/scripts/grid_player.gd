@@ -9,6 +9,7 @@ signal item_requested
 signal block_requested
 signal wait_requested
 signal door_bumped(cell: Vector2i)
+signal cast_requested
 
 ## Optional occupancy test (monsters): Callable(Vector2i) -> bool.
 var blocked: Callable
@@ -49,7 +50,7 @@ func _unhandled_input(event: InputEvent) -> void:
 	if paused.is_valid() and paused.call():
 		return
 	for action in ["move_forward", "move_back", "strafe_left", "strafe_right", "turn_left", "turn_right",
-			"attack", "use_potion", "block", "wait"]:
+			"attack", "use_potion", "block", "wait", "cast"]:
 		if event.is_action_pressed(action, true):
 			request(action)
 			get_viewport().set_input_as_handled()
@@ -67,6 +68,7 @@ func request(action: String) -> void:
 		"use_potion": item_requested.emit()
 		"block": block_requested.emit()
 		"wait": wait_requested.emit()
+		"cast": cast_requested.emit()
 		"move_forward": _move(0)
 		"strafe_right": _move(1)
 		"move_back": _move(2)

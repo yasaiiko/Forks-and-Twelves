@@ -78,7 +78,8 @@ On Windows, `play.bat [map]` starts the game (set `GODOT_EXE` if Godot is not in
 | Attack / interact (levers, notes, NPCs in front) | `Space`, `F` | A, RT |
 | Block (parry heavy blows) | `C`, `Shift` | X |
 | Wait a turn (recover stamina) | `Z`, `.` | B |
-| Health potion | `H` | Y, LT |
+| Cast wand spell / change spell (Force, Fire, Lightning, Stun) | `G` / `T` | Y / left stick click |
+| Health potion | `H` | LT |
 | Switch weapon (sword, crossbow, hammer…) | `R` / `1`–`4` | Right stick click |
 | Start / continue | `Enter` | A |
 | Restart after death | `R` | A |

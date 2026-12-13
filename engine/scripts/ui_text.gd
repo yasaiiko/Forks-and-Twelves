@@ -54,3 +54,20 @@ static func item(english_name: String) -> String:
 	var i: int = table.get("English", []).find(english_name)
 	var lst: Array = table.get(language, [])
 	return str(lst[i]) if i >= 0 and i < lst.size() else english_name
+
+
+static func menu(index: int) -> String:
+	return _entry("MenuStrings", index)
+
+
+static func code(index: int, fallback: String = "") -> String:
+	var t := _entry("CodeStrings", index)
+	return t if t != "" else fallback
+
+
+static func _entry(table_name: String, index: int) -> String:
+	if _tables.is_empty():
+		return ""
+	var table: Dictionary = _tables.get(table_name, {})
+	var lst: Array = table.get(language, table.get("English", []))
+	return str(lst[index]).replace("\n", " ") if index >= 0 and index < lst.size() else ""

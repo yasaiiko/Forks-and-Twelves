@@ -140,3 +140,26 @@ static func armor_reduction(inventory: Dictionary) -> float:
 		if inventory.has(a):
 			best = max(best, ARMOR[a])
 	return best
+
+
+## Wand Ellon spells, from the original help texts (MenuStrings 278-281): damage 10-20, best against families.
+## Families: 1 rats/wererats, 5 shadows, 6 hounds/worgs, 7 trolls, 11 wraiths, 13 lava dweller (elemental).
+const SPELLS := {
+	"Force": {"text": 278, "best": [5, 11], "area": true, "knockback": true, "range": 1},
+	"Fire": {"text": 279, "best": [11, 7, 6, 1], "area": true, "knockback": false, "range": 1},
+	"Lightning": {"text": 280, "best": [5, 13], "area": false, "knockback": false, "range": 6},
+	"Stun": {"text": 281, "best": [5, 11, 13], "area": false, "knockback": false, "range": 1, "stun": 2},
+}
+const SPELL_ORDER := ["Force", "Fire", "Lightning", "Stun"]
+const SPELL_DAMAGE := Vector2i(10, 20)
+const SPELL_COST := 30
+const WAND_MAX := 100
+const WAND_REGEN := 6
+const BEST_MULTIPLIER := 2.0
+
+
+static func spell_damage(rng: RandomNumberGenerator, spell: String, family: int) -> int:
+	var d := rng.randi_range(SPELL_DAMAGE.x, SPELL_DAMAGE.y)
+	if family in SPELLS[spell]["best"]:
+		d = int(round(d * BEST_MULTIPLIER))
+	return d

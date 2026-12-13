@@ -142,8 +142,8 @@ func _ready() -> void:
 	game._refresh_hud()
 	if title_mode:
 		_enter_title()
-	game_hud.log_message("Pad: sticks move/turn, A/RT attack, X block, B wait, Y/LT potion")
-	game_hud.log_message("Keys: WASD move, Q/E turn, Space attack, C block, Z wait, H potion, F11, Esc")
+	game_hud.log_message("Pad: sticks move/turn, A/RT attack, X block, B wait, Y spell (L3 change), LT potion")
+	game_hud.log_message("Keys: WASD, Q/E turn, Space attack, C block, Z wait, G spell (T change), H potion")
 	print("Loaded %s: %d triangles, %d sprites, %d props, start %s facing %d" % [
 		map_name, loader.triangle_count, loader.sprite_count, loader.prop_count, start, facing])
 
@@ -180,6 +180,8 @@ func _unhandled_input(event: InputEvent) -> void:
 	elif event.is_action_pressed("fullscreen"):
 		var full := DisplayServer.window_get_mode() == DisplayServer.WINDOW_MODE_FULLSCREEN
 		DisplayServer.window_set_mode(DisplayServer.WINDOW_MODE_WINDOWED if full else DisplayServer.WINDOW_MODE_FULLSCREEN)
+	elif event.is_action_pressed("next_spell") and game and not game.dead:
+		game.cycle_spell()
 	elif event.is_action_pressed("next_weapon") and game and not game.dead:
 		game.cycle_weapon()
 	elif game and not game.dead and (event.is_action_pressed("weapon_1") or event.is_action_pressed("weapon_2") \
@@ -277,7 +279,9 @@ func _setup_input() -> void:
 		"turn_left": [[KEY_Q, KEY_LEFT], [JOY_BUTTON_DPAD_LEFT]],
 		"turn_right": [[KEY_E, KEY_RIGHT], [JOY_BUTTON_DPAD_RIGHT]],
 		"attack": [[KEY_SPACE, KEY_F], [JOY_BUTTON_A]],
-		"use_potion": [[KEY_H], [JOY_BUTTON_Y]],
+		"use_potion": [[KEY_H], []],
+		"cast": [[KEY_G], [JOY_BUTTON_Y]],
+		"next_spell": [[KEY_T], [JOY_BUTTON_LEFT_STICK]],
 		"block": [[KEY_C, KEY_SHIFT], [JOY_BUTTON_X]],
 		"wait": [[KEY_Z, KEY_PERIOD], [JOY_BUTTON_B]],
 		"restart": [[KEY_R], [JOY_BUTTON_A]],
@@ -484,7 +488,8 @@ func _benchmark() -> void:
 ## Scripted input for tests and captures: w s a d (move), q e (turn), x (attack), h (potion), . (wait a beat).
 func _autoplay(keys: String) -> void:
 	var map := {"w": "move_forward", "s": "move_back", "a": "strafe_left", "d": "strafe_right",
-			"q": "turn_left", "e": "turn_right", "x": "attack", "h": "use_potion", "b": "block", "z": "wait"}
+			"q": "turn_left", "e": "turn_right", "x": "attack", "h": "use_potion", "b": "block", "z": "wait",
+			"g": "cast"}
 	for k in keys:
 		await get_tree().create_timer(0.3).timeout
 		if map.has(k):

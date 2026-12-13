@@ -16,7 +16,7 @@ func _initialize() -> void:
 	test_level_loads_all_triangles()
 	test_rules()
 	# A script error aborts a test silently, so also require every check to have run.
-	var expected := 19 + (0 if skipped_levels else 6)
+	var expected := 20 + (0 if skipped_levels else 6)
 	if passed + failures != expected:
 		failures += 1
 		printerr("FAIL: %d of %d checks ran (script error?)" % [passed + failures - 1, expected])
@@ -122,3 +122,10 @@ func test_rules() -> void:
 		if r["hit"] and (r["damage"] < 10 or r["damage"] > 32):
 			in_range = false
 	check(in_range, "crossbow damage range")
+	var rng3 := RandomNumberGenerator.new()
+	rng3.seed = 3
+	var best_ok := true
+	for i in 50:
+		if GameRules.spell_damage(rng3, "Fire", 7) < 20 or GameRules.spell_damage(rng3, "Fire", 0) > 20:
+			best_ok = false
+	check(best_ok, "spells double damage against their best families (fire vs trolls)")
