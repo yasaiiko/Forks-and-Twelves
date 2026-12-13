@@ -11,6 +11,7 @@ func _initialize() -> void:
 	test_grid_bounds_are_walls()
 	test_turns_wrap()
 	test_moves_and_blocking()
+	test_line_blocks()
 	test_four_turns_is_identity()
 	test_spawn_is_walkable()
 	test_level_loads_all_triangles()
@@ -18,7 +19,7 @@ func _initialize() -> void:
 	test_lever_states()
 	test_required_item()
 	# A script error aborts a test silently, so also require every check to have run.
-	var expected := 22 + (0 if skipped_levels else 10)
+	var expected := 25 + (0 if skipped_levels else 10)
 	if passed + failures != expected:
 		failures += 1
 		printerr("FAIL: %d of %d checks ran (script error?)" % [passed + failures - 1, expected])
@@ -75,6 +76,25 @@ func test_spawn_is_walkable() -> void:
 	var s := g.default_spawn()
 	check(g.is_walkable(s), "default spawn walkable")
 	check(g.open_facing(Vector2i(1, 0)) == 1, "open facing points down corridor")
+
+
+## BSP wall lines inside open tiles (pillars, diagonal corners) stop a step even between two open tiles.
+func test_line_blocks() -> void:
+	var t := []
+	for i in 16:
+		t.append(5)
+	t[4] = 0
+	t[5] = 0
+	t[6] = 0
+	var blocks := []
+	blocks.resize(16)
+	blocks.fill(0)
+	blocks[5] = 1 << 1  # from (1, 1) east is blocked
+	blocks[6] = 1 << 3  # and from (1, 2) west
+	var g := Grid.new(t, 4, [], blocks)
+	check(g.try_move(Vector2i(1, 0), 1, 0) == Vector2i(1, 1), "open step works")
+	check(g.try_move(Vector2i(1, 1), 1, 0) == Vector2i(1, 1), "line blocks the step east")
+	check(g.try_move(Vector2i(1, 2), 3, 0) == Vector2i(1, 2), "line blocks the step back west")
 
 
 func test_level_loads_all_triangles() -> void:

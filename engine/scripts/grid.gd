@@ -18,7 +18,11 @@ var tiles: PackedByteArray
 var floor_height: PackedFloat32Array
 
 
-func _init(values: Array = [], grid_size: int = 32, floors: Array = []) -> void:
+## Per tile, directions whose step is blocked by a BSP line (bit i = DIRS[i]); see tools/collision.py.
+var move_block := PackedByteArray()
+
+
+func _init(values: Array = [], grid_size: int = 32, floors: Array = [], blocks: Array = []) -> void:
 	size = grid_size
 	tiles = PackedByteArray()
 	tiles.resize(size * size)
@@ -28,6 +32,9 @@ func _init(values: Array = [], grid_size: int = 32, floors: Array = []) -> void:
 		tiles[i] = int(values[i])
 	for i in min(floors.size(), floor_height.size()):
 		floor_height[i] = float(floors[i]) / 64.0
+	move_block.resize(size * size)
+	for i in min(blocks.size(), move_block.size()):
+		move_block[i] = int(blocks[i])
 
 
 func floor_at(cell: Vector2i) -> float:
@@ -66,7 +73,17 @@ static func neighbor(cell: Vector2i, facing: int, relative: int) -> Vector2i:
 ## Returns the destination of a move, or the same cell when blocked.
 func try_move(cell: Vector2i, facing: int, relative: int) -> Vector2i:
 	var dest := neighbor(cell, facing, relative)
-	return dest if is_walkable(dest) else cell
+	return dest if can_step(cell, posmod(facing + relative, 4)) else cell
+
+
+## A step from `cell` toward direction `dir` (0 N, 1 E, 2 S, 3 W): open tile and no wall line in between.
+func can_step(cell: Vector2i, dir: int) -> bool:
+	var dest := cell + DIRS[dir]
+	if not is_walkable(dest):
+		return false
+	if cell.x < 0 or cell.y < 0 or cell.x >= size or cell.y >= size:
+		return true
+	return (move_block[cell.x * size + cell.y] >> dir) & 1 == 0
 
 
 ## Deterministic default spawn: the walkable tile with most walkable neighbors (ties: lowest index).

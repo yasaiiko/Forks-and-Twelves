@@ -446,9 +446,11 @@ def export(data_root, name, out_root, bank=None, entities=None):
                          "x1": ln["x1"], "y1": ln["y1"], "x2": ln["x2"], "y2": ln["y2"]})
     wand = read_map_strings(data_root, "WandChats")
     items = item_names(data_root)
+    import collision  # noqa: E402 (imports this module)
     level = {"name": name, "events": events, "doors": door_out, "wand_chats": wand, "item_names": items, "commands": commands, "strings": read_map_strings(data_root, name),
              "props": props, "prop_meshes": prop_meshes, "grid": GRID, "tile_size": 64, "tiles": read_tiles(bsp), "spawn": read_spawn(bsp),
-             "floor": floor_heights(chunks), "things": things, "materials": materials, "surfaces": mesh}
+             "floor": floor_heights(chunks), "things": things, "materials": materials, "surfaces": mesh,
+             "move_block": collision.move_blocks(lines, read_tiles(bsp), set(door_lines(lines, commands)))}
     with open(os.path.join(out, "level.json"), "w") as f:
         json.dump(level, f, separators=(",", ":"))
     tris = sum(len(s["pos"]) // 9 for s in mesh)

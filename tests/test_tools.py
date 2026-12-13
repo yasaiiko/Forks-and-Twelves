@@ -218,3 +218,46 @@ class TestGolden(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class TestCollision(unittest.TestCase):
+    def test_segments_cross(self):
+        import collision
+        self.assertTrue(collision.segments_cross((0, 32), (64, 32), (32, 0), (32, 64)))
+        self.assertFalse(collision.segments_cross((0, 32), (64, 32), (32, 0), (32, 20)))
+        # A chamfer touching the move only at its end does not block.
+        self.assertFalse(collision.segments_cross((32, -32), (32, 32), (32, 0), (0, 32)))
+
+    @unittest.skipUnless(HAVE_DATA, "needs gamedata/")
+    def test_campaign_exits_stay_reachable(self):
+        """Line collision must not cut any exit that the plain grid reaches."""
+        import collision
+        import export_level
+        for name in ["map_m01", "map_m02", "map_m03", "map_m04", "map_m05", "map_forge", "map_m06", "map_m07",
+                     "map_m08"]:
+            bsp = read("maps", name + ".bsp")
+            events, commands = export_level.read_scripts(bsp)
+            tiles = export_level.read_tiles(bsp)
+            lines = export_level.read_lines(bsp)
+            mask = collision.move_blocks(lines, tiles, set(export_level.door_lines(lines, commands)))
+            spawn = export_level.read_spawn(bsp)
+            start = (spawn["row"], spawn["col"]) if isinstance(spawn, dict) else tuple(spawn[:2])
+
+            def reach(use_lines):
+                seen, todo = {start}, [start]
+                while todo:
+                    r, c = todo.pop()
+                    for f, (dr, dc) in enumerate(collision.DIRS):
+                        n = (r + dr, c + dc)
+                        if 0 <= n[0] < 32 and 0 <= n[1] < 32 and n not in seen and not tiles[n[0] * 32 + n[1]] & 4 \
+                                and not (use_lines and mask[r * 32 + c] >> f & 1):
+                            seen.add(n)
+                            todo.append(n)
+                return seen
+
+            plain, lined = reach(False), reach(True)
+            exits = [(e["row"], e["col"]) for e in events
+                     if any(c["name"] == "EV_CHANGEMAP" for c in commands[e["start"]:e["start"] + e["count"]])]
+            for x in exits:
+                if x in plain:
+                    self.assertIn(x, lined, f"{name}: exit {x} cut off by line collision")

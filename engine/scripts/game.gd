@@ -156,7 +156,7 @@ func cast_spell() -> void:
 	if spec["knockback"] and m["alive"]:
 		var dir: Vector2i = Grid.DIRS[player.facing]
 		var dest: Vector2i = m["cell"] + dir
-		if grid.is_walkable(dest) and not is_occupied(dest):
+		if grid.can_step(m["cell"], player.facing) and not is_occupied(dest):
 			monsters.erase(m["cell"])
 			m["cell"] = dest
 			monsters[dest] = m
@@ -206,11 +206,11 @@ func select_weapon(slot: int) -> void:
 func _target_in_line(reach: int) -> Vector2i:
 	var c := player.cell
 	for i in reach:
+		if not grid.can_step(c, player.facing):
+			break
 		c = Grid.neighbor(c, player.facing, 0)
 		if is_occupied(c):
 			return c
-		if not grid.is_walkable(c):
-			break
 	return Vector2i(-1, -1)
 
 
@@ -556,9 +556,10 @@ func _monsters_act() -> void:
 		# Step to the neighbor closest to the player (distance field), if free.
 		var best: Vector2i = cell
 		var best_d := d
-		for dir in Grid.DIRS:
-			var c: Vector2i = cell + dir
-			if dist.has(c) and dist[c] < best_d and not is_occupied(c) and c != player.cell:
+		for i in 4:
+			var c: Vector2i = cell + Grid.DIRS[i]
+			if dist.has(c) and dist[c] < best_d and not is_occupied(c) and c != player.cell \
+					and grid.can_step(cell, i):
 				best = c
 				best_d = dist[c]
 		if best != cell:
@@ -668,9 +669,9 @@ func _distance_field(origin: Vector2i, limit: int) -> Dictionary:
 		var c: Vector2i = queue.pop_front()
 		if dist[c] >= limit:
 			continue
-		for dir in Grid.DIRS:
-			var n: Vector2i = c + dir
-			if not dist.has(n) and grid.is_walkable(n):
+		for i in 4:
+			var n: Vector2i = c + Grid.DIRS[i]
+			if not dist.has(n) and grid.can_step(c, i):
 				dist[n] = dist[c] + 1
 				queue.append(n)
 	return dist

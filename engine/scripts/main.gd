@@ -402,7 +402,7 @@ func _smoke_exit(vm: ScriptVM) -> void:
 						# Enter in a direction the exit command accepts (its enter mask).
 						if (int(vm.commands[i]["args"][4]) >> 4) & ScriptVM.DIR_BITS[f] == 0:
 							continue
-						if player.grid.is_walkable(from):
+						if player.grid.is_walkable(from) and player.grid.can_step(from, f):
 							player.cell = from
 							player.facing = f
 							player.position = Grid.cell_to_world(from, player.grid.floor_at(from) + GridPlayer.EYE_HEIGHT)
@@ -564,7 +564,7 @@ func _autoplay(keys: String) -> void:
 		elif map.has(k):
 			player.request(map[k])
 	await get_tree().create_timer(0.5).timeout
-	print("Autoplay done: health %d, kills %d, gold %d, turn %d" % [game.health, game.kills, game.gold, game.turn])
+	print("Autoplay done: health %d, kills %d, gold %d, turn %d, at %s facing %d" % [game.health, game.kills, game.gold, game.turn, player.cell, player.facing])
 
 
 func _screenshot(path: String) -> void:

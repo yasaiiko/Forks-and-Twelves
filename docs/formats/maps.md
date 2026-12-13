@@ -96,8 +96,9 @@ Tile (0, 0) is always solid and holds the level's start-up script. Level exits (
 graph: each main level has one exit forward and one back, landing next to the matching exit of the neighbor level:
 m01 (0) ↔ m02 (1) ↔ m03 (2) ↔ m04 (5) ↔ m05 (6) ↔ forge (7) ↔ m06 (8) ↔ m07 (9) ↔ m08 (10); the hub (3/4), lava
 (11) and burrows are side areas.
-Tile values are bit fields: bit 2 (`4`) = solid (5 and 7 are walls); 0, 1, 2 and 3 are walkable (1 often holds
-objects such as coins or skeletons). Map strings: `strings/<lang>/map_X.bin`, null-separated; `-` marks hyphenation points, `--` a real hyphen, `|` a
+Tile values are bit fields: bit 2 (`4`) = solid (5 and 7 are walls). 0 is open; 1 marks tiles that hold wall lines
+(pillars, chamfered corners, diagonal walls, counters: no monster in any level starts on one); 2 holds exits and
+doorways. See *Collision*. Map strings: `strings/<lang>/map_X.bin`, null-separated; `-` marks hyphenation points, `--` a real hyphen, `|` a
 line break.
 | end − 2560 | 512 bytes | **Tile map** 32×32, 4 bits per tile (low nibble first); `0` = walkable |
 | end − 2048 | 1024 bytes | Per-tile value (unknown; constant in `map_test`) |
@@ -143,4 +144,13 @@ between states. This is how levers jam after one pull and how a counter tile say
 163 within two tiles); the tile is already open in the grid (119 of 163). The high 6 bits (11-50) and a2
 (0x51-0x53, 0xA3-0xAF) are not entity indices; they may be a height and a duration. Not implemented: guessing
 which tiles a block closes could cut the campaign path.
+
+### Collision
+
+The grid alone lets the player walk through pillars and diagonal corners. The original also collides with BSP
+lines: a step between two tiles is blocked when a line crosses the segment joining the tile centres (touching only
+a line end does not count). Lines with bit 3 of flag byte 2 (`8`) do not block: they frame exits and doorways (their
+flag byte 1, 8/16/32/64, names the tile edge). Doors are handled by the door logic. `tools/collision.py` writes
+`move_block` per tile (bit i = engine direction i: 0 N, 1 E, 2 S, 3 W); a test checks that every campaign exit the
+plain grid reaches stays reachable.
 
