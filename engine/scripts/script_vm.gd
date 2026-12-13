@@ -12,6 +12,7 @@ var events := {}  # Vector2i -> Array of event dicts
 var commands: Array = []
 var strings: Array = []
 var wand_chats: Array = []
+var item_names := {}
 var fired := {}
 var game  # Game
 var unknown := {}
@@ -25,6 +26,7 @@ func setup(level: Dictionary, g) -> void:
 	commands = level.get("commands", [])
 	strings = level.get("strings", [])
 	wand_chats = level.get("wand_chats", [])
+	item_names = level.get("item_names", {})
 	for e in level.get("events", []):
 		var cell := Vector2i(int(e["row"]), int(e["col"]))
 		if not events.has(cell):
@@ -208,6 +210,11 @@ func _run(c: Dictionary) -> bool:
 		"EV_PLAYSOUND":
 			if game.audio:
 				game.audio.play_record(int(a[0]))  # music records switch the level music
+		"EV_GIVEITEM", "EV_TAKEITEM":
+			# Args: item subtype, item id, amount (e.g. 3:2 x20 = crossbow bolts, 1:4 = crossbow).
+			var key := "%d:%d" % [int(a[0]), int(a[1])]
+			var item_name: String = item_names.get(key, "item " + key)
+			game.give_item(item_name, int(a[2]) if c["name"] == "EV_GIVEITEM" else -int(a[2]))
 		"EV_SHOW", "EV_HIDE":
 			game.set_entity_visible(_entity_index(a), c["name"] == "EV_SHOW")
 		"EV_WAKEMONSTER":

@@ -180,6 +180,21 @@ func set_entity_visible(index: int, value: bool) -> void:
 			m["hidden"] = true
 
 
+func give_item(item_name: String, amount: int) -> void:
+	if amount == 0:
+		amount = 1
+	var have: int = inventory.get(item_name, 0) + amount
+	if have > 0:
+		inventory[item_name] = have
+	else:
+		inventory.erase(item_name)
+	if amount > 0:
+		_sfx("pickup")
+		_say("Received: %s%s." % [item_name, (" x%d" % amount) if amount > 1 else ""])
+	else:
+		_say("%s taken." % item_name)
+
+
 func wake_monster(index: int) -> void:
 	var e = _entity(index)
 	if e != null and e.has("monster"):

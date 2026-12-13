@@ -75,6 +75,7 @@ interpreter's 120-case jump table (ARM9 `0x0204E5B8`), listed in `tools/export_l
 | 42 | `EV_PLAYSOUND` | sound record (music records set the level music) |
 | 7 / 103, 18 | `EV_SHOW`, `EV_HIDE` | entity index (placed things in level order) |
 | 45 | `EV_WAKEMONSTER` | entity index |
+| 26 / 74 | `EV_GIVEITEM` / `EV_TAKEITEM` | item subtype, item id, amount (entity defs of kind 6/11: 3:2 = crossbow bolts, 1:4 = crossbow, 7:3 = dragonscale armor, 8:x = quest items) |
 | 3 | `EV_TRIGGER` | column, row: runs that tile's events (all commands, including mask-0 subroutines) |
 
 Doors are not part of the render geometry: they are BSP lines (flag byte `0x05`, or referenced by `EV_*LINE` /

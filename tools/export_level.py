@@ -237,6 +237,19 @@ def read_entities(data_root):
     return out
 
 
+def item_names(data_root):
+    """Item definitions by (subtype, item id), as EV_GIVEITEM / EV_TAKEITEM address them: "sub:id" -> name."""
+    raw = open(os.path.join(data_root, "entities.bin"), "rb").read()
+    names = open(os.path.join(data_root, "strings", "English", "EntityStrings.bin"), "rb").read().split(b"\0")
+    out = {}
+    for i in range(struct.unpack_from("<H", raw, 0)[0]):
+        tile, a, b, name, long_name, desc, kind, sub, param = struct.unpack_from("<6HBBH", raw, 2 + 16 * i)
+        if kind in (6, 11):
+            label = names[long_name or name].decode("latin-1") if (long_name or name) < len(names) else ""
+            out.setdefault(f"{sub}:{param}", label.replace("-", ""))
+    return out
+
+
 def floor_heights(chunks):
     """Lowest flat surface per tile, in game units (None where nothing is found)."""
     h = [None] * (GRID * GRID)
@@ -432,7 +445,8 @@ def export(data_root, name, out_root, bank=None, entities=None):
         door_out.append({"line": i, "row": int(mid_y // 64), "col": int(mid_x // 64), "texture": png,
                          "x1": ln["x1"], "y1": ln["y1"], "x2": ln["x2"], "y2": ln["y2"]})
     wand = read_map_strings(data_root, "WandChats")
-    level = {"name": name, "events": events, "doors": door_out, "wand_chats": wand, "commands": commands, "strings": read_map_strings(data_root, name),
+    items = item_names(data_root)
+    level = {"name": name, "events": events, "doors": door_out, "wand_chats": wand, "item_names": items, "commands": commands, "strings": read_map_strings(data_root, name),
              "props": props, "prop_meshes": prop_meshes, "grid": GRID, "tile_size": 64, "tiles": read_tiles(bsp), "spawn": read_spawn(bsp),
              "floor": floor_heights(chunks), "things": things, "materials": materials, "surfaces": mesh}
     with open(os.path.join(out, "level.json"), "w") as f:
