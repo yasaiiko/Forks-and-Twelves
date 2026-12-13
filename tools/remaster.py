@@ -46,6 +46,36 @@ def height_map(img: Image.Image) -> Image.Image:
     return Image.fromarray((h * 255).astype(np.uint8), "L").filter(ImageFilter.GaussianBlur(1.2))
 
 
+def classify(img: Image.Image) -> str:
+    """Coarse material class from color statistics: lava, metal, wood or stone."""
+    hsv = np.asarray(img.convert("RGB").convert("HSV"), np.float32) / 255.0
+    h, sat, val = hsv[..., 0].mean(), hsv[..., 1].mean(), hsv[..., 2].mean()
+    hot = ((hsv[..., 0] < 0.12) & (hsv[..., 1] > 0.6) & (hsv[..., 2] > 0.7)).mean()
+    if hot > 0.25:
+        return "lava"
+    if sat < 0.18 and hsv[..., 2].std() > 0.18:
+        return "metal"
+    if 0.03 < h < 0.13 and sat > 0.35:
+        return "wood"
+    return "stone"
+
+
+# class -> (base roughness, roughness variation, metallic)
+PBR = {"stone": (0.82, 0.25, 0.0), "wood": (0.7, 0.2, 0.0), "metal": (0.35, 0.3, 0.75), "lava": (0.6, 0.2, 0.0)}
+
+
+def pbr_maps(img: Image.Image, height: Image.Image):
+    """Roughness (raised parts are worn smoother, cracks rougher) and ambient occlusion (cavities darker)."""
+    cls = classify(img)
+    base, var, metal = PBR[cls]
+    h = np.asarray(height, np.float32) / 255.0
+    rough = np.clip(base + var * (0.5 - h), 0.05, 1.0)
+    wide = np.asarray(height.filter(ImageFilter.GaussianBlur(6)), np.float32) / 255.0
+    ao = np.clip(1.0 - 1.6 * np.maximum(wide - h, 0) - 0.25 * (1 - h), 0.25, 1.0)
+    to_img = lambda a: Image.fromarray((a * 255).astype(np.uint8), "L")
+    return cls, metal, to_img(rough), to_img(ao)
+
+
 def write_normals(level_dir: str) -> int:
     n = 0
     for png in glob.glob(os.path.join(level_dir, "mat_*.png")):
@@ -220,7 +250,13 @@ def upscale_levels(levels_dir: str, cache_dir: str) -> dict:
             for d in dests:
                 hd.save(d[:-4] + "_hd.png")
                 normal_map(hd, STRENGTH * 1.6).save(d[:-4] + "_hd_n.png")
-                height_map(hd).save(d[:-4] + "_hd_h.png")
+                hm = height_map(hd)
+                hm.save(d[:-4] + "_hd_h.png")
+                cls, metal, rough, ao = pbr_maps(hd, hm)
+                rough.save(d[:-4] + "_hd_r.png")
+                ao.save(d[:-4] + "_hd_ao.png")
+                with open(d[:-4] + "_hd.json", "w") as f:
+                    f.write('{"class": "%s", "metallic": %.2f}' % (cls, metal))
     return stats
 
 

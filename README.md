@@ -64,7 +64,16 @@ python tools/remaster.py upscale gamedata/levels   # AI x4 textures and sprites,
 The engine starts in **Remaster** mode (dynamic torch/lava lights, player lantern, normal maps, SSAO, bloom,
 HD textures when present). `--classic` shows the original DS look.
 
-Controls: `W`/`S` or arrows forward/back, `A`/`D` strafe, `Q`/`E` or left/right turn; gamepad D-pad and shoulders.
+On Windows, `play.bat [map]` starts the game (set `GODOT_EXE` if Godot is not in `C:\dev\godot`).
+
+| Action | Keyboard | Gamepad (Xbox) |
+|---|---|---|
+| Move / strafe | `W` `S` / `A` `D`, arrows | Left stick, D-pad, LB / RB |
+| Turn | `Q` `E`, left / right | Right stick, D-pad left / right |
+| Attack | `Space`, `F` | A, RT |
+| Health potion | `H` | Y, LT |
+| Restart after death | `R` | Start |
+| Fullscreen / quit | `F11` / `Esc` | — / View |
 Options: `--map=<name>`, `--tile=<row>,<col>`, `--facing=<0-3>`, `--data=<levels dir>`, `--screenshot=<png>`.
 
 ## Tests

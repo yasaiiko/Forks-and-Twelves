@@ -202,6 +202,31 @@ func _build_things(dir: String, scale: float) -> Node3D:
 	return layer
 
 
+## Roughness / AO / metallic / emission maps written by tools/remaster.py next to the HD texture.
+func _apply_pbr(mat: StandardMaterial3D, base: String, use_hd: bool) -> void:
+	if not (remaster and use_hd):
+		return
+	if FileAccess.file_exists(base + "_r.png"):
+		mat.roughness_texture = ImageTexture.create_from_image(Image.load_from_file(base + "_r.png"))
+		mat.roughness_texture_channel = BaseMaterial3D.TEXTURE_CHANNEL_RED
+	if FileAccess.file_exists(base + "_ao.png"):
+		mat.ao_enabled = true
+		mat.ao_texture = ImageTexture.create_from_image(Image.load_from_file(base + "_ao.png"))
+		mat.ao_texture_channel = BaseMaterial3D.TEXTURE_CHANNEL_RED
+		mat.ao_light_affect = 0.6
+	if FileAccess.file_exists(base + ".json"):
+		var info = JSON.parse_string(FileAccess.get_file_as_string(base + ".json"))
+		if typeof(info) == TYPE_DICTIONARY:
+			mat.metallic = float(info.get("metallic", 0.0))
+			if info.get("class", "") == "lava":
+				# Lava glows on its own and keeps the scene warm.
+				mat.emission_enabled = true
+				mat.emission_texture = mat.albedo_texture
+				mat.emission_energy_multiplier = 2.2
+				mat.uv1_offset = Vector3.ZERO
+				mat.set_meta("scroll", true)
+
+
 func _material(dir: String, m: Dictionary) -> StandardMaterial3D:
 	var mat := StandardMaterial3D.new()
 	# Classic: lighting baked into DS vertex colors, unshaded. Remaster: per-pixel lights on top of it.
@@ -239,8 +264,9 @@ func _material(dir: String, m: Dictionary) -> StandardMaterial3D:
 				mat.heightmap_deep_parallax = true
 				mat.heightmap_min_layers = 8
 				mat.heightmap_max_layers = 24
-				mat.roughness = 0.75
+				mat.roughness = 1.0
 				mat.metallic_specular = 0.6
+		_apply_pbr(mat, (hd if use_hd else tex_path).get_basename(), use_hd)
 	if m.get("transparent", false):
 		mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA_SCISSOR
 		mat.alpha_scissor_threshold = 0.5

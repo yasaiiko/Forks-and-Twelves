@@ -79,7 +79,8 @@ func _ready() -> void:
 	game.hud = game_hud
 	game.setup(grid, player, loader.entities, int(options.get("seed", "1")))
 	game._refresh_hud()
-	game_hud.log_message("Space: attack   H: potion   WASD/QE: move/turn")
+	game_hud.log_message("Pad: sticks move/turn, A or RT attack, Y or LT potion")
+	game_hud.log_message("Keys: WASD move, Q/E turn, Space attack, H potion, F11 fullscreen, Esc quit")
 	print("Loaded %s: %d triangles, %d sprites, %d props, start %s facing %d" % [
 		map_name, loader.triangle_count, loader.sprite_count, loader.prop_count, start, facing])
 
@@ -92,6 +93,11 @@ func _ready() -> void:
 func _unhandled_input(event: InputEvent) -> void:
 	if event.is_action_pressed("restart") and game and game.dead:
 		get_tree().reload_current_scene()
+	elif event.is_action_pressed("fullscreen"):
+		var full := DisplayServer.window_get_mode() == DisplayServer.WINDOW_MODE_FULLSCREEN
+		DisplayServer.window_set_mode(DisplayServer.WINDOW_MODE_WINDOWED if full else DisplayServer.WINDOW_MODE_FULLSCREEN)
+	elif event.is_action_pressed("quit"):
+		get_tree().quit()
 
 
 func _process(delta: float) -> void:
@@ -160,6 +166,8 @@ func _setup_input() -> void:
 		"attack": [[KEY_SPACE, KEY_F], [JOY_BUTTON_A]],
 		"use_potion": [[KEY_H], [JOY_BUTTON_Y]],
 		"restart": [[KEY_R], [JOY_BUTTON_START]],
+		"fullscreen": [[KEY_F11], []],
+		"quit": [[KEY_ESCAPE], [JOY_BUTTON_BACK]],
 	}
 	for action in binds:
 		if not InputMap.has_action(action):
@@ -172,6 +180,19 @@ func _setup_input() -> void:
 			var b := InputEventJoypadButton.new()
 			b.button_index = button
 			InputMap.action_add_event(action, b)
+	# Left stick: move/strafe; right stick: turn (Xbox and other XInput pads).
+	var sticks := {
+		"move_forward": [JOY_AXIS_LEFT_Y, -1.0], "move_back": [JOY_AXIS_LEFT_Y, 1.0],
+		"strafe_left": [JOY_AXIS_LEFT_X, -1.0], "strafe_right": [JOY_AXIS_LEFT_X, 1.0],
+		"turn_left": [JOY_AXIS_RIGHT_X, -1.0], "turn_right": [JOY_AXIS_RIGHT_X, 1.0],
+		"attack": [JOY_AXIS_TRIGGER_RIGHT, 1.0], "use_potion": [JOY_AXIS_TRIGGER_LEFT, 1.0],
+	}
+	for action in sticks:
+		var m := InputEventJoypadMotion.new()
+		m.axis = sticks[action][0]
+		m.axis_value = sticks[action][1]
+		InputMap.action_set_deadzone(action, 0.5)
+		InputMap.action_add_event(action, m)
 
 
 ## Scripted input for tests and captures: w s a d (move), q e (turn), x (attack), h (potion), . (wait a beat).
