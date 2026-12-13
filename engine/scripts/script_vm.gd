@@ -77,20 +77,34 @@ func on_enter(cell: Vector2i) -> void:
 			return
 
 
+## Map the player came from: a tile with two exits leads forward unless that would go back there.
+var previous_map := ""
+
+
 ## Runs commands [start, start + count). Returns false when execution must stop (level change).
 func _run_block(start: int, count: int, depth: int) -> bool:
 	if depth > 4:
 		return true
+	var exits: Array = []
+	for i in range(start, min(start + count, commands.size())):
+		if commands[i]["name"] == "EV_CHANGEMAP":
+			exits.append(i)
+	var chosen := -1
+	if exits.size() > 1:
+		for i in exits:
+			if LEVELS.get(int(commands[i]["args"][0]), "") != previous_map:
+				chosen = i
+		if chosen == -1:
+			chosen = exits[0]
 	for i in range(start, start + count):
 		if i >= commands.size():
 			break
 		var c: Dictionary = commands[i]
+		if chosen >= 0 and c["name"] == "EV_CHANGEMAP" and i != chosen:
+			continue
 		if c["name"] in ["EV_TRIGGER", "EV_TRIGGERIF"]:
-			# Calls another block of commands: args = first command, count (TRIGGERIF adds a condition,
-			# not decoded yet: treated as true).
-			var a: Array = c["args"]
-			if int(a[0]) != start and not _run_block(int(a[0]), int(a[1]), depth + 1):
-				return false
+			# Arguments not decoded yet (they do not index commands directly): skipped.
+			unknown[c["name"]] = unknown.get(c["name"], 0) + 1
 			continue
 		if not _run(c):
 			return false
@@ -104,9 +118,10 @@ func _run(c: Dictionary) -> bool:
 		"EV_CHANGEMAP":
 			var target := int(a[0])
 			if LEVELS.has(target):
-				var tile := int(a[1]) | (int(a[2]) << 8)
-				# Angle byte: 0 east, 64 north, 128 west, 192 south -> engine facing (0 N, 1 E, 2 S, 3 W).
-				var facing: int = [1, 0, 3, 2][int(round(int(a[3]) / 64.0)) % 4]
+				# Destination: 10-bit tile index (a1 | (a2 & 3) << 8); a2 >> 2 = arrival facing coded like
+				# the BSP header (0 W, 1 E, 2 N, 3 S).
+				var tile := int(a[1]) | ((int(a[2]) & 3) << 8)
+				var facing: int = [3, 1, 0, 2][(int(a[2]) >> 2) & 3]
 				change_map.emit(LEVELS[target], Vector2i(tile / 32, tile % 32), facing)
 				return false
 		"EV_MESSAGE", "EV_FORCEMESSAGE", "EV_NOTE":

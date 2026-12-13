@@ -155,8 +155,8 @@ OPCODES = {
 
 def read_scripts(bsp: bytes):
     """Events and script bytecode after the decorations (layout traced from beginLoadMap):
-    u32 n, n x 8 bytes (unknown) | u16 n_tiles, n_tiles x u16 tile index, n_tiles x u32 {u8 id, u8 first command,
-    u16 trigger flags} | u16 n_cmds, n_cmds x 9-byte commands (byte 0 = opcode)."""
+    u32 n, n x 8 bytes (unknown) | u16 n_tiles, n_tiles x u16 tile index, n_tiles x u32 event word |
+    u16 n_cmds, n_cmds x 9-byte commands (byte 0 opcode, byte 6 per-command trigger mask)."""
     p = 0x19
     for size in (10, 10):
         p += 2 + struct.unpack_from("<H", bsp, p)[0] * size
@@ -173,13 +173,14 @@ def read_scripts(bsp: bytes):
     n_cmds = struct.unpack_from("<H", bsp, p)[0]
     p += 2
     cmds = [list(bsp[p + 9 * i:p + 9 * i + 9]) for i in range(n_cmds)]
-    starts = sorted({(w >> 8) & 0xFF for w in words} | {n_cmds})
+    # Event word: bits 0-7 id, bits 8-19 first command x2, bits 20-30 command count, bit 31 flag.
+    # Verified on every level: the blocks cover all commands exactly, without overlap.
     events = []
     for t, w in zip(tiles, words):
-        start = (w >> 8) & 0xFF
-        nxt = next(s for s in starts if s > start) if start < n_cmds else n_cmds
-        events.append({"row": t // GRID, "col": t % GRID, "id": w & 0xFF, "start": start, "count": nxt - start,
-                       "flags": w >> 16})
+        start = ((w >> 8) & 0xFFF) >> 1
+        count = (w >> 20) & 0x7FF
+        events.append({"row": t // GRID, "col": t % GRID, "id": w & 0xFF, "start": start, "count": count,
+                       "flags": w >> 31})
     return events, [{"op": c[0], "name": OPCODES.get(c[0]), "args": c[1:]} for c in cmds]
 
 

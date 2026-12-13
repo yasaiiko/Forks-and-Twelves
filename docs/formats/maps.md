@@ -44,7 +44,7 @@ Coordinates in bytes: one unit = 8 world units (one tile = 8). Little-endian.
 | … | n_decorations × 7 | **Decorations** with height: `x y z type u16 flags u8 extra` (wall/ceiling mounted) |
 | … | u32 + n × 8 | Unknown 8-byte records (7 in `map_m01`, 35 in `map_lava`) |
 | … | u16 n + n × u16 | Tiles that have an event (`row * 32 + col`) |
-| … | n × u32 | Per event tile: `u8 id, u8 first command, u16 trigger flags` |
+| … | n × u32 | Per event tile: bits 0–7 id, bits 8–19 first command × 2, bits 20–30 command count, bit 31 flag |
 | … | u16 + n × 9 | **Script commands**: byte 0 = opcode, bytes 1–8 = arguments |
 
 Read order traced in `beginLoadMap` (ARM9 `0x02042B9C`–`0x02043D2C`). The whole file parses exactly up to the
@@ -52,13 +52,14 @@ tile map in every level.
 
 ## Scripts
 
-An event runs its commands from `first command` up to the next event's first command. Opcode names come from the
+An event runs `count` commands from `first command` (the blocks cover every command exactly once in every level).
+Byte 6 of each command looks like a per-command trigger mask (`0xF0`, `0xF2`, `0x20`, `0x80`…), not decoded yet. Opcode names come from the
 interpreter's 120-case jump table (ARM9 `0x0204E5B8`), listed in `tools/export_level.py` (`OPCODES`). Decoded so far:
 
 | Opcode | Name | Arguments |
 |---|---|---|
-| 2 | `EV_CHANGEMAP` | target level, u16 destination tile, facing angle (0 E, 64 N, 128 W, 192 S) |
-| 3 / 112 | `EV_TRIGGER` / `EV_TRIGGERIF` | first command, count (+ condition, not decoded) — calls a command block |
+| 2 | `EV_CHANGEMAP` | target level, destination tile `a1 \| (a2 & 3) << 8`, arrival facing `a2 >> 2` (header coding) |
+| 3 / 112 | `EV_TRIGGER` / `EV_TRIGGERIF` | not decoded yet |
 | 4, 24, 40 | `EV_MESSAGE`, `EV_FORCEMESSAGE`, `EV_NOTE` | map string index |
 | 8 | `EV_DIALOG` | speaker, ?, map string index |
 | 6, 15–17 | `EV_*LINE` | u16 BSP line index (doors and moving walls) |
@@ -70,8 +71,11 @@ lock commands) drawn at runtime with shader `257 + line texture byte` (door text
 the middle of a walkable tile.
 
 Tile (0, 0) is always solid and holds the level's start-up script. Level exits (`EV_CHANGEMAP`) give the campaign
-graph: m01 → m02 → m03 → m04 → m05 → forge → m06 → m07 → m08, with the hub and the lava caverns as side areas.
-Map strings: `strings/<lang>/map_X.bin`, null-separated; `-` marks hyphenation points, `--` a real hyphen, `|` a
+graph: each main level has one exit forward and one back, landing next to the matching exit of the neighbor level:
+m01 (0) ↔ m02 (1) ↔ m03 (2) ↔ m04 (5) ↔ m05 (6) ↔ forge (7) ↔ m06 (8) ↔ m07 (9) ↔ m08 (10); the hub (3/4), lava
+(11) and burrows are side areas.
+Tile values are bit fields: bit 2 (`4`) = solid (5 and 7 are walls); 0, 1, 2 and 3 are walkable (1 often holds
+objects such as coins or skeletons). Map strings: `strings/<lang>/map_X.bin`, null-separated; `-` marks hyphenation points, `--` a real hyphen, `|` a
 line break.
 | end − 2560 | 512 bytes | **Tile map** 32×32, 4 bits per tile (low nibble first); `0` = walkable |
 | end − 2048 | 1024 bytes | Per-tile value (unknown; constant in `map_test`) |

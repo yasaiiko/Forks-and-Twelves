@@ -103,7 +103,7 @@ All numbers come from the ARM9 code / entity data, not from guesses.
 | ID | Step | Substeps | Test | Status |
 |---|---|---|---|---|
 | 5.1 | Strings | Map strings (English) with hyphenation cleanup ✅; other files and 6 languages ⏳ | Every string id resolves in every language | 🚧 |
-| 5.2 | Map event table | Event tiles, trigger flags, command ranges ✅; trigger flag meaning 🔍 | All events listed per map with tile + script | 🚧 |
+| 5.2 | Map event table | Event tiles and exact command blocks ✅ (golden test); per-command trigger mask 🔍 | All events listed per map with tile + script | ✅ |
 | 5.3 | Script VM | 120 opcode names ✅; exits, messages, dialogs, trigger blocks, sounds, shakes ✅; doors/locks/items/AI ⏳ | Each opcode has a unit test | 🚧 |
 | 5.4 | Dialogue UI | Portraits, choices, Ellon's wand chats (`WandChats`) | Intro dialogue plays identically | ⏳ |
 | 5.5 | Quests / journal | Quest log, Nestri's diary entries | Journal matches original after each quest | ⏳ |

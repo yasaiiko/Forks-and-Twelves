@@ -6,8 +6,8 @@ extends RefCounted
 ## In Godot space a tile (row, col) is centered at (col + 0.5, *, row + 0.5).
 
 const WALL := 5
-## Tile values the player may enter. 0 = floor; 2 is still unidentified (doors?) and treated as open.
-const WALKABLE: Array[int] = [0, 2]
+## Tile value bit 2 (4) = solid. Values seen: 0 floor, 1 floor with objects, 2/3 special floor, 5/7 walls.
+const SOLID_BIT := 4
 
 ## Facing: 0 north (-Z / game -Y), 1 east (+X), 2 south (+Z), 3 west (-X).
 const DIRS: Array[Vector2i] = [Vector2i(-1, 0), Vector2i(0, 1), Vector2i(1, 0), Vector2i(0, -1)]
@@ -47,7 +47,7 @@ var closed_doors := {}
 
 
 func is_walkable(cell: Vector2i) -> bool:
-	return at(cell) in WALKABLE and not closed_doors.has(cell)
+	return (at(cell) & SOLID_BIT) == 0 and not closed_doors.has(cell)
 
 
 func is_closed_door(cell: Vector2i) -> bool:

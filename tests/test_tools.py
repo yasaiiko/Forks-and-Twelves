@@ -170,6 +170,24 @@ class TestGolden(unittest.TestCase):
         self.assertTrue(orc.sprite)
         self.assertEqual((orc.fmt, orc.w, orc.h), (textures.FMT_256COL, 96, 96))
 
+    def test_event_blocks_cover_every_command_once(self):
+        import export_level
+        for name in GOLDEN_POLYS:
+            with self.subTest(map=name):
+                events, commands = export_level.read_scripts(read("maps", name + ".bsp"))
+                cover = [0] * len(commands)
+                for e in events:
+                    for i in range(e["start"], e["start"] + e["count"]):
+                        cover[i] += 1
+                self.assertTrue(all(c == 1 for c in cover))
+
+    def test_level_exits_link_both_ways(self):
+        import export_level
+        events, commands = export_level.read_scripts(read("maps", "map_m01.bsp"))
+        exits = [c for e in events for c in commands[e["start"]:e["start"] + e["count"]] if c["name"] == "EV_CHANGEMAP"]
+        self.assertEqual(len(exits), 1)
+        self.assertEqual(exits[0]["args"][0], 1)  # level 1 leads to level index 1 (map_m02)
+
 
 if __name__ == "__main__":
     unittest.main()

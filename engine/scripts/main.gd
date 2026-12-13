@@ -126,6 +126,7 @@ func _ready() -> void:
 	game.level_cleared.connect(_on_level_cleared)
 	var vm := ScriptVM.new()
 	vm.setup(loader.data, game)
+	vm.previous_map = Session.previous_map
 	vm.debug = options.has("debug-scripts")
 	vm.change_map.connect(_on_change_map)
 	game.scripts = vm
@@ -134,7 +135,10 @@ func _ready() -> void:
 		# Tile (0, 0) is always solid: it holds the level's start-up script (the introduction in level 1).
 		# Events on the start tile run too.
 		vm.on_enter.call_deferred(Vector2i(0, 0))
-		vm.on_enter.call_deferred(start)
+		# Start-tile events (the level-1 introduction) only when starting at the level's own start: arriving
+		# through an exit puts the player on the matching exit tile, which must not fire straight back.
+		if options.has("map") or Session.arrival_tile.x < 0:
+			vm.on_enter.call_deferred(start)
 	game._refresh_hud()
 	if title_mode:
 		_enter_title()
@@ -306,6 +310,7 @@ func _on_change_map(map_name: String, tile: Vector2i, facing: int) -> void:
 		game_hud.show_banner("EXIT", "Leads to %s" % _level_title(map_name))
 		return
 	Session.store(game)
+	Session.previous_map = Session.current_map()
 	Session.next_map = map_name
 	Session.arrival_tile = tile
 	Session.arrival_facing = facing

@@ -1,7 +1,8 @@
 extends Node
 ## Autoload "Session": state that survives level changes (campaign progress, player stats, options).
 
-## Provisional campaign order until level exits are decoded from the map scripts (roadmap 5.2).
+## Main path (the real exits in the map scripts link these levels in this order; hub, lava and burrows are side
+## areas). Only used to name levels and to start a new campaign; travel follows EV_CHANGEMAP.
 const CAMPAIGN := ["map_m01", "map_m02", "map_m03", "map_m04", "map_forge", "map_m05", "map_m06", "map_lava",
 		"map_m07", "map_bug", "map_m08"]
 
@@ -10,6 +11,7 @@ var in_title := true
 var next_map := ""
 var arrival_tile := Vector2i(-1, -1)
 var arrival_facing := -1
+var previous_map := ""
 var level_index := 0
 var health := GameRules.PLAYER_HEALTH
 var max_health := GameRules.PLAYER_HEALTH
