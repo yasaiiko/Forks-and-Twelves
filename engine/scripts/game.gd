@@ -40,10 +40,16 @@ var pickups := {}
 var _monster_total := 0
 
 
+## Placed things in level order (scripts address them by index).
+var entity_list: Array = []
+const FLAG_HIDDEN := 0x10  # thing flag: hidden until a script shows it (EV_SHOW)
+
+
 func setup(level_grid: Grid, p: GridPlayer, entities: Array, seed_value: int = 1) -> void:
 	grid = level_grid
 	player = p
 	rng.seed = seed_value
+	entity_list = entities
 	for e in entities:
 		var t: Dictionary = e["thing"]
 		var kind := str(t.get("kind", ""))
@@ -51,15 +57,23 @@ func setup(level_grid: Grid, p: GridPlayer, entities: Array, seed_value: int = 1
 		if kind == "monster" and e["sprite"] != null:
 			var stats := GameRules.monster_stats(int(t.get("subtype", 0)), int(t.get("param", 0)))
 			var sub := int(t.get("subtype", 0))
-			monsters[cell] = {"name": str(t.get("name", "Monster")), "stats": stats, "sprite": e["sprite"],
-					"cell": cell, "awake": false, "alive": true, "heavy": GameRules.is_heavy(sub),
-					"winding": false, "stunned": 0}
+			var hidden := (int(t.get("flags", 0)) & FLAG_HIDDEN) != 0
+			var rec := {"name": str(t.get("name", "Monster")), "stats": stats, "sprite": e["sprite"],
+					"cell": cell, "awake": false, "alive": not hidden, "hidden": hidden,
+					"heavy": GameRules.is_heavy(sub), "winding": false, "stunned": 0}
+			e["monster"] = rec
+			if not monsters.has(cell) or not monsters[cell]["alive"]:
+				monsters[cell] = rec
 			_monster_total += 1
 		elif GameRules.PICKUPS.has(str(t.get("name", ""))) or (kind == "item" and str(t.get("name", "")) != ""):
 			var spec: Array = GameRules.PICKUPS.get(str(t["name"]), ["item", 1])
 			if not pickups.has(cell):
 				pickups[cell] = []
 			pickups[cell].append({"name": str(t["name"]), "kind": spec[0], "amount": spec[1], "nodes": e["nodes"]})
+	for e in entities:
+		if int(e["thing"].get("flags", 0)) & FLAG_HIDDEN:
+			for n in e["nodes"]:
+				n.visible = false
 	player.blocked = is_occupied
 	player.acted.connect(_on_player_acted)
 	player.attack_requested.connect(player_attack)
@@ -141,6 +155,35 @@ func wait() -> void:
 		return
 	stamina = min(GameRules.STAMINA_MAX, stamina + GameRules.STAMINA_REGEN_WAIT - GameRules.STAMINA_REGEN)
 	_end_player_turn()
+
+
+func _entity(index: int):
+	return entity_list[index] if index >= 0 and index < entity_list.size() else null
+
+
+## EV_SHOW / EV_HIDE: script-controlled visibility (NPCs entering scenes, ambushes, removed obstacles).
+func set_entity_visible(index: int, value: bool) -> void:
+	var e = _entity(index)
+	if e == null:
+		return
+	for n in e["nodes"]:
+		n.visible = value
+	if e.has("monster"):
+		var m: Dictionary = e["monster"]
+		if value and m["hidden"]:
+			m["hidden"] = false
+			m["alive"] = true
+			if not is_occupied(m["cell"]):
+				monsters[m["cell"]] = m
+		elif not value and m["alive"]:
+			m["alive"] = false
+			m["hidden"] = true
+
+
+func wake_monster(index: int) -> void:
+	var e = _entity(index)
+	if e != null and e.has("monster"):
+		e["monster"]["awake"] = true
 
 
 ## Doors: closed until the player pushes into them; then the panel slides up into the ceiling.

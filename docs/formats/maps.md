@@ -67,12 +67,15 @@ interpreter's 120-case jump table (ARM9 `0x0204E5B8`), listed in `tools/export_l
 | Opcode | Name | Arguments |
 |---|---|---|
 | 2 | `EV_CHANGEMAP` | target level, destination tile `a1 \| (a2 & 3) << 8`, arrival facing `a2 >> 2` (header coding) |
-| 3 / 112 | `EV_TRIGGER` / `EV_TRIGGERIF` | not decoded yet |
+| 112 | `EV_TRIGGERIF` | column, row, condition (condition not decoded yet) |
 | 4, 24, 40 | `EV_MESSAGE`, `EV_FORCEMESSAGE`, `EV_NOTE` | map string index |
 | 8 | `EV_DIALOG` | speaker, ?, map string index |
 | 6, 15–17 | `EV_*LINE` | u16 BSP line index (doors and moving walls) |
 | 12–14 | `EV_LOCK` / `EV_UNLOCK` / `EV_TOGGLELOCK` | u16 line index |
 | 42 | `EV_PLAYSOUND` | sound record (music records set the level music) |
+| 7 / 103, 18 | `EV_SHOW`, `EV_HIDE` | entity index (placed things in level order) |
+| 45 | `EV_WAKEMONSTER` | entity index |
+| 3 | `EV_TRIGGER` | column, row: runs that tile's events (all commands, including mask-0 subroutines) |
 
 Doors are not part of the render geometry: they are BSP lines (flag byte `0x05`, or referenced by `EV_*LINE` /
 lock commands) drawn at runtime with shader `257 + line texture byte` (door textures, shaders 273–283), crossing
@@ -113,5 +116,5 @@ line break.
 |---|---|
 | 0–1 | `x y` (tile center: `8·n + 4`) |
 | 2 | Sprite / entity tile id ([entities](entities.md)) |
-| 3 | Flags |
+| 3 | Flags: `0x10` = hidden until a script shows it |
 | 4–5 | u16 parameter (script tag?) |

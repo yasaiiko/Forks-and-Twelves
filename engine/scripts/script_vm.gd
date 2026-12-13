@@ -117,6 +117,12 @@ func on_enter(cell: Vector2i, dir: int = -1) -> void:
 			return
 
 
+## Entity index argument: first byte, or the first two bytes when that still names a placed thing.
+func _entity_index(a: Array) -> int:
+	var wide := int(a[0]) | (int(a[1]) << 8)
+	return wide if wide < game.entity_list.size() else int(a[0])
+
+
 func _trigger_tile(cell: Vector2i, depth: int) -> bool:
 	if not events.has(cell):
 		return true
@@ -202,6 +208,10 @@ func _run(c: Dictionary) -> bool:
 		"EV_PLAYSOUND":
 			if game.audio:
 				game.audio.play_record(int(a[0]))  # music records switch the level music
+		"EV_SHOW", "EV_HIDE":
+			game.set_entity_visible(_entity_index(a), c["name"] == "EV_SHOW")
+		"EV_WAKEMONSTER":
+			game.wake_monster(_entity_index(a))
 		"EV_LOCK", "EV_UNLOCK":
 			game.set_line_locked(int(a[0]) | (int(a[1]) << 8), c["name"] == "EV_LOCK")
 		"EV_*LINE":
