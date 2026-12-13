@@ -1,68 +1,70 @@
-# Mapas
+# Maps
 
-Cada nivel `map_X` tiene tres archivos. Coordenadas del mundo: 0–2048 en X e Y (32×32 casillas de 64 unidades),
-Z hacia arriba.
+Each level `map_X` has three files. World coordinates: 0–2048 on X and Y (32×32 tiles of 64 units), Z up.
 
-## `map_X` (antes `map_X.lz`): geometría de render
+## `map_X` (from `map_X.lz`): render geometry
 
-Secuencia de bloques, aproximadamente uno por hoja del BSP:
+A sequence of chunks, roughly one per BSP leaf:
 
-| Tipo | Campo | Descripción |
+| Type | Field | Description |
 |---|---|---|
 | u32 | `header_size` | `12 + 12 * n` |
-| u32 | `list_size` | Bytes de display list |
-| u32 | `n` | Número de enlaces de material |
-| n × 3·u32 | `teximage_off, pltt_off, shader_id` | Offsets, dentro de la lista, de los parámetros de `TEXIMAGE_PARAM` y `PLTT_BASE` que el motor parchea al cargar, y el material (ver [texturas](textures.md)) |
-| bytes | `list` | Comandos GX empaquetados de la DS |
+| u32 | `list_size` | Display list size in bytes |
+| u32 | `n` | Number of material bindings |
+| n × 3·u32 | `teximage_off, pltt_off, shader_id` | Offsets, inside the list, of the `TEXIMAGE_PARAM` and `PLTT_BASE` arguments the engine patches at load time, and the material ([textures](textures.md)) |
+| bytes | `list` | Packed DS GX commands |
 
-La lista usa `MTX_SCALE` (×64) + `MTX_TRANS` (origen del bloque) y después `POLYGON_ATTR`, `BEGIN_VTXS` (quads y
-triángulos), `COLOR`, `TEXCOORD`, `VTX_10`/`VTX_16`/`VTX_XY`… Posición final = `(v + trans) * scale`.
-En el binario, `TEXIMAGE_PARAM` vale siempre `0x0DB30000` (marcador sin parchear).
+The list uses `MTX_SCALE` (×64) + `MTX_TRANS` (chunk origin), then `POLYGON_ATTR`, `BEGIN_VTXS` (quads and
+triangles), `COLOR`, `TEXCOORD`, `VTX_10`/`VTX_16`/`VTX_XY`… Final position = `(v + trans) * scale`.
 
-Los 13 mapas se parsean enteros sin comandos desconocidos (162 polígonos en `map_test`, 13.824 en `map_m04`).
-Implementación: [`tools/gx.py`](../../tools/gx.py) y [`tools/mapgeo.py`](../../tools/mapgeo.py).
+Patching (ARM9 `0x020467B4`): `teximage = (teximage & 0xFFFF0000) | (texture_vram_addr >> 3)` and
+`pltt = palette_vram_value`, so the size, format, repeat and color-0-transparent bits stored in the list are kept.
+Texture coordinates are in texels of the VRAM allocation size.
 
-## `map_X.bsp`: lógica, colisión y objetos
+All 13 maps parse completely with no unknown commands (162 polygons in `map_test`, 13,824 in `map_m04`).
+Implementation: [`tools/gx.py`](../../tools/gx.py) and [`tools/mapgeo.py`](../../tools/mapgeo.py).
 
-Coordenadas en bytes: unidad = 8 del mundo (1 casilla = 8). Little-endian.
+## `map_X.bsp`: logic, collision and objects
 
-| Offset | Tipo | Descripción |
+Coordinates in bytes: one unit = 8 world units (one tile = 8). Little-endian.
+
+| Offset | Type | Description |
 |---|---|---|
-| 0x00 | 7 bytes | Desconocido (`07 xx 23 d6 46 yy 00`) |
-| 0x07 | u8[3] | Color RGB (suelo / niebla?) |
-| 0x0A | u8[3] | Color RGB (techo?) |
-| 0x0D | 12 bytes | Desconocido |
-| 0x19 | u16 + n × 10 | **Nodos BSP** |
-| … | u16 + n × 10 | **Líneas** (paredes) |
-| … | u16 + n × 6 | **Things** (objetos colocados) |
-| … | variable | Eventos / scripts (sin descifrar; 10 bytes a cero en `map_test`) |
-| fin − 2560 | 512 bytes | **Mapa de casillas** 32×32, 4 bits por casilla (nibble bajo primero); `0` = transitable |
-| fin − 2048 | 1024 bytes | Valor por casilla (sin identificar; constante en `map_test`) |
-| fin − 1024 | 1024 bytes | Valor por casilla (sin identificar; constante en `map_test`) |
+| 0x00 | 7 bytes | Unknown (`07 xx 23 d6 46 yy 00`) |
+| 0x07 | u8[3] | RGB color (floor / fog?) |
+| 0x0A | u8[3] | RGB color (ceiling?) |
+| 0x0D | 12 bytes | Unknown |
+| 0x19 | u16 + n × 10 | **BSP nodes** |
+| … | u16 + n × 10 | **Lines** (walls) |
+| … | u16 + n × 6 | **Things** (placed objects) |
+| … | variable | Events / scripts (not decoded yet; 10 zero bytes in `map_test`) |
+| end − 2560 | 512 bytes | **Tile map** 32×32, 4 bits per tile (low nibble first); `0` = walkable |
+| end − 2048 | 1024 bytes | Per-tile value (unknown; constant in `map_test`) |
+| end − 1024 | 1024 bytes | Per-tile value (unknown; constant in `map_test`) |
 
-### Nodo (10 bytes)
+### Node (10 bytes)
 
-| Byte | Descripción |
+| Byte | Description |
 |---|---|
-| 0–3 | Caja: `x1 y1 x2 y2` |
-| 4 | Tipo: `0` hoja, `1` corte en X, `2` corte en Y |
-| 5 | Coordenada de corte |
-| 6–7 | u16: hijo A (nodo) / primera línea (hoja) |
-| 8–9 | u16: hijo B (nodo) / número de líneas (hoja) |
+| 0–3 | Bounding box: `x1 y1 x2 y2` |
+| 4 | Type: `0` leaf, `1` split on X, `2` split on Y |
+| 5 | Split coordinate |
+| 6–7 | u16: child A (node) / first line (leaf) |
+| 8–9 | u16: child B (node) / line count (leaf) |
 
-### Línea (10 bytes)
+### Line (10 bytes)
 
-| Byte | Descripción |
+| Byte | Description |
 |---|---|
 | 0–3 | `x1 y1 x2 y2` |
-| 4–5 | Textura(s) |
-| 6–9 | Flags; los bits `0x08 0x10 0x20 0x40` del byte 7 indican la orientación de la cara |
+| 4–5 | Texture(s) |
+| 6–9 | Flags; bits `0x08 0x10 0x20 0x40` of byte 7 give the facing direction |
 
 ### Thing (6 bytes)
 
-| Byte | Descripción |
+| Byte | Description |
 |---|---|
-| 0–1 | u16 desconocido (¿id/etiqueta?) |
-| 2–3 | `x y` (centro de casilla: `8·n + 4`) |
-| 4 | Tipo |
+| 0–1 | u16 unknown (id / tag?) |
+| 2–3 | `x y` (tile center: `8·n + 4`) |
+| 4 | Type |
 | 5 | Flags |

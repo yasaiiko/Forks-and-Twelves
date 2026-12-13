@@ -1,6 +1,6 @@
-"""Descompresor LZ10 (BIOS de Nintendo DS/GBA).
+"""LZ10 decompressor (Nintendo DS/GBA BIOS).
 
-Uso: python lz10.py <carpeta>  -> descomprime cada *.lz a *.dec junto al original.
+Usage: python lz10.py <directory>  -> decompresses each *.lz to *.dec alongside the original.
 """
 import os
 import sys
@@ -8,7 +8,7 @@ import sys
 
 def decompress(src: bytes) -> bytes:
     if src[0] != 0x10:
-        raise ValueError("no es LZ10")
+        raise ValueError("not LZ10 data")
     size = src[1] | (src[2] << 8) | (src[3] << 16)
     out = bytearray()
     p = 4
@@ -41,7 +41,7 @@ def main():
                 data = decompress(open(path, "rb").read())
                 open(path[:-3] + ".dec", "wb").write(data)
                 n += 1
-    print(f"{n} archivos descomprimidos")
+    print(f"{n} files decompressed")
 
 
 if __name__ == "__main__":

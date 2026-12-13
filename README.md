@@ -1,56 +1,56 @@
 # Forks and Twelves
 
-Recreación libre del motor de **Orcs & Elves** (Nintendo DS, 2007) para PC y otras plataformas modernas, al estilo
-de OpenMW o los source ports de Doom: un motor nuevo que lee los datos de **tu propia copia** del juego y lo
-ejecuta con mejoras (alta resolución, pantalla ancha, ratón y mando, una sola pantalla).
+An open-source engine recreation of **Orcs & Elves** (Nintendo DS, 2007) for PC and other modern platforms, in the
+spirit of OpenMW or the Doom source ports: a new engine that reads the data from **your own copy** of the game and
+runs it with modern improvements (high resolution, widescreen, mouse and gamepad, single-screen UI).
 
-> **Este repositorio no contiene ningún dato del juego original** (ni ROM, ni texturas, ni mapas, ni sonidos, ni
-> textos). Necesitas un volcado legal de tu propio cartucho. Proyecto no oficial, sin relación con id Software,
-> Fountainhead Entertainment ni Electronic Arts. *Orcs & Elves* es marca de sus respectivos propietarios.
+> **This repository contains no original game data** (no ROM, textures, maps, sounds or text). You need a legal
+> dump of your own cartridge. Unofficial fan project, not affiliated with id Software, Fountainhead Entertainment or
+> Electronic Arts. *Orcs & Elves* is a trademark of its respective owners.
 
-## Estado
+## Status
 
-| Fase | Objetivo | Estado |
+| Phase | Goal | Status |
 |---|---|---|
-| 0 | Extracción de la ROM y descompresión | ✅ Hecho |
-| 1 | Formatos de mapa (`.bsp`, mapa, luz) y visor 3D | 🚧 En curso |
-| 2 | Entidades, sprites y texturas | ⏳ |
-| 3 | Jugabilidad: movimiento por casillas, combate por turnos, inventario | ⏳ |
-| 4 | Scripts, diálogos, misiones y cinemáticas | ⏳ |
-| 5 | Remaster: widescreen, alta tasa de refresco, UI de una pantalla | ⏳ |
+| 0 | ROM extraction and decompression | ✅ Done |
+| 1 | Map formats (render geometry, BSP, tiles), textures, materials | 🚧 Geometry and textures done |
+| 2 | Entities, sprites and models | ⏳ |
+| 3 | Gameplay: grid movement, turn-based combat, inventory | ⏳ |
+| 4 | Scripts, dialogue, quests and cutscenes | ⏳ |
+| 5 | Remaster: widescreen, high refresh rate, single-screen UI | ⏳ |
 
-## Estructura
+## Layout
 
 ```
-tools/        Utilidades en Python (solo stdlib) para extraer y convertir los datos de la ROM
-docs/formats/ Especificación de los formatos de archivo, según se van descifrando
-engine/       Motor del juego (Godot 4), a partir de la fase 1
+tools/        Python utilities (stdlib; Pillow for PNG output) to extract and convert the ROM data
+docs/formats/ File format specifications, as they get reverse engineered
+engine/       Game engine (Godot 4), coming next
 ```
 
-## Uso rápido
+## Quick start
 
-Requisitos: Python 3.10+.
+Requirements: Python 3.10+ and, for image output, Pillow (`pip install pillow`).
 
 ```sh
-# Desempaqueta tu ROM en gamedata/ (carpeta ignorada por git)
-python tools/unpack.py ruta/a/tu/orcs_elves.nds gamedata
+# Unpack your ROM into gamedata/ (ignored by git)
+python tools/unpack.py path/to/your/orcs_elves.nds gamedata
 
-# Exporta la geometría de un nivel a OBJ (Blender, Godot…)
-python tools/mapgeo.py gamedata/data/maps/map_m01 work/map_m01.obj
+# Export a level as a textured OBJ (Blender, Godot...)
+python tools/mapgeo.py gamedata/data/maps/map_m01 work/map_m01.obj gamedata/data
 
-# Vuelca las texturas a PNG (requiere Pillow)
-python tools/textures.py gamedata/data work/tex
+# Dump every material (texture + palette) to PNG
+python tools/textures.py gamedata/data work/materials
 ```
 
-Versión probada: `ORCS & ELVES`, código de juego `YOEP` (Europa, multi-idioma).
+Tested version: `ORCS & ELVES`, game code `YOEP` (Europe, multi-language).
 
-## Documentación
+## Documentation
 
-- [Contenido de la ROM](docs/formats/rom.md)
-- [Compresión LZ10](docs/formats/lz10.md)
-- [Mapas](docs/formats/maps.md)
-- [Texturas, paletas y materiales](docs/formats/textures.md)
+- [ROM contents](docs/formats/rom.md)
+- [LZ10 compression](docs/formats/lz10.md)
+- [Maps](docs/formats/maps.md)
+- [Textures, palettes and materials](docs/formats/textures.md)
 
-## Licencia
+## License
 
-Código bajo [GPL-3.0](LICENSE). Los datos del juego original siguen siendo propiedad de sus autores.
+Code licensed under [GPL-3.0](LICENSE). The original game data remains the property of its authors.

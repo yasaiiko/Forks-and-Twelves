@@ -1,7 +1,7 @@
-"""Extrae el sistema de archivos NitroFS de una ROM de NDS.
+"""Extracts the NitroFS file system from an NDS ROM.
 
-Uso: python extract_nitrofs.py <rom.nds> <carpeta_salida>
-Solo stdlib. Escribe además arm9.bin y arm7.bin.
+Usage: python extract_nitrofs.py <rom.nds> <output_dir>
+Stdlib only. Also writes arm9.bin and arm7.bin.
 """
 import os
 import struct
@@ -39,7 +39,7 @@ def walk_fnt(rom, fnt_off, dir_id, path, out):
 
 
 def extract(rom: bytes, dst: str) -> int:
-    """Vuelca arm9/arm7 y NitroFS en dst. Devuelve el número de archivos."""
+    """Dumps arm9/arm7 and NitroFS to dst. Returns the number of files."""
     fnt_off, fat_off = u32(rom, 0x40), u32(rom, 0x48)
     files = []
     walk_fnt(rom, fnt_off, 0xF000, "", files)
@@ -58,7 +58,7 @@ def extract(rom: bytes, dst: str) -> int:
 def main():
     rom_path, dst = sys.argv[1], sys.argv[2]
     n = extract(open(rom_path, "rb").read(), dst)
-    print(f"{n} archivos extraídos")
+    print(f"{n} files extracted")
 
 
 if __name__ == "__main__":

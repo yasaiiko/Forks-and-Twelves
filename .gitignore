@@ -1,4 +1,4 @@
-# Datos del juego original: NUNCA se suben al repositorio
+# Original game data: NEVER commit it
 *.nds
 *.srl
 *.sav
@@ -16,7 +16,7 @@ __pycache__/
 *.pyc
 .venv/
 
-# SO / editores
+# OS / editors
 .DS_Store
 Thumbs.db
 .vscode/

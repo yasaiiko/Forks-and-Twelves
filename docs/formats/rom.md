@@ -1,50 +1,51 @@
-# Contenido de la ROM
+# ROM contents
 
-ROM de 16 MiB, título `ORCS & ELVES`, código `YOEP`, maker `69` (Electronic Arts).
-Sin overlays: todo el código está en `arm9.bin` (~460 KB, sin comprimir). Contiene cadenas de depuración con nombres
-de fuente (`Game.cpp`, `Entity.cpp`, `EntityDefManager.cpp`, `Applet.cpp`…): es el motor RPG para móvil de
-id Software / Fountainhead, de la misma familia que *Doom RPG* y *Wolfenstein RPG*.
+16 MiB ROM, title `ORCS & ELVES`, game code `YOEP`, maker `69` (Electronic Arts).
+No overlays: all code lives in `arm9.bin` (~460 KB, uncompressed, ARM mode, loaded at `0x02000000`). It keeps debug
+strings with source file names (`Game.cpp`, `Entity.cpp`, `EntityDefManager.cpp`, `Applet.cpp`,
+`TextureMappings.cpp`…): this is id Software / Fountainhead's mobile RPG engine, the same family as *Doom RPG* and
+*Wolfenstein RPG*.
 
-El sistema de archivos NitroFS tiene 170 archivos. `.lz` = comprimido con [LZ10](lz10.md).
+The NitroFS file system holds 170 files. `.lz` = [LZ10](lz10.md) compressed.
 
-## Raíz
+## Root
 
-| Archivo | Descripción |
+| File | Description |
 |---|---|
-| `entities.bin.lz` | Definiciones de entidades (monstruos, objetos…) |
-| `shaders.bin.lz` | Índice de texturas, paletas y modelos + bytecode de materiales ([texturas](textures.md)) |
-| `emitters.bin` | Emisores de partículas |
-| `sintable.bin.lz` | Tabla de senos precalculada |
-| `uifont.bin` | Anchos de carácter de la fuente de la UI |
+| `entities.bin.lz` | Entity definitions (monsters, items…) |
+| `shaders.bin.lz` | Texture, palette and model index + material table ([textures](textures.md)) |
+| `emitters.bin` | Particle emitters |
+| `sintable.bin.lz` | Precomputed sine table |
+| `uifont.bin` | UI font glyph widths |
 
 ## `maps/`
 
-13 niveles: `map_m01`…`map_m08`, `map_hub`, `map_forge`, `map_lava`, `map_bug`, `map_menu` y `map_test`
-(nivel de pruebas, muy pequeño). Cada uno tiene tres archivos:
+13 levels: `map_m01`…`map_m08`, `map_hub`, `map_forge`, `map_lava`, `map_bug`, `map_menu` and `map_test`
+(a tiny test level). Each one has three files:
 
-| Archivo | Descripción |
+| File | Description |
 |---|---|
-| `map_X.bsp` | BSP, paredes, objetos, eventos y mapa de casillas ([mapas](maps.md)) |
-| `map_X.lz` | Geometría 3D: display lists GX de la DS ([mapas](maps.md)) |
-| `map_X.light` | Iluminación; siempre 3072 bytes |
+| `map_X.lz` | 3D render geometry: DS GX display lists ([maps](maps.md)) |
+| `map_X.bsp` | BSP, walls, placed objects, events and tile map ([maps](maps.md)) |
+| `map_X.light` | Lighting; always 3072 bytes |
 
 ## `textures/`
 
-| Archivo | Descripción |
+| File | Description |
 |---|---|
-| `models.bin.lz` | Modelos / sprites (display lists GX) |
-| `palettes.bin.lz` | Paletas |
-| `texels.bin` | 431 texturas, cada una comprimida LZ10 |
+| `models.bin.lz` | Models / sprites (GX display lists) |
+| `palettes.bin.lz` | RGB555 palettes |
+| `texels.bin` | 431 textures, each one LZ10 compressed |
 
 ## `images/`
 
-`UI_Shapes.bin` + `UI_Shape_Offset.bin` y `UI_Palettes.bin` + `UI_Palette_Offset.bin`: gráficos 2D de la interfaz.
+`UI_Shapes.bin` + `UI_Shape_Offset.bin` and `UI_Palettes.bin` + `UI_Palette_Offset.bin`: 2D UI graphics.
 
 ## `sounds/`
 
-`headers.bin` (índice) y `data.bin` (~4 MB de muestras).
+`headers.bin` (index) and `data.bin` (~4 MB of samples).
 
-## `strings/<Idioma>/`
+## `strings/<Language>/`
 
-Idiomas: Dutch, English, French, German, Italian, Spanish. Por idioma: `CodeStrings`, `EntityStrings`,
-`MenuStrings`, `MiscLoot`, `WandChats` y un archivo por mapa (`map_X.bin.lz`). Texto en Latin-1.
+Languages: Dutch, English, French, German, Italian, Spanish. Per language: `CodeStrings`, `EntityStrings`,
+`MenuStrings`, `MiscLoot`, `WandChats` and one file per map (`map_X.bin.lz`). Latin-1 text.

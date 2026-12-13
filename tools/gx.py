@@ -1,12 +1,12 @@
-"""Intérprete de display lists del motor 3D de la Nintendo DS (comandos GX empaquetados).
+"""Interpreter for Nintendo DS 3D engine display lists (packed GX commands).
 
-Recorre un flujo de comandos empaquetados (4 códigos de comando en una palabra, seguidos de sus parámetros) y
-produce polígonos con posición, coordenadas de textura, color y la textura activa.
-Solo implementa lo que usan los mapas de Orcs & Elves; avisa de cualquier otro comando.
+Traverses a stream of packed commands (4 command codes in one word, followed by their parameters) and
+produces polygons with position, texture coordinates, color, and the active texture.
+Only implements what is used by the Orcs & Elves maps; warns of any other command.
 """
 import struct
 
-# Número de parámetros (palabras de 32 bits) por comando GX.
+# Number of parameters (32-bit words) per GX command.
 PARAMS = {
     0x00: 0, 0x10: 1, 0x11: 0, 0x12: 1, 0x13: 1, 0x14: 1, 0x15: 0, 0x16: 16, 0x17: 12, 0x18: 16, 0x19: 12,
     0x1A: 9, 0x1B: 3, 0x1C: 3, 0x20: 1, 0x21: 1, 0x22: 1, 0x23: 2, 0x24: 1, 0x25: 1, 0x26: 1, 0x27: 1,
@@ -18,7 +18,7 @@ PRIM_TRIS, PRIM_QUADS, PRIM_TRI_STRIP, PRIM_QUAD_STRIP = 0, 1, 2, 3
 
 
 def _s(v, bits):
-    """Entero con signo de `bits` bits."""
+    """Signed integer of `bits` bits."""
     return v - (1 << bits) if v & (1 << (bits - 1)) else v
 
 
@@ -26,11 +26,11 @@ class Poly:
     __slots__ = ("verts", "tex", "pltt", "attr", "shader")
 
     def __init__(self, verts, tex, pltt, attr):
-        self.shader = None  # material, lo asigna quien conoce los enlaces (mapgeo)
-        self.verts = verts  # lista de (x, y, z, s, t, (r, g, b))
-        self.tex = tex      # TEXIMAGE_PARAM activo
-        self.pltt = pltt    # PLTT_BASE activo
-        self.attr = attr    # POLYGON_ATTR activo
+        self.shader = None  # material; set by whoever knows the bindings (mapgeo)
+        self.verts = verts  # list of (x, y, z, s, t, (r, g, b))
+        self.tex = tex      # TEXIMAGE_PARAM active
+        self.pltt = pltt    # PLTT_BASE active
+        self.attr = attr    # POLYGON_ATTR active
 
 
 class GX:
@@ -48,10 +48,10 @@ class GX:
         self.polys = []
         self.unknown = {}
 
-    # --- vértices -----------------------------------------------------------
+    # --- vertices -----------------------------------------------------------
     def _emit(self):
         x, y, z = self.pos
-        # MTX_SCALE seguido de MTX_TRANS: v' = (v + t) * s
+        # MTX_SCALE followed by MTX_TRANS: v' = (v + t) * s
         v = ((x + self.trans[0]) * self.scale[0], (y + self.trans[1]) * self.scale[1],
              (z + self.trans[2]) * self.scale[2], self.st[0], self.st[1], self.color)
         self.strip.append(v)
@@ -70,9 +70,9 @@ class GX:
     def _poly(self, verts):
         self.polys.append(Poly(verts, self.tex, self.pltt, self.attr))
 
-    # --- intérprete ---------------------------------------------------------
+    # --- interpreter ---------------------------------------------------------
     def run(self, data: bytes, start: int = 0, end: int | None = None) -> int:
-        """Ejecuta comandos desde `start`. Devuelve el offset donde se detuvo."""
+        """Runs commands from `start`. Returns the offset where it stopped."""
         end = len(data) if end is None else end
         p = start
         while True:
@@ -82,7 +82,7 @@ class GX:
             p = q
 
     def run_one(self, data: bytes, p: int, end: int):
-        """Ejecuta una palabra de comandos empaquetada. Devuelve el nuevo offset o None."""
+        """Runs one packed command word. Returns the new offset or None."""
         if p + 4 > end:
             return None
         cmds = data[p:p + 4]

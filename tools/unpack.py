@@ -1,13 +1,13 @@
-"""Desempaqueta una ROM de Orcs & Elves (NDS) en una carpeta de trabajo.
+"""Unpacks an Orcs & Elves (NDS) ROM into a working folder.
 
-Uso:
-    python tools/unpack.py <rom.nds> <carpeta_salida>
+Usage:
+    python tools/unpack.py <rom.nds> <output_dir>
 
-Resultado:
-    <salida>/arm9.bin, arm7.bin      binarios de código
-    <salida>/data/...                sistema de archivos NitroFS
-    Cada *.lz se descomprime a su lado sin la extensión .lz
-    (p. ej. maps/map_m01.lz -> maps/map_m01).
+Result:
+    <output>/arm9.bin, arm7.bin      code binaries
+    <output>/data/...                NitroFS file system
+    Every *.lz is decompressed next to it without the .lz extension
+    (e.g. maps/map_m01.lz -> maps/map_m01).
 """
 import os
 import sys
@@ -24,7 +24,7 @@ def main():
     rom_path, dst = sys.argv[1], sys.argv[2]
     rom = open(rom_path, "rb").read()
     if rom[0xC:0x10] != b"YOEP":
-        print("Aviso: el código de juego no es YOEP (Orcs & Elves EUR).")
+        print("Warning: game code is not YOEP (Orcs & Elves EUR).")
     n = extract_nitrofs.extract(rom, dst)
     m = 0
     for d, _, files in os.walk(os.path.join(dst, "data")):
@@ -33,7 +33,7 @@ def main():
                 p = os.path.join(d, f)
                 open(p[:-3], "wb").write(lz10.decompress(open(p, "rb").read()))
                 m += 1
-    print(f"{n} archivos extraídos, {m} descomprimidos en {dst}")
+    print(f"{n} files extracted, {m} decompressed into {dst}")
 
 
 if __name__ == "__main__":
