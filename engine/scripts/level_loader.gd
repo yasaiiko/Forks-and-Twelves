@@ -170,6 +170,11 @@ func _build_things(dir: String, scale: float) -> Node3D:
 			light.omni_range = spec[2]
 			light.omni_attenuation = 1.4
 			light.shadow_enabled = quality >= 1
+			# Distant lights drop their shadows first, then fade out: busy levels (the Forge) stay fast.
+			light.distance_fade_enabled = true
+			light.distance_fade_begin = 7.0 if quality < 3 else 10.0
+			light.distance_fade_shadow = 4.0 if quality < 3 else 6.0
+			light.distance_fade_length = 3.0
 			light.light_volumetric_fog_energy = 1.5
 			light.position = base_pos + Vector3(0, lift if lift > 0.0 else 0.7, 0)
 			if FLAMES.has(str(t["name"])):
