@@ -96,7 +96,7 @@ All numbers come from the ARM9 code / entity data, not from guesses.
 | 4.9 | Items and inventory | Pick up, script gifts, weapons switch, best armor worn, ring effects from item texts ✅; limits, selling ⏳ | Inventory round-trip tests | 🚧 |
 | 4.10 | Bartering (Gaya) | Prices, stock | Trade table equals original | 🔍 |
 | 4.11 | Chests, barricades, secrets | Sword breaks barricades/chests; Mimics | Each interaction tested in a fixture level | ⏳ |
-| 4.12 | Automap | Enchanted map, fog of war, markers | Map reveals tiles as visited | ⏳ |
+| 4.12 | Automap | Enchanted map with fog of war, walls, doors, exits, player arrow ✅; markers ⏳ | Map reveals tiles as visited | 🚧 |
 
 ## Phase 5 — Story, scripts and dialogue ⏳
 

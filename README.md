@@ -84,7 +84,8 @@ On Windows, `play.bat [map]` starts the game (set `GODOT_EXE` if Godot is not in
 | Start / continue | `Enter` | A |
 | Restart after death | `R` | A |
 | Pause menu (settings, quit to title) | `Esc`, `P` | Start |
-| Inventory | `I`, `Tab` | View |
+| Enchanted map (automap) | `M` | View |
+| Inventory | `I`, `Tab` | — |
 | Fullscreen / debug info | `F11` / `F3` | — |
 Options: `--map=<name>`, `--tile=<row>,<col>`, `--facing=<0-3>`, `--data=<levels dir>`, `--screenshot=<png>`.
 

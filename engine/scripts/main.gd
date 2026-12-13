@@ -18,6 +18,7 @@ var game_hud: Hud
 var game: Game
 var audio: GameAudio
 var pause_menu: PauseMenu
+var automap: Automap
 var things: Node3D
 var remaster := true
 var quality := 2
@@ -133,6 +134,16 @@ func _ready() -> void:
 	vm.debug = options.has("debug-scripts")
 	vm.change_map.connect(_on_change_map)
 	game.scripts = vm
+	automap = Automap.new()
+	automap.grid = grid
+	for cell in vm.events:
+		for e in vm.events[cell]:
+			for i in range(int(e["start"]), int(e["start"]) + int(e["count"])):
+				if vm.commands[i]["name"] == "EV_CHANGEMAP":
+					automap.exits[cell] = true
+	game_hud.add_child(automap)
+	automap.explore(start)
+	player.acted.connect(func(): automap.explore(player.cell))
 	player.paused = game_hud.dialog_open
 	if not title_mode:
 		# Tile (0, 0) is always solid: it holds the level's start-up script (the introduction in level 1).
@@ -189,6 +200,10 @@ func _unhandled_input(event: InputEvent) -> void:
 		for i in 4:
 			if event.is_action_pressed("weapon_%d" % (i + 1)):
 				game.select_weapon(i)
+	elif event.is_action_pressed("map") and automap:
+		automap.player_facing = player.facing
+		automap.visible = not automap.visible
+		automap.queue_redraw()
 	elif event.is_action_pressed("inventory") and game:
 		game_hud.toggle_inventory(game.inventory, game.gold, game.potions, game.large_potions)
 	elif event.is_action_pressed("debug"):
@@ -218,6 +233,9 @@ func _process(delta: float) -> void:
 
 	if game_hud and player:
 		game_hud.set_facing(player.facing)
+		if automap and automap.visible and automap.player_facing != player.facing:
+			automap.player_facing = player.facing
+			automap.queue_redraw()
 	if hud and player:
 		hud.visible = show_debug
 		hud.text = "%s  tile %s  facing %s  %d fps" % [
@@ -289,7 +307,8 @@ func _setup_input() -> void:
 		"confirm": [[KEY_ENTER, KEY_KP_ENTER], [JOY_BUTTON_A]],
 		"debug": [[KEY_F3], []],
 		"quit": [[KEY_ESCAPE], []],
-		"inventory": [[KEY_I, KEY_TAB], [JOY_BUTTON_BACK]],
+		"inventory": [[KEY_I, KEY_TAB], []],
+		"map": [[KEY_M], [JOY_BUTTON_BACK]],
 		"pause": [[KEY_P], [JOY_BUTTON_START]],
 		"next_weapon": [[KEY_R], [JOY_BUTTON_RIGHT_STICK]],
 		"weapon_1": [[KEY_1], []],
@@ -489,10 +508,13 @@ func _benchmark() -> void:
 func _autoplay(keys: String) -> void:
 	var map := {"w": "move_forward", "s": "move_back", "a": "strafe_left", "d": "strafe_right",
 			"q": "turn_left", "e": "turn_right", "x": "attack", "h": "use_potion", "b": "block", "z": "wait",
-			"g": "cast"}
+			"g": "cast", "m": "map"}
 	for k in keys:
 		await get_tree().create_timer(0.3).timeout
-		if map.has(k):
+		if k == "m" and automap:
+			automap.visible = true
+			automap.queue_redraw()
+		elif map.has(k):
 			player.request(map[k])
 	await get_tree().create_timer(0.5).timeout
 	print("Autoplay done: health %d, kills %d, gold %d, turn %d" % [game.health, game.kills, game.gold, game.turn])
