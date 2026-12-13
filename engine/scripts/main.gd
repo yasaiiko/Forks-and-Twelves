@@ -554,14 +554,17 @@ func _benchmark() -> void:
 	get_tree().quit()
 
 
-## Scripted input for tests and captures: w s a d (move), q e (turn), x (attack), h (potion), . (wait a beat).
+## Scripted input for tests and captures: w s a d (move), q e (turn), x (attack), h (potion), n (next dialog),
+## . (wait a beat).
 func _autoplay(keys: String) -> void:
 	var map := {"w": "move_forward", "s": "move_back", "a": "strafe_left", "d": "strafe_right",
 			"q": "turn_left", "e": "turn_right", "x": "attack", "h": "use_potion", "b": "block", "z": "wait",
 			"g": "cast", "m": "map"}
 	for k in keys:
 		await get_tree().create_timer(0.3).timeout
-		if k == "m" and automap:
+		if k == "n" and game_hud:
+			game_hud.advance_dialog()
+		elif k == "m" and automap:
 			automap.visible = true
 			automap.queue_redraw()
 		elif map.has(k):

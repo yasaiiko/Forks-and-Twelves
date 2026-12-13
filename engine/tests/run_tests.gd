@@ -18,8 +18,9 @@ func _initialize() -> void:
 	test_rules()
 	test_lever_states()
 	test_required_item()
+	test_rune_lock()
 	# A script error aborts a test silently, so also require every check to have run.
-	var expected := 25 + (0 if skipped_levels else 10)
+	var expected := 28 + (0 if skipped_levels else 10)
 	if passed + failures != expected:
 		failures += 1
 		printerr("FAIL: %d of %d checks ran (script error?)" % [passed + failures - 1, expected])
@@ -155,6 +156,9 @@ func test_rules() -> void:
 
 class FakeHud:
 	var said: Array[String] = []
+	var answer := ""  # what the "player" types into a rune lock
+	func open_rune_lock(code: String, done: Callable) -> void:
+		done.call(answer == code)
 	func show_dialog(_speaker: String, t: String) -> void:
 		said.append(t)
 	func log_message(t: String) -> void:
@@ -173,6 +177,9 @@ class FakeGame:
 	var entity_list: Array = []
 	var flats := {}
 	var inventory := {}
+	var lock_results: Array[bool] = []
+	func rune_lock_result(ok: bool) -> void:
+		lock_results.append(ok)
 	var potions := 0
 	var large_potions := 0
 	func lerp_flat(flat: int, height: float, _ms: int) -> void:
@@ -215,3 +222,23 @@ func test_required_item() -> void:
 	g.inventory["Ring of Fortitude"] = 1
 	vm.on_enter(Vector2i(3, 4), 0)
 	check(g.hud.said.has("Thanks for the ring!"), "with the ring the block goes on: %s" % [g.hud.said])
+
+
+## EV_PASSWORD: the rest of the block runs only after the right rune code.
+func test_rune_lock() -> void:
+	var cmd := func(op: int, name: String, args: Array) -> Dictionary:
+		return {"op": op, "name": name, "args": args}
+	var level := {"events": [{"row": 2, "col": 2, "id": 1, "start": 0, "count": 2, "flags": 0}],
+		"commands": [cmd.call(10, "EV_PASSWORD", [0, 0, 0, 0, 240, 0, 0, 0]),
+			cmd.call(4, "EV_MESSAGE", [1, 0, 2, 0, 240, 0, 0, 0])],
+		"strings": ["2311", "The rune door opens."], "item_names": {}}
+	var g := FakeGame.new()
+	var vm := ScriptVM.new()
+	vm.setup(level, g)
+	g.hud.answer = "1111"
+	vm.on_enter(Vector2i(2, 2), 0)
+	check(g.hud.said.is_empty() and g.lock_results == [false], "wrong code: nothing opens")
+	g.hud.answer = "2311"
+	vm.on_enter(Vector2i(2, 2), 0)
+	check(g.hud.said.has("The rune door opens."), "right code: the block goes on")
+	check(g.lock_results == [false, true], "results reported: %s" % [g.lock_results])

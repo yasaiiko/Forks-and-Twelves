@@ -224,6 +224,16 @@ func _run_block(start: int, count: int, depth: int, trigger: int = Trigger.ALL, 
 			if not _trigger_tile(Vector2i(int(a[1]), int(a[0])), depth + 1):
 				return false
 			continue
+		if c["name"] == "EV_PASSWORD":
+			# Rune lock: the rest of the block waits for the code (a map string of digits 1-4).
+			var lock_code := text(int(c["args"][0])).strip_edges()
+			if game.hud and game.hud.has_method("open_rune_lock") and lock_code.is_valid_int():
+				var rest := i + 1
+				var left := start + count - rest
+				_aborted = true  # the event stays armed: a wrong code or leaving the lock lets the player try again
+				game.hud.open_rune_lock(lock_code, func(ok: bool): _password_done(ok, rest, left, depth, trigger, dir, cell))
+				return true
+			continue
 		if c["name"] == "EV_TRIGGERIF":
 			# Same with a condition (args[2]) not decoded yet: skipped for now.
 			unknown[c["name"]] = unknown.get(c["name"], 0) + 1
@@ -235,6 +245,14 @@ func _run_block(start: int, count: int, depth: int, trigger: int = Trigger.ALL, 
 			_aborted = true
 			return true
 	return true
+
+
+func _password_done(ok: bool, rest: int, left: int, depth: int, trigger: int, dir: int, cell: Vector2i) -> void:
+	if ok:
+		game.rune_lock_result(true)
+		_run_block(rest, left, depth, trigger, dir, cell)
+	else:
+		game.rune_lock_result(false)
 
 
 ## Returns false when execution must stop (level change).

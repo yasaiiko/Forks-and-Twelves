@@ -351,10 +351,26 @@ func give_item(item_name: String, amount: int) -> void:
 		_say(UiText.msg("taken", [UiText.item(item_name)]))
 
 
+## Rune lock outcome: a wrong code hurts (the original help warns of "bodily harm"; amount provisional).
+const RUNE_LOCK_DAMAGE := 10
+
+
+func rune_lock_result(ok: bool) -> void:
+	if ok:
+		_sfx("pickup")
+		_say(UiText.msg("rune_ok"))
+		return
+	_sfx("player_hurt")
+	health = max(1, health - RUNE_LOCK_DAMAGE)
+	if player:
+		player.hurt()
+	_say(UiText.msg("rune_bad", [RUNE_LOCK_DAMAGE]))
+	_refresh_hud()
+
 ## EV_AWARDSECRET: a hidden area was found.
 func award_secret() -> void:
 	secrets += 1
-	_sfx("pickup")
+	_sfx("secret")
 	_say(UiText.msg("secret"))
 
 

@@ -100,7 +100,7 @@ work from a key; no rune input, no learning order.
 | Object | Original | Status |
 |---|---|---|
 | Doors | Open with use; locked doors need scripts or keys | ✅ |
-| Rune Locks / Rune Doors (red, green, blue) | Enter the rune sequence (codes found in scrolls or from dwarves); a wrong code hurts (`EV_PASSWORD`) | ❌ **can block progress** |
+| Rune Locks / Rune Doors (red, green, blue) | Enter the rune sequence (codes found in scrolls or from dwarves); a wrong code hurts (`EV_PASSWORD`) | ✅ panel with the lock's own runes; clues show them inline (digit → D-pad mapping assumed; damage provisional) |
 | Barricades, insect walls, unstable dirt, rubble, broken tables | Destroyed with a short-range weapon | 🟡 |
 | Boulders | Pushed with use unless stuck | ❌ |
 | Levers and switches | Toggle once, jam afterwards (tile states) | ✅ |
@@ -135,7 +135,7 @@ both ways; a full start-to-finish run is not yet verified (see Part A).
 
 ## Part A: the complete original game (order of work)
 
-1. **Progress blockers**: rune locks (`EV_PASSWORD`), remaining script conditions, a reachability test that
+1. **Progress blockers**: rune locks ✅, remaining script conditions, a reachability test that
    walks the real campaign path through doors and locks.
 2. **Starting kit** and the tool belt (weapons, potions, ale, rings with one worn, bag, quest log).
 3. **Original numbers**: locate weapon, armor and monster tables in the ROM; until then keep provisional values.

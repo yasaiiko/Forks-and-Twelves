@@ -25,7 +25,8 @@ var _banner: Label
 var _sub: Label
 var _hurt: ColorRect
 var _dialog: PanelContainer
-var _dialog_text: Label
+var _rune_lock: RuneLock
+var _dialog_text: RichTextLabel
 var _dialog_title: Label
 var _dialog_queue: Array[String] = []
 var _inventory: PanelContainer
@@ -129,6 +130,11 @@ func _ready() -> void:
 	_dialog.add_theme_stylebox_override("panel", _frame())
 	_dialog.visible = false
 	_root.add_child(_dialog)
+
+	_rune_lock = RuneLock.new()
+	_rune_lock.title_font = title_font
+	_rune_lock.text_font = text_font
+	_root.add_child(_rune_lock)
 	var dbox := VBoxContainer.new()
 	dbox.add_theme_constant_override("separation", 6)
 	_dialog.add_child(dbox)
@@ -136,9 +142,16 @@ func _ready() -> void:
 	_dialog_title.add_theme_color_override("font_color", Color(0.98, 0.8, 0.42))
 	dbox.add_child(_dialog_title)
 	# Story text in IM Fell English (OFL): old-book look that suits the game, still readable.
-	_dialog_text = _label("", load("res://fonts/IMFellEnglish-Regular.ttf"), 27)
+	# Rich text so rune clues show the lock's own rune images inline.
+	_dialog_text = RichTextLabel.new()
+	_dialog_text.bbcode_enabled = true
+	_dialog_text.fit_content = true
+	_dialog_text.scroll_active = false
+	_dialog_text.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_dialog_text.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	_dialog_text.add_theme_color_override("font_color", Color(0.97, 0.92, 0.8))
+	_dialog_text.add_theme_font_override("normal_font", load("res://fonts/IMFellEnglish-Regular.ttf"))
+	_dialog_text.add_theme_font_size_override("normal_font_size", 27)
+	_dialog_text.add_theme_color_override("default_color", Color(0.97, 0.92, 0.8))
 	dbox.add_child(_dialog_text)
 
 	# Inventory panel, right side
@@ -171,6 +184,23 @@ func _ready() -> void:
 	_sub.offset_top = 70
 	_sub.visible = false
 	_root.add_child(_sub)
+
+
+## Dialog text; rune characters (ScriptVM.clean: ᚠ ᚢ ᚦ ᚨ for codes 1-4) become the lock's own rune images.
+func _set_dialog_text(text: String) -> void:
+	var runes := ["\u16a0", "\u16a2", "\u16a6", "\u16a8"]
+	var tex := RuneLock.rune_textures()
+	_dialog_text.clear()
+	var chunk := ""
+	for ch in text:
+		var r := runes.find(ch)
+		if r >= 0 and tex.size() == 4:
+			_dialog_text.add_text(chunk)
+			chunk = ""
+			_dialog_text.add_image(tex[r], 34, 34)
+		else:
+			chunk += ch
+	_dialog_text.add_text(chunk)
 
 
 func _label(text: String, font: Font, size: int) -> Label:
@@ -290,7 +320,14 @@ func show_dialog(_speaker: String, text: String) -> void:
 
 
 func dialog_open() -> bool:
-	return _dialog.visible
+	return _dialog.visible or _rune_lock.visible
+
+
+## EV_PASSWORD: ask for a rune code; `done` gets true when it is right.
+func open_rune_lock(code: String, done: Callable) -> void:
+	_rune_lock.open(code)
+	var ok: bool = await _rune_lock.finished
+	done.call(ok)
 
 
 func advance_dialog() -> void:
@@ -311,7 +348,7 @@ func _next_dialog() -> void:
 		text = text.substr(first.length() + 1).strip_edges()
 	else:
 		_dialog_title.visible = false
-	_dialog_text.text = text + ("   ▸" if more else "")
+	_set_dialog_text(text + ("   ▸" if more else ""))
 	_dialog.visible = true
 	_dialog.modulate.a = 0.0
 	create_tween().tween_property(_dialog, "modulate:a", 1.0, 0.25)
