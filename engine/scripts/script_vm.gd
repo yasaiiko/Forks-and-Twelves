@@ -339,6 +339,15 @@ func _run(c: Dictionary) -> bool:
 				game.open_line(int(a[0]) | (int(a[1]) << 8))
 		"EV_SCREENSHAKE":
 			game.player.hurt()
+		"EV_SETDRAGONMOOD":
+			game.dragon_mood = int(a[0])
+		"EV_REQMOOD":
+			# Op 94: go on only while Gaya's mood is within [a2, a3] (her greeting depends on it).
+			if int(c["op"]) == 94 and not (int(a[2]) <= int(game.dragon_mood) and int(game.dragon_mood) <= int(a[3])):
+				_abort = true
+		"EV_OPENSTORE":
+			if game.hud and game.hud.has_method("open_store"):
+				game.hud.open_store(game)
 		"EV_REQITEM":
 			# Op 38: continue only if the player carries the item (subtype a0, id a1); e.g. Jem's ring, Dwarven Ale.
 			if int(c["op"]) == 38:

@@ -38,6 +38,8 @@ var hazards := {}
 var portals := {}  # Fire Portal cells
 ## Quest Log entries (EV_NOTE), oldest first.
 var quest_log: Array = []
+## Gaya the dragon's mood, 0-255 (EV_SETDRAGONMOOD; 128 at the start).
+var dragon_mood := 128
 var ring := ""  # the one ring worn ("" = none), as the original's Rings menu
 var _haste_free := false  # Potion of Haste: every second action is free (monsters do not act)
 var secrets := 0
@@ -434,6 +436,19 @@ func target_info() -> Dictionary:
 			return {"name": UiText.item(str(m["name"])),
 				"ratio": float(st["health"]) / max(1.0, float(st.get("max_health", st["health"])))}
 	return {}
+
+
+## Gaya's store: an item bought (health potions are counted apart).
+func buy(item: String, amount: int) -> void:
+	if item == "Health Potion":
+		potions += amount
+	elif item == "Lg. Health Potion":
+		large_potions += amount
+	else:
+		inventory[item] = int(inventory.get(item, 0)) + amount
+	_sfx("gold")
+	_say(UiText.msg("received", [UiText.item(item), (" x%d" % amount) if amount > 1 else ""]))
+	_refresh_hud()
 
 
 ## EV_NOTE: a new Quest Log entry (shown once, kept for the Quest Log in the tool belt).

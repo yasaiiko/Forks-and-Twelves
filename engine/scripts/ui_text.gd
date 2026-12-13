@@ -56,6 +56,8 @@ const MESSAGES := {
 	"effects": ["Active effects", "Efectos activos"],
 	"turns_left": ["%d turns", "%d turnos"],
 	"boulder_stuck": ["The boulder will not budge.", "La roca no se mueve."],
+	"store_hint": ["Choose an item and make Gaya an offer.", "Elige un objeto y hazle una oferta a Gaya."],
+	"store_keys": ["↑/↓ item · ←/→ offer (Shift ×10) · Enter: make offer · Esc: leave", "↑/↓ objeto · ←/→ oferta (Mayús ×10) · Intro: ofrecer · Esc: salir"],
 	"secret": ["You found a secret!", "¡Has encontrado un secreto!"],
 	"stolen": ["A thief stole %d gold!", "¡Un ladrón te ha robado %d de oro!"],
 	"gold_found": ["You found %d gold.", "Has encontrado %d de oro."],

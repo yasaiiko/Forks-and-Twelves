@@ -564,7 +564,7 @@ func _benchmark() -> void:
 
 
 ## Scripted input for tests and captures: w s a d (move), q e (turn), x (attack), h (potion), n (next dialog), i (tool belt),
-## j (drink the Elven Ale),
+## j (drink the Elven Ale), k (Gaya's store with 120 gold),
 ## . (wait a beat).
 func _autoplay(keys: String) -> void:
 	var map := {"w": "move_forward", "s": "move_back", "a": "strafe_left", "d": "strafe_right",
@@ -578,6 +578,9 @@ func _autoplay(keys: String) -> void:
 			game_hud.toggle_tool_belt(game)
 		elif k == "j" and game:
 			game.use_item("Elven Ale")
+		elif k == "k" and game_hud:
+			game.gold += 120
+			game_hud.open_store(game)
 		elif k == "m" and automap:
 			automap.visible = true
 			automap.queue_redraw()

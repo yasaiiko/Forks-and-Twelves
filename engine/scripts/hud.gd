@@ -27,6 +27,7 @@ var _hurt: ColorRect
 var _dialog: PanelContainer
 var _rune_lock: RuneLock
 var _belt: ToolBelt
+var _store: GayaStore
 var _effects_label: Label
 var _ds: DsHud
 var _vitals: PanelContainer
@@ -158,6 +159,11 @@ func _ready() -> void:
 	_rune_lock.title_font = title_font
 	_rune_lock.text_font = text_font
 	_root.add_child(_rune_lock)
+
+	_store = GayaStore.new()
+	_store.title_font = title_font
+	_store.text_font = dialog_font
+	_root.add_child(_store)
 
 	_belt = ToolBelt.new()
 	_belt.title_font = title_font
@@ -378,7 +384,14 @@ func show_dialog(_speaker: String, text: String) -> void:
 
 
 func dialog_open() -> bool:
-	return _dialog.visible or _rune_lock.visible or _belt.visible
+	return _dialog.visible or _rune_lock.visible or _belt.visible or _store.visible
+
+
+## Gaya's store opens once her greeting has been read.
+func open_store(game) -> void:
+	while _dialog.visible:
+		await get_tree().process_frame
+	_store.open(game)
 
 
 ## Tool belt (I / Tab): items by tab; using one goes through game.use_item.

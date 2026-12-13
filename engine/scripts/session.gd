@@ -21,6 +21,7 @@ var armor_durability := -1  # -1: fresh armor
 ## Experience: [level, xp, str, def, acc].
 var progress: Array = [1, 0, 0, 0, 0]
 var quest_log: Array = []
+var dragon_mood := 128
 
 
 func fired_for(map_name: String) -> Dictionary:
@@ -65,6 +66,7 @@ func new_campaign() -> void:
 	armor_durability = -1
 	progress = [1, 0, 0, 0, 0]
 	quest_log = []
+	dragon_mood = 128
 
 
 func store(game) -> void:
@@ -80,6 +82,7 @@ func store(game) -> void:
 	armor_durability = game.armor_durability
 	progress = [game.level, game.xp, game.level_str, game.level_def, game.level_acc]
 	quest_log = game.quest_log.duplicate()
+	dragon_mood = game.dragon_mood
 
 
 func restore(game) -> void:
@@ -93,6 +96,7 @@ func restore(game) -> void:
 	game.effects.from_dict(effects)
 	game.update_armor()
 	game.quest_log = quest_log.duplicate()
+	game.dragon_mood = dragon_mood
 	game.level = int(progress[0])
 	game.xp = int(progress[1])
 	game.level_str = int(progress[2])
@@ -119,7 +123,7 @@ func save() -> void:
 			"gold": gold, "potions": potions, "large_potions": large_potions, "kills": kills,
 			"inventory": inventory, "fired": fired, "ring": ring, "effects": effects,
 			"armor_durability": armor_durability, "progress": progress,
-			"quest_log": quest_log}))
+			"quest_log": quest_log, "dragon_mood": dragon_mood}))
 
 
 func load_save() -> bool:
@@ -145,4 +149,5 @@ func load_save() -> bool:
 	armor_durability = int(data.get("armor_durability", -1))
 	progress = data.get("progress", [1, 0, 0, 0, 0])
 	quest_log = data.get("quest_log", [])
+	dragon_mood = int(data.get("dragon_mood", 128))
 	return true

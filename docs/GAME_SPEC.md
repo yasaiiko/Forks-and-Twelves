@@ -117,7 +117,7 @@ work from a key; no rune input, no learning order.
 Elli (the player) and the wand Ellon; dwarves King Brahm, Sarbok, Thoris, Nestri, Montague and others; the
 dragon Gaya (merchant, with moods); bosses and named foes Filch (the thief who steals the wand), Bruul, Sonya,
 Kai'Laria, Vaettir, Flopsie. Dialogs, cutscenes (camera paths, `EV_CAMERAKEY`), wand chatter. Status: 🟡
-dialogs and notes play in order; cutscene cameras ❌; Gaya's shop and moods ❌.
+dialogs and notes play in order; cutscene cameras ❌; Gaya's moods and barter store ✅ (goods and prices provisional).
 
 ## 10. Monsters
 
@@ -142,7 +142,7 @@ both ways; a full start-to-finish run is not yet verified (see Part A).
 4. **Armor** deflection and durability, Armor Kits; **XP and levels**; status screen.
 5. **Potions, ale** ✅ and **status effects** from monsters (poison, drain, stun, petrify, fear) ❌.
 6. **World objects**: breakables, boulders, fire portals, moving walls, lava.
-7. **Gaya's shop** (barter) and the remaining weapons (Phoenix Eggs, Medusa Scroll, Dragon's Breath, hammer spin).
+7. **Gaya's shop** ✅ (barter, mood) and the remaining weapons (Phoenix Eggs, Medusa Scroll, Dragon's Breath, hammer spin).
 8. **Monster abilities**; **cutscenes**.
 9. **Front end**: save slots, difficulty, help pages, statistics, level ranking, death menu, credits.
 
