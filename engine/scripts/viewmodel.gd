@@ -53,7 +53,7 @@ func _panel(art_name: String, glow: Color) -> Node3D:
 	mat.albedo_texture = art["albedo"]
 	mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA_DEPTH_PRE_PASS
 	mat.cull_mode = BaseMaterial3D.CULL_DISABLED
-	mat.texture_filter = BaseMaterial3D.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS
+	mat.texture_filter = BaseMaterial3D.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS_ANISOTROPIC
 	# Painted art already carries its highlights: keep the lighting soft so torches next to the camera don't blow it out.
 	mat.roughness = 0.8
 	mat.metallic = 0.0

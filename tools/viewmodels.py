@@ -69,6 +69,38 @@ def crop_body(im: Image.Image) -> Image.Image:
     return im.crop(im.getbbox())
 
 
+HD_FACTOR = 8  # the weapon fills a large part of the screen: two 4x passes, then down to 8x
+
+
+def _esrgan_twice(img: Image.Image, work: str, tag: str):
+    """Runs Real-ESRGAN 4x twice (16x). Returns None when the upscaler is missing."""
+    for step in (1, 2):
+        d_in, d_out = os.path.join(work, f"in{step}"), os.path.join(work, f"out{step}")
+        os.makedirs(d_in, exist_ok=True)
+        img.save(os.path.join(d_in, f"{tag}.png"))
+        if not remaster.upscale_dir(d_in, d_out, remaster.SCALE, remaster.SPRITE_MODEL):
+            return None
+        img = Image.open(os.path.join(d_out, f"{tag}.png")).convert("RGB")
+    return img
+
+
+def upscale_hd(im: Image.Image, out: str, name: str):
+    """Smooth HD weapon art: colors and the cut-out mask both go through the upscaler (no palette lock, which
+    posterizes), and the mask edge gets a soft anti-aliased ramp instead of a hard threshold."""
+    work = os.path.join(out, "tmp_hd")
+    target = (im.width * HD_FACTOR, im.height * HD_FACTOR)
+    rgb = _esrgan_twice(remaster._fill_transparent(im).convert("RGB"), work, name)
+    mask = _esrgan_twice(Image.merge("RGB", [im.getchannel("A")] * 3), work, name + "_mask")
+    if rgb is None or mask is None:
+        return None
+    rgb = rgb.resize(target, Image.LANCZOS)
+    a = np.asarray(mask.convert("L").resize(target, Image.LANCZOS)).astype(np.float32) / 255.0
+    a = np.clip((a - 0.35) / 0.3, 0.0, 1.0)
+    a = a * a * (3.0 - 2.0 * a)  # smoothstep: ~2 px anti-aliased edge at 8x
+    rgb.putalpha(Image.fromarray((a * 255).astype(np.uint8)))
+    return rgb
+
+
 def main():
     if len(sys.argv) != 3:
         sys.exit(__doc__)
@@ -84,16 +116,10 @@ def main():
         # Remove the gold selection outline of the DS interface (2 px).
         im.putalpha(im.getchannel("A").filter(ImageFilter.MinFilter(5)))
         im.save(os.path.join(out, f"{name}.png"))
-        tmp_in, tmp_out = os.path.join(out, "tmp_in"), os.path.join(out, "tmp_out")
-        os.makedirs(tmp_in, exist_ok=True)
-        remaster._fill_transparent(im).save(os.path.join(tmp_in, f"{name}.png"))
-        if remaster.upscale_dir(tmp_in, tmp_out, remaster.SCALE, remaster.SPRITE_MODEL):
-            up = Image.open(os.path.join(tmp_out, f"{name}.png")).convert("RGB")
-            rgb = remaster.palette_lock(up, im)
-            alpha = im.getchannel("A").resize(rgb.size, Image.LANCZOS).point(lambda v: 255 * (v > 127))
-            rgb.putalpha(alpha)
-            rgb.save(os.path.join(out, f"{name}_hd.png"))
-            remaster.normal_map(rgb.convert("RGB"), remaster.STRENGTH).save(os.path.join(out, f"{name}_hd_n.png"))
+        hd = upscale_hd(im, out, name)
+        if hd is not None:
+            hd.save(os.path.join(out, f"{name}_hd.png"))
+            remaster.normal_map(hd.convert("RGB"), remaster.STRENGTH).save(os.path.join(out, f"{name}_hd_n.png"))
         print(f"{name}: shape {idx}, palette {pal}, {im.size}")
 
 
