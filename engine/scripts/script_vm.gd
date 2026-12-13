@@ -235,6 +235,19 @@ func _run(c: Dictionary) -> bool:
 				game.open_line(int(a[0]) | (int(a[1]) << 8))
 		"EV_SCREENSHAKE":
 			game.player.hurt()
+		"EV_AWARDSECRET":
+			game.award_secret()
+		"EV_CRYSTALHEAL":
+			game.crystal_heal()
+		"EV_STEALGOLD":
+			game.steal_gold(int(a[0]) | (int(a[1]) << 8))
+		"EV_GIVERELIQUARYLOOT":
+			game.reliquary_loot(int(a[0]))
+		"EV_DAMAGEENTITY":
+			# Args: u16 damage, u16 entity index (0xFFFF = not a monster: ignored).
+			game.damage_entity(int(a[2]) | (int(a[3]) << 8), int(a[0]) | (int(a[1]) << 8))
+		"EV_WAIT", "EV_CAMERAKEY", "EV_CAMERATIME", "EV_STARTCINEMATIC", "EV_ENDCINEMATIC":
+			pass  # cinematic timing and camera: not staged yet (dialogs still play in order)
 		_:
 			unknown[c["name"]] = unknown.get(c["name"], 0) + 1
 	return true

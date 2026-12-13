@@ -77,6 +77,11 @@ interpreter's 120-case jump table (ARM9 `0x0204E5B8`), listed in `tools/export_l
 | 45 | `EV_WAKEMONSTER` | entity index |
 | 26 / 74 | `EV_GIVEITEM` / `EV_TAKEITEM` | item subtype, item id, amount (entity defs of kind 6/11: 3:2 = crossbow bolts, 1:4 = crossbow, 7:3 = dragonscale armor, 8:x = quest items) |
 | 3 | `EV_TRIGGER` | column, row: runs that tile's events (all commands, including mask-0 subroutines) |
+| 84 | `EV_AWARDSECRET` | none used (secret found) |
+| 83 | `EV_CRYSTALHEAL` | none (full heal) |
+| 85 | `EV_STEALGOLD` | u16 amount |
+| 81 | `EV_GIVERELIQUARYLOOT` | a0 amount?, a1 loot kind? (provisional: engine gives a0 gold) |
+| 87 | `EV_DAMAGEENTITY` | u16 damage, u16 entity index (0xFFFF = not a placed entity) |
 
 Doors are not part of the render geometry: they are BSP lines (flag byte `0x05`, or referenced by `EV_*LINE` /
 lock commands) drawn at runtime with shader `257 + line texture byte` (door textures, shaders 273–283), crossing

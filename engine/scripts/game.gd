@@ -22,6 +22,7 @@ var rng := RandomNumberGenerator.new()
 var health := GameRules.PLAYER_HEALTH
 var max_health := GameRules.PLAYER_HEALTH
 var gold := 0
+var secrets := 0
 var potions := 0
 var large_potions := 0
 var kills := 0
@@ -338,6 +339,52 @@ func give_item(item_name: String, amount: int) -> void:
 		_say(UiText.msg("received", [UiText.item(item_name), (" x%d" % amount) if amount > 1 else ""]))
 	else:
 		_say(UiText.msg("taken", [UiText.item(item_name)]))
+
+
+## EV_AWARDSECRET: a hidden area was found.
+func award_secret() -> void:
+	secrets += 1
+	_sfx("pickup")
+	_say(UiText.msg("secret"))
+
+
+## EV_CRYSTALHEAL: healing crystals restore the player fully.
+func crystal_heal() -> void:
+	_sfx("potion")
+	health = max_health
+	_say(UiText.msg("crystal"))
+	_refresh_hud()
+
+
+## EV_STEALGOLD: a thief takes up to `amount` gold.
+func steal_gold(amount: int) -> void:
+	var taken: int = min(gold, amount)
+	gold -= taken
+	if taken > 0:
+		_say(UiText.msg("stolen", [taken]))
+	_refresh_hud()
+
+
+## EV_GIVERELIQUARYLOOT (provisional: the loot table is not decoded; arg 0 is treated as gold).
+func reliquary_loot(amount: int) -> void:
+	gold += amount
+	_sfx("pickup")
+	_say(UiText.msg("gold_found", [amount]))
+	_refresh_hud()
+
+
+## EV_DAMAGEENTITY: scripted damage to a monster (traps, cutscene kills).
+func damage_entity(index: int, amount: int) -> void:
+	var e = _entity(index)
+	if e == null or not e.has("monster"):
+		return
+	var m: Dictionary = e["monster"]
+	if not m["alive"]:
+		return
+	m["stats"]["health"] -= amount
+	_damage_number(m["sprite"].position, amount)
+	if m["stats"]["health"] <= 0:
+		_kill(m)
 
 
 func wake_monster(index: int) -> void:
