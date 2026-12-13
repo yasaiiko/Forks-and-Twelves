@@ -108,6 +108,7 @@ func _build_things(dir: String, scale: float) -> Node3D:
 	prop_count = 0
 	entities = []
 	var prop_cache := {}
+	var sprite_materials := {}
 	var props: Dictionary = data.get("props", {})
 	for t in data.get("things", []):
 		var cell0 := Vector2i(int(t["y"]) / 64, int(t["x"]) / 64)
@@ -161,19 +162,34 @@ func _build_things(dir: String, scale: float) -> Node3D:
 			textures[png] = ImageTexture.create_from_image(img) if img else null
 		if textures[png] == null:
 			continue
-		var sp := Sprite3D.new()
+		var sp
+		var normal_png := png.get_basename() + "_n.png"
+		if px_scale > 1.0 and FileAccess.file_exists(dir.path_join(normal_png)):
+			# Remaster: lit HD-2D billboard with a normal map.
+			if not sprite_materials.has(png):
+				var sm := ShaderMaterial.new()
+				sm.shader = preload("res://shaders/lit_sprite.gdshader")
+				sm.set_shader_parameter("albedo_tex", textures[png])
+				var nimg := Image.load_from_file(dir.path_join(normal_png))
+				nimg.generate_mipmaps()
+				sm.set_shader_parameter("normal_tex", ImageTexture.create_from_image(nimg))
+				sm.set_shader_parameter("frames", float(info["frames"]))
+				sprite_materials[png] = sm
+			var size := Vector2(float(info["frame_w"]), float(info["frame_h"])) * SPRITE_PIXEL_SIZE
+			sp = LitSprite.create(sprite_materials[png], int(info["frames"]), size)
+		else:
+			sp = Sprite3D.new()
+			sp.texture = textures[png]
+			sp.hframes = int(info["frames"])
+			sp.frame = 0
+			sp.pixel_size = SPRITE_PIXEL_SIZE / px_scale
+			sp.offset = Vector2(0, float(info["frame_h"]) * px_scale / 2.0)
+			sp.billboard = BaseMaterial3D.BILLBOARD_FIXED_Y
+			sp.shaded = remaster
+			sp.alpha_cut = SpriteBase3D.ALPHA_CUT_OPAQUE_PREPASS if px_scale > 1.0 else SpriteBase3D.ALPHA_CUT_DISCARD
+			sp.texture_filter = BaseMaterial3D.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS if px_scale > 1.0 \
+					else BaseMaterial3D.TEXTURE_FILTER_NEAREST
 		sp.name = "%s_%d" % [str(t.get("name", "thing")).replace(" ", "_"), sprite_count]
-		sp.texture = textures[png]
-		sp.hframes = int(info["frames"])
-		sp.frame = 0
-		sp.pixel_size = SPRITE_PIXEL_SIZE / px_scale
-		sp.offset = Vector2(0, float(info["frame_h"]) * px_scale / 2.0)
-		sp.billboard = BaseMaterial3D.BILLBOARD_FIXED_Y
-		sp.shaded = remaster
-		# HD sprites carry a soft translucent shadow: opaque prepass keeps depth for the body and blends the rest.
-		sp.alpha_cut = SpriteBase3D.ALPHA_CUT_OPAQUE_PREPASS if px_scale > 1.0 else SpriteBase3D.ALPHA_CUT_DISCARD
-		sp.texture_filter = BaseMaterial3D.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS if px_scale > 1.0 \
-				else BaseMaterial3D.TEXTURE_FILTER_NEAREST
 		var cell := Vector2i(int(t["y"]) / 64, int(t["x"]) / 64)
 		sp.position = Vector3(float(t["x"]) * scale, g.floor_at(cell), float(t["y"]) * scale)
 		sp.set_meta("kind", t.get("kind", ""))

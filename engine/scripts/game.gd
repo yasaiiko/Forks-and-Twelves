@@ -3,6 +3,7 @@ extends Node
 ## Turn-based game loop: the player acts, then every awake monster acts. Owns monsters, pickups and the HUD.
 
 signal message(text: String)
+signal level_cleared
 
 const WAKE_DISTANCE := 7
 const MONSTER_STEP_TIME := 0.18
@@ -25,6 +26,7 @@ var large_potions := 0
 var kills := 0
 var turn := 0
 var dead := false
+var cleared := false
 
 ## cell -> monster record {name, stats, sprite, cell, awake, alive}
 var monsters := {}
@@ -159,7 +161,7 @@ func _monsters_act() -> void:
 			monsters.erase(cell)
 			m["cell"] = best
 			monsters[best] = m
-			var sp: Sprite3D = m["sprite"]
+			var sp = m["sprite"]
 			var target := Grid.cell_to_world(best, grid.floor_at(best))
 			sp.create_tween().tween_property(sp, "position", target, MONSTER_STEP_TIME)
 
@@ -187,16 +189,19 @@ func _monster_attack(m: Dictionary) -> void:
 func _kill(m: Dictionary) -> void:
 	m["alive"] = false
 	kills += 1
-	var sp: Sprite3D = m["sprite"]
+	var sp = m["sprite"]
 	sp.set_meta("idle_frames", 1)
 	sp.frame = min(FRAME_CORPSE, sp.hframes - 1)
 	_say("You killed the %s!" % m["name"])
 	_sfx("monster_death", sp.position)
-	if monsters_alive() == 0 and hud:
-		hud.show_banner("LEVEL CLEARED", "All %d monsters defeated" % _monster_total)
+	if monsters_alive() == 0:
+		cleared = true
+		if hud:
+			hud.show_banner("LEVEL CLEARED", "All %d monsters defeated" % _monster_total)
+		level_cleared.emit()
 
 
-func _flash(sp: Sprite3D, frame: int) -> void:
+func _flash(sp, frame: int) -> void:
 	if sp == null or frame >= sp.hframes:
 		return
 	sp.set_meta("hold", 0.3)
@@ -270,7 +275,7 @@ func _refresh_hud() -> void:
 func _process(delta: float) -> void:
 	# Return flashed monster frames (attack/pain) to idle.
 	for m in monsters.values():
-		var sp: Sprite3D = m["sprite"]
+		var sp = m["sprite"]
 		if sp and sp.has_meta("hold"):
 			var h: float = sp.get_meta("hold") - delta
 			if h <= 0:

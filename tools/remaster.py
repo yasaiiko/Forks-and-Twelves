@@ -308,8 +308,10 @@ def _upscale_sprites(jobs: dict, sources: dict, cache_dir: str):
         strip.save(os.path.join(out_dir, h + ".png"))
     for h, dests in jobs.items():
         hd = Image.open(os.path.join(out_dir, h + ".png"))
+        normal = normal_map(hd.convert("RGB"), STRENGTH)
         for d in dests:
             hd.save(d[:-4] + "_hd.png")
+            normal.save(d[:-4] + "_hd_n.png")
     return len(todo), len(jobs) - len(todo)
 
 

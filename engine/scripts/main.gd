@@ -21,6 +21,8 @@ var things: Node3D
 var remaster := true
 var quality := 2
 var show_debug := false
+var title_mode := false
+var _title_yaw := 0.0
 var torch_lights: Array[OmniLight3D] = []
 var _anim_time := 0.0
 var _flicker_time := 0.0
@@ -33,7 +35,15 @@ func _ready() -> void:
 	_setup_input()
 
 	var levels := str(options.get("data", ProjectSettings.globalize_path("res://").path_join("../gamedata/levels")))
-	var map_name := str(options.get("map", "map_m01"))
+	# --map loads one level directly (tests, captures). Otherwise: title screen, then the campaign.
+	title_mode = false
+	var map_name := str(options.get("map", ""))
+	if map_name == "":
+		if Session.in_title:
+			map_name = "map_menu"
+			title_mode = true
+		else:
+			map_name = Session.current_map()
 	var loader := LevelLoader.new()
 	remaster = not options.has("classic")
 	quality = ["low", "medium", "high", "ultra"].find(str(options.get("quality", "high")))
@@ -94,7 +104,12 @@ func _ready() -> void:
 	audio.setup(levels.simplify_path().get_base_dir().path_join("sounds"), map_name, remaster)
 	game.audio = audio
 	game.setup(grid, player, loader.entities, int(options.get("seed", "1")))
+	if not options.has("map"):
+		Session.restore(game)
+	game.level_cleared.connect(_on_level_cleared)
 	game._refresh_hud()
+	if title_mode:
+		_enter_title()
 	game_hud.log_message("Pad: sticks move/turn, A or RT attack, Y or LT potion")
 	game_hud.log_message("Keys: WASD move, Q/E turn, Space attack, H potion, F11 fullscreen, Esc quit")
 	print("Loaded %s: %d triangles, %d sprites, %d props, start %s facing %d" % [
@@ -110,7 +125,25 @@ func _ready() -> void:
 
 
 func _unhandled_input(event: InputEvent) -> void:
+	if title_mode:
+		if event.is_action_pressed("confirm") or event.is_action_pressed("attack"):
+			Session.new_campaign()
+			get_tree().reload_current_scene()
+		elif event.is_action_pressed("quit"):
+			get_tree().quit()
+		get_viewport().set_input_as_handled()
+		return
+	if event.is_action_pressed("confirm") and game and game.cleared and not options.has("map"):
+		Session.store(game)
+		if Session.has_next():
+			Session.level_index += 1
+			get_tree().reload_current_scene()
+		else:
+			game_hud.show_banner("VICTORY", "The dwarven kingdom is free. Thank you for playing.")
+		return
 	if event.is_action_pressed("restart") and game and game.dead:
+		if not options.has("map"):
+			Session.in_title = true
 		get_tree().reload_current_scene()
 	elif event.is_action_pressed("fullscreen"):
 		var full := DisplayServer.window_get_mode() == DisplayServer.WINDOW_MODE_FULLSCREEN
@@ -122,6 +155,9 @@ func _unhandled_input(event: InputEvent) -> void:
 
 
 func _process(delta: float) -> void:
+	if title_mode and player:
+		_title_yaw += delta * 0.12
+		player.rotation.y = _title_yaw
 	# Torch flicker (remaster).
 	_flicker_time += delta
 	for i in torch_lights.size():
@@ -203,6 +239,7 @@ func _setup_input() -> void:
 		"use_potion": [[KEY_H], [JOY_BUTTON_Y]],
 		"restart": [[KEY_R], [JOY_BUTTON_START]],
 		"fullscreen": [[KEY_F11], []],
+		"confirm": [[KEY_ENTER, KEY_KP_ENTER], [JOY_BUTTON_A]],
 		"debug": [[KEY_F3], []],
 		"quit": [[KEY_ESCAPE], [JOY_BUTTON_BACK]],
 	}
@@ -230,6 +267,52 @@ func _setup_input() -> void:
 		m.axis_value = sticks[action][1]
 		InputMap.action_set_deadzone(action, 0.5)
 		InputMap.action_add_event(action, m)
+
+
+func _on_level_cleared() -> void:
+	if options.has("map"):
+		return
+	if Session.has_next():
+		game_hud.show_banner("LEVEL CLEARED", "Press Enter / A to descend to %s" % _level_title(Session.CAMPAIGN[Session.level_index + 1]))
+	else:
+		game_hud.show_banner("VICTORY", "The dwarven kingdom is free. Thank you for playing.")
+
+
+## Title screen: slow camera orbit inside the original menu level, title over it.
+func _enter_title() -> void:
+	player.dead = true  # no movement input on the title screen
+	game_hud.visible = false
+	var layer := CanvasLayer.new()
+	add_child(layer)
+	var title := Label.new()
+	title.text = "FORKS AND TWELVES"
+	title.add_theme_font_override("font", load("res://fonts/Cinzel.ttf"))
+	title.add_theme_font_size_override("font_size", 84)
+	title.add_theme_color_override("font_color", Color(0.98, 0.82, 0.45))
+	title.add_theme_color_override("font_shadow_color", Color(0, 0, 0, 0.9))
+	title.add_theme_constant_override("shadow_offset_x", 4)
+	title.add_theme_constant_override("shadow_offset_y", 4)
+	title.set_anchors_preset(Control.PRESET_CENTER_TOP)
+	title.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	title.grow_horizontal = Control.GROW_DIRECTION_BOTH
+	title.offset_top = 90
+	layer.add_child(title)
+	var sub := Label.new()
+	sub.text = "An Orcs & Elves remaster  ·  Press Enter / A to begin"
+	sub.add_theme_font_override("font", load("res://fonts/AlegreyaSans-Regular.ttf"))
+	sub.add_theme_font_size_override("font_size", 28)
+	sub.add_theme_color_override("font_color", Color(0.95, 0.9, 0.8))
+	sub.add_theme_color_override("font_shadow_color", Color(0, 0, 0, 0.9))
+	sub.set_anchors_preset(Control.PRESET_CENTER_TOP)
+	sub.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	sub.grow_horizontal = Control.GROW_DIRECTION_BOTH
+	sub.offset_top = 200
+	layer.add_child(sub)
+	var tw := sub.create_tween().set_loops()
+	tw.tween_property(sub, "modulate:a", 0.35, 1.2)
+	tw.tween_property(sub, "modulate:a", 1.0, 1.2)
+	# Center of the menu level geometry, slightly raised.
+	player.position = Vector3(17.0, 1.0, 18.4)
 
 
 func _level_title(map_name: String) -> String:
