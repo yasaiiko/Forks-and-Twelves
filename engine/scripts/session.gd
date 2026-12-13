@@ -49,3 +49,34 @@ func restore(game) -> void:
 	game.gold = gold
 	game.potions = potions
 	game.large_potions = large_potions
+
+
+const SAVE_PATH := "user://savegame.json"
+
+
+func has_save() -> bool:
+	return FileAccess.file_exists(SAVE_PATH)
+
+
+## Autosave at the start of every level.
+func save() -> void:
+	var f := FileAccess.open(SAVE_PATH, FileAccess.WRITE)
+	f.store_string(JSON.stringify({"level_index": level_index, "health": health, "max_health": max_health,
+			"gold": gold, "potions": potions, "large_potions": large_potions, "kills": kills}))
+
+
+func load_save() -> bool:
+	if not has_save():
+		return false
+	var data = JSON.parse_string(FileAccess.get_file_as_string(SAVE_PATH))
+	if typeof(data) != TYPE_DICTIONARY:
+		return false
+	in_title = false
+	level_index = int(data.get("level_index", 0))
+	health = int(data.get("health", GameRules.PLAYER_HEALTH))
+	max_health = int(data.get("max_health", GameRules.PLAYER_HEALTH))
+	gold = int(data.get("gold", 0))
+	potions = int(data.get("potions", 0))
+	large_potions = int(data.get("large_potions", 0))
+	kills = int(data.get("kills", 0))
+	return true

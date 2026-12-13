@@ -104,8 +104,9 @@ func _ready() -> void:
 	audio.setup(levels.simplify_path().get_base_dir().path_join("sounds"), map_name, remaster)
 	game.audio = audio
 	game.setup(grid, player, loader.entities, int(options.get("seed", "1")))
-	if not options.has("map"):
+	if not options.has("map") and not title_mode:
 		Session.restore(game)
+		Session.save()
 	game.level_cleared.connect(_on_level_cleared)
 	game._refresh_hud()
 	if title_mode:
@@ -126,7 +127,9 @@ func _ready() -> void:
 
 func _unhandled_input(event: InputEvent) -> void:
 	if title_mode:
-		if event.is_action_pressed("confirm") or event.is_action_pressed("attack"):
+		if event.is_action_pressed("block") and Session.load_save():
+			get_tree().reload_current_scene()
+		elif event.is_action_pressed("confirm") or event.is_action_pressed("attack"):
 			Session.new_campaign()
 			get_tree().reload_current_scene()
 		elif event.is_action_pressed("quit"):
@@ -300,7 +303,9 @@ func _enter_title() -> void:
 	title.offset_top = 90
 	layer.add_child(title)
 	var sub := Label.new()
-	sub.text = "An Orcs & Elves remaster  ·  Press Enter / A to begin"
+	sub.text = "An Orcs & Elves remaster  ·  Enter / A: new game"
+	if Session.has_save():
+		sub.text += "  ·  C / X: continue"
 	sub.add_theme_font_override("font", load("res://fonts/AlegreyaSans-Regular.ttf"))
 	sub.add_theme_font_size_override("font_size", 28)
 	sub.add_theme_color_override("font_color", Color(0.95, 0.9, 0.8))
