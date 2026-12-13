@@ -7,6 +7,7 @@ extends Node3D
 ##   --screenshot=<png path>  render a few frames, save a screenshot and quit
 ##   --classic                original DS look (no dynamic lights, unshaded)
 ##   --autoplay=<keys>        scripted actions before the screenshot (see _autoplay)
+##   --vm-pose=<name>         freeze the first-person weapon in a pose (wind, strike, guard) for captures
 ##   --seed=<n>               combat random seed
 ##   --quality=<low|medium|high|ultra>   graphics preset (default: high)
 ##   --benchmark              turn around for a few seconds, print the average FPS and quit
@@ -181,6 +182,8 @@ func _ready() -> void:
 		return
 	if options.has("autoplay"):
 		await _autoplay(str(options["autoplay"]))
+	if options.has("vm-pose") and player.viewmodel:
+		player.viewmodel.hold_pose(str(options["vm-pose"]))
 	if options.has("screenshot"):
 		_screenshot(str(options["screenshot"]))
 	elif options.has("autoplay"):

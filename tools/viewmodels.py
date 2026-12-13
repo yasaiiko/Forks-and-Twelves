@@ -1,7 +1,8 @@
 """Exports the original first-person weapon art from the UI graphics, upscaled for the remaster.
 
 The palette of each UI shape is found by aligning the colors each shape uses with the palette sizes (they follow the
-same order). Shape 31 is the sword, 32 the same sword with a glow halo.
+same order). Shape 31 is the sword, 32 the same sword with a glow halo. The art is cut by the DS screen edge at the blade end;
+extend_blade rebuilds the point.
 
 Usage: python tools/viewmodels.py <gamedata/data> <out_dir>      (e.g. gamedata/viewmodels)
 """
@@ -97,6 +98,44 @@ def strip_outline(im: Image.Image, passes: int = 6) -> Image.Image:
     return Image.fromarray(px)
 
 
+def extend_blade(im: Image.Image, length: float = 1.5) -> Image.Image:
+    """The DS art stops where the screen cuts the blade. Rebuilds the missing end so the weapon can be shown whole:
+    the last full row of the blade is carried on along the blade's own slant, narrowing to a point; each new row
+    resamples that row's colours across its width, so the bevels and the shading run on into the tip."""
+    px = np.asarray(im).copy()
+    a = px[..., 3] > 0
+    h = a.shape[0]
+    rows = [(r, np.where(a[r])[0]) for r in range(h - 20, h)]
+    widths = [c[-1] - c[0] + 1 if len(c) else 0 for _, c in rows]
+    full = float(np.median(widths[:10]))
+    base = max(r for (r, c), w in zip(rows, widths) if w >= 0.85 * full)
+    ref = h - 20
+    span = lambda r: (np.where(a[r])[0][0], np.where(a[r])[0][-1])
+    (l0, r0), (l1, r1) = span(ref), span(base)
+    slope = ((l1 + r1) / 2 - (l0 + r0) / 2) / max(base - ref, 1)
+    src = px[base - 2:base + 1, l1:r1 + 1].astype(np.float32).mean(axis=0)  # average 3 rows against noise
+    n = int(round((r1 - l1 + 1) * length))
+    out = np.zeros((base + 1 + n, max(px.shape[1], int(np.ceil((l1 + r1) / 2 + slope * n + (r1 - l1)))) + 1, 4),
+                   np.uint8)
+    out[:base + 1, :px.shape[1]] = px[:base + 1]
+    w0 = r1 - l1 + 1
+    for k in range(1, n + 1):
+        frac = (1.0 - k / n) ** 0.8  # slightly convex sides, like a forged point
+        width = w0 * frac
+        centre = (l1 + r1) / 2 + slope * k
+        x0, x1 = centre - width / 2, centre + width / 2
+        for x in range(int(np.floor(x0)), int(np.ceil(x1)) + 1):
+            cover = min(x + 1, x1) - max(x, x0)
+            if cover <= 0 or x < 0 or x >= out.shape[1]:
+                continue
+            u = (x + 0.5 - x0) / max(width, 1e-3)
+            c = src[min(int(u * w0), w0 - 1)]
+            out[base + k, x, :3] = c[:3]
+            out[base + k, x, 3] = int(255 * min(cover, 1.0))
+    img = Image.fromarray(out)
+    return img.crop(img.getbbox())
+
+
 HD_FACTOR = 8  # the weapon fills a large part of the screen: two 4x passes, then down to 8x
 
 
@@ -141,7 +180,7 @@ def main():
     for name, (idx, pal) in WEAPONS.items():
         pal = pmap[idx] if pal is None else pal
         im = crop_body(ui_shapes.decode(shapes, srng[idx], ui_shapes.palette(pals, prng[pal])))
-        im = strip_outline(im)
+        im = extend_blade(strip_outline(im))
         im.save(os.path.join(out, f"{name}.png"))
         hd = upscale_hd(im, out, name)
         if hd is not None:

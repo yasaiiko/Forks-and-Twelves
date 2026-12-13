@@ -17,11 +17,13 @@ const GLOW := {"Flaming Sword": Color(1.0, 0.45, 0.1), "Vorpal Sword": Color(0.3
 static var _art: Dictionary = {}
 
 
-## Framing like the DS: the art is drawn upright with its lower edge cut by the screen, so that edge must stay
-## below the bottom of the view. The camera has a 70 degree vertical FOV: at DEPTH the view spans +-0.294.
+## The sword is held point up in the lower right; the node sits at the hand so swings turn about the grip.
+## The camera has a 70 degree vertical FOV: at DEPTH the view spans +-0.294.
 const DEPTH := 0.42
-const HEIGHT := 0.36  # about 60 % of the view height, as on the DS top screen
-const REST := Vector3(0.30, -0.22, -DEPTH)  # lower edge at -0.40: hidden even when the swing lifts it 0.08
+const HEIGHT := 0.42
+const REST := Vector3(0.25, -0.31, -DEPTH)  # the hand, just below the bottom edge of the view
+## Where the hand holds the art (fraction of width from the left, of height from the bottom) once turned point up.
+const GRIP := Vector2(0.74, 0.14)
 
 
 func _ready() -> void:
@@ -79,6 +81,10 @@ func _panel(art_name: String, glow: Color) -> Node3D:
 	var mi := MeshInstance3D.new()
 	mi.mesh = quad
 	mi.material_override = mat
+	# The exported art has the grip on top (as the DS draws it): turn it point up, then shift it so the grip is
+	# at this node's origin.
+	mi.rotation = Vector3(0, 0, PI)
+	mi.position = Vector3((0.5 - GRIP.x) * quad.size.x, (0.5 - GRIP.y) * quad.size.y, 0.0)
 	mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	root.add_child(mi)
 	return root
@@ -91,7 +97,7 @@ func set_weapon(name: String) -> void:
 	if _rig:
 		_rig.queue_free()
 	_rig = _panel(ART[name], GLOW.get(name, Color.BLACK)) if ART.has(name) else Node3D.new()
-	_rest = Transform3D(Basis.from_euler(Vector3(0.0, -0.12, 0.0)), Vector3.ZERO)  # no roll: the cut edge stays level
+	_rest = Transform3D(Basis.from_euler(Vector3(-0.12, -0.1, 0.05)), Vector3.ZERO)
 	_rig.transform = _rest
 	add_child(_rig)
 
@@ -110,20 +116,38 @@ func swing() -> void:
 		return
 	_busy = true
 	var tw := create_tween().set_trans(Tween.TRANS_QUAD)
-	# Draw back to the right, then thrust in toward the centre of the view (small rolls keep the cut edge hidden).
-	var wind := Transform3D(_rest.basis * Basis.from_euler(Vector3(0.0, 0.0, -0.08)), _rest.origin + Vector3(0.05, -0.03, 0.04))
-	var strike := Transform3D(_rest.basis * Basis.from_euler(Vector3(0.0, 0.1, 0.12)),
-			_rest.origin + Vector3(-0.14, 0.07, -0.08))
-	tw.tween_property(_rig, "transform", wind, 0.08).set_ease(Tween.EASE_OUT)
-	tw.tween_property(_rig, "transform", strike, 0.1).set_ease(Tween.EASE_IN)
-	tw.tween_property(_rig, "transform", _rest, 0.22).set_ease(Tween.EASE_OUT)
+	# Raise it back over the shoulder, then chop forward and down across the view, then recover.
+	var wind := pose_transform("wind")
+	var strike := pose_transform("strike")
+	tw.tween_property(_rig, "transform", wind, 0.1).set_ease(Tween.EASE_OUT)
+	tw.tween_property(_rig, "transform", strike, 0.11).set_ease(Tween.EASE_IN)
+	tw.tween_interval(0.05)
+	tw.tween_property(_rig, "transform", _rest, 0.24).set_ease(Tween.EASE_OUT)
 	tw.finished.connect(func(): _busy = false)
+
+
+## Key poses of the weapon rig (relative to the hand).
+func pose_transform(name: String) -> Transform3D:
+	match name:
+		"wind":  # raised back over the shoulder
+			return Transform3D(Basis.from_euler(Vector3(0.45, -0.15, -0.3)), Vector3(0.05, 0.05, 0.04))
+		"strike":  # chopped forward and down across the view
+			return Transform3D(Basis.from_euler(Vector3(-1.25, 0.25, 0.55)), Vector3(-0.12, 0.03, -0.06))
+		"guard":  # blade across the view, point to the left
+			return Transform3D(Basis.from_euler(Vector3(-0.1, 0.2, 1.15)), Vector3(-0.1, 0.17, 0.0))
+	return _rest
+
+
+## Captures: freeze the weapon in one pose (--vm-pose).
+func hold_pose(name: String) -> void:
+	_busy = true
+	_rig.transform = pose_transform(name)
 
 
 func guard(on: bool) -> void:
 	if _rig == null:
 		return
-	var pose := Transform3D(Basis.from_euler(Vector3(0.0, 0.15, 0.15)), Vector3(-0.12, 0.04, 0.0)) if on else _rest
+	var pose := pose_transform("guard") if on else _rest
 	create_tween().tween_property(_rig, "transform", pose, 0.12)
 
 
