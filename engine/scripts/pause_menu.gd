@@ -43,19 +43,19 @@ func _ready() -> void:
 	_box.add_theme_constant_override("separation", 10)
 	panel.add_child(_box)
 	var title := Label.new()
-	title.text = "PAUSED"
+	title.text = UiText.t("paused")
 	title.add_theme_font_override("font", load("res://fonts/Cinzel.ttf"))
 	title.add_theme_font_size_override("font_size", 44)
 	title.add_theme_color_override("font_color", Color(0.98, 0.82, 0.45))
 	title.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	_box.add_child(title)
-	_add("Resume", _resume)
+	_add(UiText.t("resume"), _resume)
 	_add(_quality_text(), _cycle_quality)
 	_add(_look_text(), _toggle_look)
 	_add(_music_text(), _cycle_music)
 	_add(_language_text(), _cycle_language)
 	_add("Quit to title", func(): quit_to_title.emit())
-	_add("Quit game", func(): get_tree().quit())
+	_add(UiText.t("exit", "Quit game"), func(): get_tree().quit())
 	visible = false
 
 

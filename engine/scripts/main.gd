@@ -419,9 +419,9 @@ func _enter_title() -> void:
 	title.offset_top = 90
 	layer.add_child(title)
 	var sub := Label.new()
-	sub.text = "An Orcs & Elves remaster  ·  Enter / A: new game"
+	sub.text = "An Orcs & Elves remaster  ·  Enter / A: %s" % UiText.t("new_game", "new game")
 	if Session.has_save():
-		sub.text += "  ·  C / X: continue"
+		sub.text += "  ·  C / X: %s" % UiText.t("continue", "continue")
 	sub.add_theme_font_override("font", load("res://fonts/AlegreyaSans-Regular.ttf"))
 	sub.add_theme_font_size_override("font_size", 28)
 	sub.add_theme_color_override("font_color", Color(0.95, 0.9, 0.8))
@@ -444,6 +444,7 @@ const LANG_BY_LOCALE := {"es": "Spanish", "de": "German", "fr": "French", "it": 
 
 func _apply_language(level: Dictionary, map_name: String, cfg: ConfigFile) -> void:
 	var lang := str(cfg.get_value("game", "language", LANG_BY_LOCALE.get(OS.get_locale_language(), "English")))
+	UiText.load_language(lang)
 	var path := ProjectSettings.globalize_path("res://").path_join("../gamedata/strings.json").simplify_path()
 	if lang == "English" or not FileAccess.file_exists(path):
 		return

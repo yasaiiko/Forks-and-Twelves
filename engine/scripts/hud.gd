@@ -218,8 +218,9 @@ func _vignette() -> TextureRect:
 func update_stats(health: int, max_health: int, gold: int, potions: int, large: int, kills: int, alive: int) -> void:
 	_health_bar.max_value = max_health
 	_health_bar.value = health
-	_health_label.text = "Health  %d / %d" % [health, max_health]
-	_stats.text = "Gold %d   ·   Potions %d + %d   ·   Kills %d   ·   Foes %d" % [gold, potions, large, kills, alive]
+	_health_label.text = "%s  %d / %d" % [UiText.t("health", "Health"), health, max_health]
+	_stats.text = "%s %d   ·   %s %d + %d   ·   %s %d   ·   %s %d" % [UiText.t("gold", "Gold"), gold,
+			UiText.t("potions", "Potions"), potions, large, UiText.t("kills"), kills, UiText.t("foes"), alive]
 
 
 ## Second bar: stamina (green). The wand energy bar arrives with spells.
@@ -231,7 +232,7 @@ func set_stamina(value: int, max_value: int) -> void:
 func set_weapon(weapon_name: String, ammo: int) -> void:
 	if _weapon == null:
 		return
-	_weapon.text = weapon_name + (("  (%d)" % ammo) if ammo >= 0 else "")
+	_weapon.text = UiText.item(weapon_name) + (("  (%d)" % ammo) if ammo >= 0 else "")
 
 
 func set_facing(facing: int) -> void:

@@ -102,7 +102,7 @@ All numbers come from the ARM9 code / entity data, not from guesses.
 
 | ID | Step | Substeps | Test | Status |
 |---|---|---|---|---|
-| 5.1 | Strings | All 19 tables in 6 languages (`tools/strings.py`) ✅; map texts, dialogs, wand chats and area names follow the chosen language ✅; HUD labels ⏳ | Every string id resolves in every language | 🚧 |
+| 5.1 | Strings | All 19 tables in 6 languages (`tools/strings.py`) ✅; map texts, dialogs, wand chats, area names, HUD labels and item names follow the chosen language ✅ | Every string id resolves in every language | 🚧 |
 | 5.2 | Map event table | Event tiles and exact command blocks ✅ (golden test); per-command trigger mask 🔍 | All events listed per map with tile + script | ✅ |
 | 5.3 | Script VM | 120 opcode names ✅; direction-aware enter/leave/use triggers ✅; exits, messages, dialogs, TRIGGER, show/hide, wake, locks, door opening, sounds, shakes ✅; cinematics, items, state changes, GOTO ⏳ | Each opcode has a unit test | 🚧 |
 | 5.4 | Dialogue UI | Portraits, choices, Ellon's wand chats (`WandChats`) | Intro dialogue plays identically | ⏳ |
@@ -125,7 +125,7 @@ All numbers come from the ARM9 code / entity data, not from guesses.
 | 7.1 | Single-screen HUD | Bronze-framed vitals, compass, fading log, banners, vignette ✅; quick slots ⏳ | Playable at 16:9 and 21:9 without overlap | 🚧 |
 | 7.2 | Menus | Main menu (`map_menu` 3D background), pause, options, inventory, stats | Every menu reachable with keyboard, mouse and gamepad | ⏳ |
 | 7.3 | Touch-screen replacements | Mouse look-to-select, click-to-attack, minimap | All touch-only actions possible with pad | ⏳ |
-| 7.4 | Localization + typography | Cinzel / Alegreya Sans (OFL) ✅; game texts in 6 languages, OS language by default, pause-menu switch ✅; HUD labels ⏳ | Screens fit in German (longest strings) | 🚧 |
+| 7.4 | Localization + typography | Cinzel / Alegreya Sans (OFL) ✅; game texts in 6 languages, OS language by default, pause-menu switch, HUD/title/pause labels from the game's own tables ✅ | Screens fit in German (longest strings) | 🚧 |
 
 ## Phase 8 — Remaster options ⏳
 

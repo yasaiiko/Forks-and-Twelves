@@ -430,7 +430,7 @@ func _monster_attack(m: Dictionary) -> void:
 		dead = true
 		player.dead = true
 		if hud:
-			hud.show_banner("YOU DIED", "Press R to restart")
+			hud.show_banner(UiText.t("you_died"), UiText.t("restart_hint"))
 
 
 func _kill(m: Dictionary) -> void:
