@@ -46,20 +46,51 @@ func text(index: int) -> String:
 	return clean(strings[index]) if index >= 0 and index < strings.size() else ""
 
 
+## Per-command trigger masks (byte 5 / byte 6 of each command), one bit per direction:
+## byte5 >> 4 = entering the tile, byte5 & 15 = leaving it, byte6 >> 4 = using it (facing it).
+## Bits by movement / facing direction, verified on every single-direction enter command (255 of 255).
+const DIR_BITS := [4, 8, 1, 2]  # engine facing N, E, S, W
+enum Trigger { ALL, ENTER, LEAVE, USE }
+
+
+static func matches(c: Dictionary, trigger: int, dir: int) -> bool:
+	if trigger == Trigger.ALL:
+		return true
+	var a: Array = c["args"]
+	var bit: int = DIR_BITS[dir]
+	match trigger:
+		Trigger.ENTER:
+			return (int(a[4]) >> 4) & bit != 0
+		Trigger.LEAVE:
+			return int(a[4]) & bit != 0
+		Trigger.USE:
+			return (int(a[5]) >> 4) & bit != 0
+	return false
+
+
 func has_event(cell: Vector2i) -> bool:
 	return events.has(cell)
 
 
-## "Use" on a tile in front of the player (levers, notes, NPCs): runs its events again, even if they fired.
-func on_use(cell: Vector2i) -> void:
+## "Use" on a tile in front of the player (levers, notes, NPCs), facing `dir`. Repeatable.
+func on_use(cell: Vector2i, dir: int) -> void:
 	if not events.has(cell):
 		return
 	for e in events[cell]:
-		if not _run_block(int(e["start"]), int(e["count"]), 0):
+		if not _run_block(int(e["start"]), int(e["count"]), 0, Trigger.USE, dir):
 			return
 
 
-func on_enter(cell: Vector2i) -> void:
+func on_leave(cell: Vector2i, dir: int) -> void:
+	if not events.has(cell):
+		return
+	for e in events[cell]:
+		if not _run_block(int(e["start"]), int(e["count"]), 0, Trigger.LEAVE, dir):
+			return
+
+
+## Entering `cell` moving in `dir`; dir = -1 runs everything (level start-up and start tile).
+func on_enter(cell: Vector2i, dir: int = -1) -> void:
 	if not events.has(cell):
 		return
 	if debug:
@@ -72,8 +103,15 @@ func on_enter(cell: Vector2i) -> void:
 				is_exit = true
 		if fired.has(key) and not is_exit:
 			continue
+		var trigger := Trigger.ALL if dir < 0 else Trigger.ENTER
+		var any := false
+		for i in range(int(e["start"]), int(e["start"]) + int(e["count"])):
+			if matches(commands[i], trigger, max(dir, 0)):
+				any = true
+		if not any:
+			continue
 		fired[key] = true
-		if not _run_block(int(e["start"]), int(e["count"]), 0):
+		if not _run_block(int(e["start"]), int(e["count"]), 0, trigger, max(dir, 0)):
 			return
 
 
@@ -82,7 +120,7 @@ var previous_map := ""
 
 
 ## Runs commands [start, start + count). Returns false when execution must stop (level change).
-func _run_block(start: int, count: int, depth: int) -> bool:
+func _run_block(start: int, count: int, depth: int, trigger: int = Trigger.ALL, dir: int = 0) -> bool:
 	if depth > 4:
 		return true
 	var exits: Array = []
@@ -100,6 +138,8 @@ func _run_block(start: int, count: int, depth: int) -> bool:
 		if i >= commands.size():
 			break
 		var c: Dictionary = commands[i]
+		if not matches(c, trigger, dir):
+			continue
 		if chosen >= 0 and c["name"] == "EV_CHANGEMAP" and i != chosen:
 			continue
 		if c["name"] in ["EV_TRIGGER", "EV_TRIGGERIF"]:

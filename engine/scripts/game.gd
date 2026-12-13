@@ -89,7 +89,7 @@ func player_attack() -> void:
 	if not is_occupied(target):
 		if scripts and scripts.has_event(target):
 			# Interact with what is in front (lever, note, NPC, mechanism) instead of swinging.
-			scripts.on_use(target)
+			scripts.on_use(target, player.facing)
 			return
 		_sfx("swing")
 		_say("You swing at the air.")
@@ -217,7 +217,8 @@ func _on_player_acted() -> void:
 	_collect(player.cell)
 	_end_player_turn()
 	if scripts and not dead:
-		scripts.on_enter(player.cell)
+		scripts.on_leave(player.last_cell, player.last_move_dir)
+		scripts.on_enter(player.cell, player.last_move_dir)
 
 
 func _end_player_turn() -> void:

@@ -53,7 +53,15 @@ tile map in every level.
 ## Scripts
 
 An event runs `count` commands from `first command` (the blocks cover every command exactly once in every level).
-Byte 6 of each command looks like a per-command trigger mask (`0xF0`, `0xF2`, `0x20`, `0x80`…), not decoded yet. Opcode names come from the
+Each command carries its own trigger mask, one bit per direction (1 = moving/facing south, 2 = west, 4 = north,
+8 = east; verified on every single-direction command):
+
+| Bits | Trigger |
+|---|---|
+| byte 5, bits 4–7 | Entering the tile moving in that direction |
+| byte 5, bits 0–3 | Leaving the tile in that direction (most level exits: step onto the stairs, then out) |
+| byte 6, bits 4–7 | Using the tile while facing that direction (walls, levers, NPCs) |
+| all zero | Only run when called by another command (`EV_TRIGGER`, not decoded yet) | Opcode names come from the
 interpreter's 120-case jump table (ARM9 `0x0204E5B8`), listed in `tools/export_level.py` (`OPCODES`). Decoded so far:
 
 | Opcode | Name | Arguments |

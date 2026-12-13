@@ -196,6 +196,25 @@ class TestGolden(unittest.TestCase):
         self.assertEqual([(m, s) for m, s, _ in parts], [(44, 98), (43, 0)])
         self.assertLess(parts[1][2], 1.0)  # glass alpha
 
+    def test_enter_masks_match_walkable_approaches(self):
+        """Byte 5 high nibble of a command = directions that trigger it when entering: 1 S, 2 W, 4 N, 8 E."""
+        import export_level
+        step = {1: (1, 0), 2: (0, -1), 4: (-1, 0), 8: (0, 1)}  # bit -> (d_row, d_col) of the move
+        for name in GOLDEN_POLYS:
+            bsp = read("maps", name + ".bsp")
+            tiles = export_level.read_tiles(bsp)
+            walk = lambda r, c: 0 <= r < 32 and 0 <= c < 32 and tiles[r * 32 + c] & 4 == 0
+            events, commands = export_level.read_scripts(bsp)
+            for e in events:
+                if not walk(e["row"], e["col"]):
+                    continue
+                for c in commands[e["start"]:e["start"] + e["count"]]:
+                    hi = c["args"][4] >> 4
+                    if hi in step:
+                        dr, dc = step[hi]
+                        with self.subTest(map=name, tile=(e["row"], e["col"])):
+                            self.assertTrue(walk(e["row"] - dr, e["col"] - dc))
+
 
 if __name__ == "__main__":
     unittest.main()

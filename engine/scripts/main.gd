@@ -317,6 +317,9 @@ func _smoke_exit(vm: ScriptVM) -> void:
 				if vm.commands[i]["name"] == "EV_CHANGEMAP":
 					for f in 4:
 						var from: Vector2i = cell - Grid.DIRS[f]
+						# Enter in a direction the exit command accepts (its enter mask).
+						if (int(vm.commands[i]["args"][4]) >> 4) & ScriptVM.DIR_BITS[f] == 0:
+							continue
 						if player.grid.is_walkable(from):
 							player.cell = from
 							player.facing = f
@@ -331,6 +334,26 @@ func _smoke_exit(vm: ScriptVM) -> void:
 									" door=", player.grid.is_closed_door(cell), " busy=", player._busy, " dead=", player.dead, " queued=", player._queued)
 							get_tree().quit(1)
 							return
+	# Exits triggered on leaving the tile (leave mask): stand on it and step out.
+	for cell in vm.events:
+		for e in vm.events[cell]:
+			for i in range(int(e["start"]), int(e["start"]) + int(e["count"])):
+				if vm.commands[i]["name"] != "EV_CHANGEMAP":
+					continue
+				for f in 4:
+					if int(vm.commands[i]["args"][4]) & ScriptVM.DIR_BITS[f] == 0:
+						continue
+					if player.grid.is_walkable(cell) and player.grid.is_walkable(cell + Grid.DIRS[f]):
+						player.cell = cell
+						player.facing = f
+						player.position = Grid.cell_to_world(cell, player.grid.floor_at(cell) + GridPlayer.EYE_HEIGHT)
+						player.request("move_forward")
+						await get_tree().create_timer(0.9).timeout
+						player.request("move_forward")
+						await get_tree().create_timer(1.0).timeout
+						print("Smoke exit: leaving ", cell, " did not change level")
+						get_tree().quit(1)
+						return
 	print("Smoke exit: level has no exit")
 	get_tree().quit(1)
 

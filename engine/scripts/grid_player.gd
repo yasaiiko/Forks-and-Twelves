@@ -15,6 +15,9 @@ var blocked: Callable
 ## Optional: while it returns true (a dialog is open) input is not handled here.
 var paused: Callable
 var dead := false
+## Direction of the last step (0 N, 1 E, 2 S, 3 W) and the tile it left.
+var last_move_dir := 0
+var last_cell := Vector2i.ZERO
 
 const EYE_HEIGHT := 0.5
 const STEP_TIME := 0.16
@@ -83,6 +86,8 @@ func _move(relative: int) -> void:
 	if blocked.is_valid() and blocked.call(dest):
 		_bump(relative)
 		return
+	last_move_dir = posmod(facing + relative, 4)
+	last_cell = cell
 	cell = dest
 	_animate("position", Grid.cell_to_world(cell, grid.floor_at(cell) + EYE_HEIGHT), STEP_TIME)
 	acted.emit()
