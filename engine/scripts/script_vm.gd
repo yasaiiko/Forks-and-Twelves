@@ -20,6 +20,8 @@ var stateful := {}  # Vector2i -> true for tiles that use states (they re-run on
 var game  # Game
 var unknown := {}
 var debug := false
+var _abort := false  # set by a failed condition: stops the rest of the current block
+var _aborted := false  # some block was cut short: its event may run again on a later visit
 
 signal change_map(map_name: String, tile: Vector2i, facing: int)
 
@@ -160,7 +162,11 @@ func on_enter(cell: Vector2i, dir: int = -1) -> void:
 		if not any:
 			continue
 		fired[key] = true
-		if not _run_block(int(e["start"]), int(e["count"]), 0, trigger, max(dir, 0), cell):
+		_aborted = false
+		var go_on := _run_block(int(e["start"]), int(e["count"]), 0, trigger, max(dir, 0), cell)
+		if _aborted:
+			fired.erase(key)
+		if not go_on:
 			return
 
 
@@ -224,6 +230,10 @@ func _run_block(start: int, count: int, depth: int, trigger: int = Trigger.ALL, 
 			continue
 		if not _run(c):
 			return false
+		if _abort:
+			_abort = false
+			_aborted = true
+			return true
 	return true
 
 
@@ -273,6 +283,27 @@ func _run(c: Dictionary) -> bool:
 				game.open_line(int(a[0]) | (int(a[1]) << 8))
 		"EV_SCREENSHAKE":
 			game.player.hurt()
+		"EV_REQITEM":
+			# Op 38: continue only if the player carries the item (subtype a0, id a1); e.g. Jem's ring, Dwarven Ale.
+			if int(c["op"]) == 38:
+				var item_name: String = item_names.get("%d:%d" % [int(a[0]), int(a[1])], "")
+				var has: bool = game.inventory.has(item_name)
+				if item_name == "Health Potion":
+					has = game.potions > 0
+				elif item_name == "Lg. Health Potion":
+					has = game.large_potions > 0
+				if item_name == "" or not has:
+					_abort = true
+		"EV_ABORTMOVE":
+			# Entering from a direction in the command's enter mask is refused.
+			if game.player and game.player.has_method("bounce_back"):
+				game.player.bounce_back()
+			_abort = true
+		"EV_GOTO":
+			# Args: column, row, facing coded like the BSP header (0 W, 1 E, 2 N, 3 S). 119 of 124 targets are open.
+			var to := Vector2i(int(a[1]), int(a[0]))
+			if game.player and game.player.has_method("teleport") and game.grid.is_walkable(to):
+				game.player.teleport(to, [3, 1, 0, 2][int(a[2]) & 3])
 		"EV_LERPFLAT":
 			game.lerp_flat(int(a[0]), float(a[1]), int(a[2]) | (int(a[3]) << 8))
 		"EV_CHANGESTATE":

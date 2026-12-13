@@ -93,6 +93,16 @@ func request(action: String) -> void:
 		"turn_right": _turn(1)
 
 
+## Script teleport (EV_GOTO at the end of a cutscene): place the player on `to`, looking `new_facing`.
+func teleport(to: Vector2i, new_facing: int) -> void:
+	last_cell = cell
+	cell = to
+	facing = new_facing
+	position = Grid.cell_to_world(cell, grid.floor_at(cell) + EYE_HEIGHT)
+	rotation.y = Grid.facing_to_yaw(facing)
+	camera.rotation.x = 0.0
+
+
 func _move(relative: int) -> void:
 	var dest := grid.try_move(cell, facing, relative)
 	if dest == cell:
@@ -152,9 +162,21 @@ func _bump(relative: int) -> void:
 	tw.finished.connect(_done)
 
 
+var _tween: Tween
+
+
+## EV_ABORTMOVE: the tile refuses entry from this side; walk back to where the step started.
+func bounce_back() -> void:
+	if _tween and _tween.is_valid():
+		_tween.kill()
+	cell = last_cell
+	_animate("position", Grid.cell_to_world(cell, grid.floor_at(cell) + EYE_HEIGHT), STEP_TIME)
+
+
 func _animate(prop: String, value, time: float) -> void:
 	_busy = true
 	var tw := create_tween().set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN_OUT)
+	_tween = tw
 	tw.tween_property(self, prop, value, time)
 	tw.finished.connect(_done)
 

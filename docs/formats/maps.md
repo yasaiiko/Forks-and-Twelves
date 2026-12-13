@@ -79,6 +79,9 @@ interpreter's 120-case jump table (ARM9 `0x0204E5B8`), listed in `tools/export_l
 | 3 | `EV_TRIGGER` | column, row: runs that tile's events (all commands, including mask-0 subroutines) |
 | 19 / 11 / 20 | `EV_CHANGESTATE` | column, row of a tile: 19 advances its state, 11 sets it to a2, 20 steps it back (20 inferred) |
 | 46 | `EV_LERPFLAT` | flat, height (game units), u16 duration ms. Flat 0 = water (map_m02 drains 18 → 14 → 10 → 0); flat 1 (lava levels, 64–128) not mapped yet |
+| 1 | `EV_GOTO` | column, row, facing (header coding): teleports the player, usually right after `EV_ENDCINEMATIC` (119 of 124 targets are open tiles) |
+| 38 | `EV_REQITEM` | item subtype, item id: the rest of the block runs only if the player carries it (Jem's ring, Dwarven Ale) |
+| 28 | `EV_ABORTMOVE` | none: entering from a direction in the enter mask is refused and the player steps back |
 | 84 | `EV_AWARDSECRET` | none used (secret found) |
 | 83 | `EV_CRYSTALHEAL` | none (full heal) |
 | 85 | `EV_STEALGOLD` | u16 amount |

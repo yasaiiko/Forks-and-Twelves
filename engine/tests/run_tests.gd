@@ -16,8 +16,9 @@ func _initialize() -> void:
 	test_level_loads_all_triangles()
 	test_rules()
 	test_lever_states()
+	test_required_item()
 	# A script error aborts a test silently, so also require every check to have run.
-	var expected := 20 + (0 if skipped_levels else 10)
+	var expected := 22 + (0 if skipped_levels else 10)
 	if passed + failures != expected:
 		failures += 1
 		printerr("FAIL: %d of %d checks ran (script error?)" % [passed + failures - 1, expected])
@@ -151,6 +152,9 @@ class FakeGame:
 	var player := FakePlayer.new()
 	var entity_list: Array = []
 	var flats := {}
+	var inventory := {}
+	var potions := 0
+	var large_potions := 0
 	func lerp_flat(flat: int, height: float, _ms: int) -> void:
 		flats[flat] = height
 
@@ -173,3 +177,21 @@ func test_lever_states() -> void:
 	vm.on_use(lever, 0)
 	check("\n".join(g.hud.said).contains("jammed"), "second pull is jammed: " + "\n".join(g.hud.said))
 	check(g.flats.get(0, -1.0) == 14.0, "first pull lowers the water to 14: %s" % g.flats)
+
+
+## EV_REQITEM (op 38) stops the rest of its block unless the player carries the item.
+func test_required_item() -> void:
+	var cmd := func(op: int, name: String, args: Array) -> Dictionary:
+		return {"op": op, "name": name, "args": args}
+	var level := {"events": [{"row": 3, "col": 4, "id": 1, "start": 0, "count": 2, "flags": 0}],
+		"commands": [cmd.call(38, "EV_REQITEM", [2, 6, 3, 0, 240, 0, 0, 0]),
+			cmd.call(4, "EV_MESSAGE", [0, 0, 2, 0, 240, 0, 0, 0])],
+		"strings": ["Thanks for the ring!"], "item_names": {"2:6": "Ring of Fortitude"}}
+	var g := FakeGame.new()
+	var vm := ScriptVM.new()
+	vm.setup(level, g)
+	vm.on_enter(Vector2i(3, 4), 0)
+	check(g.hud.said.is_empty(), "no ring: the block stops")
+	g.inventory["Ring of Fortitude"] = 1
+	vm.on_enter(Vector2i(3, 4), 0)
+	check(g.hud.said.has("Thanks for the ring!"), "with the ring the block goes on: %s" % [g.hud.said])
