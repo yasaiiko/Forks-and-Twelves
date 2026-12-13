@@ -150,6 +150,9 @@ func _ready() -> void:
 	if options.has("benchmark"):
 		await _benchmark()
 		return
+	if options.has("smoke-exit"):
+		await _smoke_exit(vm)
+		return
 	if options.has("autoplay"):
 		await _autoplay(str(options["autoplay"]))
 	if options.has("screenshot"):
@@ -304,8 +307,40 @@ func _setup_input() -> void:
 		InputMap.action_add_event(action, m)
 
 
+## Test: walk into the level's first real exit and report where the script sends the player.
+func _smoke_exit(vm: ScriptVM) -> void:
+	await get_tree().create_timer(0.5).timeout
+	game_hud.hide_dialog()
+	for cell in vm.events:
+		for e in vm.events[cell]:
+			for i in range(int(e["start"]), int(e["start"]) + int(e["count"])):
+				if vm.commands[i]["name"] == "EV_CHANGEMAP":
+					for f in 4:
+						var from: Vector2i = cell - Grid.DIRS[f]
+						if player.grid.is_walkable(from):
+							player.cell = from
+							player.facing = f
+							player.position = Grid.cell_to_world(from, player.grid.floor_at(from) + GridPlayer.EYE_HEIGHT)
+							# Exits are often behind a door: the first push opens it, the second walks in.
+							player.request("move_forward")
+							await get_tree().create_timer(0.9).timeout
+							player.request("move_forward")
+							await get_tree().create_timer(1.0).timeout
+							print("Smoke exit: no level change triggered from ", from, " into ", cell, " walkable=",
+									player.grid.is_walkable(cell), " occupied=", game.is_occupied(cell), " now at ", player.cell,
+									" door=", player.grid.is_closed_door(cell), " busy=", player._busy, " dead=", player.dead, " queued=", player._queued)
+							get_tree().quit(1)
+							return
+	print("Smoke exit: level has no exit")
+	get_tree().quit(1)
+
+
 ## Level exit from a map script: keep the player's state and arrive at the destination tile.
 func _on_change_map(map_name: String, tile: Vector2i, facing: int) -> void:
+	if options.has("smoke-exit"):
+		print("Smoke exit: %s -> %s tile %s facing %d" % [options.get("map", ""), map_name, tile, facing])
+		get_tree().quit(0)
+		return
 	if options.has("map"):
 		game_hud.show_banner("EXIT", "Leads to %s" % _level_title(map_name))
 		return
