@@ -177,9 +177,9 @@ def upscale_levels(levels_dir: str, cache_dir: str) -> dict:
     sources = {}
     for png in glob.glob(os.path.join(levels_dir, "*", "*.png")):
         base = os.path.basename(png)
-        if base.endswith(("_n.png", "_hd.png")) or not base.startswith(("mat_", "sprite_")):
+        if base.endswith(("_n.png", "_hd.png")) or not base.startswith(("mat_", "sprite_", "prop_")):
             continue
-        kind = "wall" if base.startswith("mat_") else "sprite"
+        kind = "sprite" if base.startswith("sprite_") else "wall"
         digest = hashlib.sha1(open(png, "rb").read()).hexdigest()[:16]
         jobs[kind].setdefault(digest, []).append(png)
         sources[digest] = png

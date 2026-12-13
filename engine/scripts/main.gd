@@ -67,8 +67,8 @@ func _ready() -> void:
 	hud = Label.new()
 	hud.position = Vector2(12, 8)
 	add_child(hud)
-	print("Loaded %s: %d triangles, %d sprites, start %s facing %d" % [
-		map_name, loader.triangle_count, loader.sprite_count, start, facing])
+	print("Loaded %s: %d triangles, %d sprites, %d props, start %s facing %d" % [
+		map_name, loader.triangle_count, loader.sprite_count, loader.prop_count, start, facing])
 
 	if options.has("screenshot"):
 		_screenshot(str(options["screenshot"]))

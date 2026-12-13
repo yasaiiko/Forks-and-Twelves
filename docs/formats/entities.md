@@ -39,4 +39,9 @@ tile.
 ## `models.bin`
 
 61 GX display lists (3D props: tables, chairs, anvils, doors…). They use `NORMAL`, so they were lit by the DS
-hardware. All parse completely. The mapping from entity to model is not decoded yet.
+hardware. All parse completely.
+
+Non-sprite things are drawn from the shader bytecode of their tile id: `0x17 <u16 shader>` selects the texture
+and `0x1C <model>` draws model `n` (`0xFF` = none); several `0x1C` compose one object (statue = base + figure,
+potion = bottle + liquid). Other opcodes (`0x0B`, `0x16`, `0x18`, …) are not decoded yet (likely transforms and
+animation).

@@ -58,7 +58,7 @@ a **test** that proves it is done, and a status. A step is only ✅ when its tes
 
 | ID | Step | Substeps | Test | Status |
 |---|---|---|---|---|
-| 2.1 | `models.bin` | 61 GX lists; per-model texture binding | All 61 render in a model viewer scene | ⏳ |
+| 2.1 | `models.bin` | 61 GX lists ✅; thing → models via shader bytecode (`0x17`/`0x1C`) ✅; 🔍 transform opcodes | Props appear in place in every level | 🚧 |
 | 2.2 | `entities.bin` | Defs: tile, names, kind, family, tier ✅; 🔍 stats and model link (ARM9 `EntityDefManager.cpp`) | Every BSP thing type resolves to a def | 🚧 |
 | 2.3 | Thing placement | Map things → entity defs and sprites ✅; 3D props, facing, flags ⏳ | Things appear where the original shows them (screenshot compare) | 🚧 |
 | 2.4 | Sprite animation | All frames exported; idle loop ✅; 🔍 frame meaning for attack/hurt | Each monster plays all states in the viewer | 🚧 |

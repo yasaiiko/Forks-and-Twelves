@@ -92,6 +92,33 @@ func spawn():
 
 ## Billboard sprites for every placed thing that has one. Frames 0-1 are the idle animation.
 var sprite_count := 0
+var prop_count := 0
+
+
+func _prop_mesh(dir: String, m: Dictionary, scale: float) -> ArrayMesh:
+	var pos: Array = m["pos"]
+	var uv: Array = m["uv"]
+	var col: Array = m["col"]
+	var n := pos.size() / 3
+	var verts := PackedVector3Array()
+	var uvs := PackedVector2Array()
+	var colors := PackedColorArray()
+	verts.resize(n)
+	uvs.resize(n)
+	colors.resize(n)
+	for i in n:
+		verts[i] = Vector3(pos[i * 3], pos[i * 3 + 2], pos[i * 3 + 1]) * scale
+		uvs[i] = Vector2(uv[i * 2], 1.0 - uv[i * 2 + 1])
+		colors[i] = Color(col[i * 3], col[i * 3 + 1], col[i * 3 + 2])
+	var arrays := []
+	arrays.resize(Mesh.ARRAY_MAX)
+	arrays[Mesh.ARRAY_VERTEX] = verts
+	arrays[Mesh.ARRAY_TEX_UV] = uvs
+	arrays[Mesh.ARRAY_COLOR] = colors
+	var mesh := ArrayMesh.new()
+	mesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arrays)
+	mesh.surface_set_material(0, _material(dir, {"texture": m["texture"], "transparent": true}))
+	return mesh
 
 
 func _build_things(dir: String, scale: float) -> Node3D:
@@ -100,7 +127,21 @@ func _build_things(dir: String, scale: float) -> Node3D:
 	var textures := {}
 	var g := grid()
 	sprite_count = 0
+	prop_count = 0
+	var prop_cache := {}
+	var props: Dictionary = data.get("props", {})
 	for t in data.get("things", []):
+		var cell0 := Vector2i(int(t["y"]) / 64, int(t["x"]) / 64)
+		var key := str(int(t["type"]))  # JSON numbers are floats
+		if props.has(key):
+			for part in props[key]:
+				if not prop_cache.has(part):
+					prop_cache[part] = _prop_mesh(dir, data["prop_meshes"][part], scale)
+				var mi := MeshInstance3D.new()
+				mi.mesh = prop_cache[part]
+				mi.position = Vector3(float(t["x"]) * scale, g.floor_at(cell0), float(t["y"]) * scale)
+				layer.add_child(mi)
+			prop_count += 1
 		var info = t.get("sprite")
 		if info == null:
 			continue

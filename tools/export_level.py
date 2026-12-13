@@ -15,6 +15,7 @@ import struct
 import sys
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+import gx  # noqa: E402
 import mapgeo  # noqa: E402
 import remaster  # noqa: E402
 import textures  # noqa: E402
@@ -109,6 +110,44 @@ def export_sprites(bank, tile_ids, out):
     return info
 
 
+def prop_parts(bank, tile_id):
+    """Model parts of a non-sprite thing, from its shader bytecode: 0x17 <u16 shader> selects the texture,
+    0x1C <model> draws a model of models.bin (0xFF = none). Other opcodes are not decoded yet."""
+    frames = bank.shaders.get(tile_id)
+    if not frames:
+        return []
+    code, parts, shader, i = frames[0].anim, [], tile_id, 0
+    while i < len(code):
+        op = code[i]
+        if op == 0x17 and i + 2 < len(code):
+            shader = code[i + 1] | (code[i + 2] << 8)
+            i += 7
+            continue
+        if op == 0x1C and i + 1 < len(code):
+            if code[i + 1] < 61:
+                parts.append((code[i + 1], shader))
+            i += 2
+            continue
+        i += 1
+    return parts
+
+
+def model_mesh(models_raw, ranges, index):
+    """Triangles of one model in model space (game units): pos, raw texel uv, color."""
+    a, b = ranges[index]
+    g = gx.GX()
+    g.run(models_raw, a, b)
+    pos, uv, col = [], [], []
+    for poly in g.polys:
+        v = poly.verts
+        for k in range(1, len(v) - 1):
+            for x, y, z, s_, t_, c in (v[0], v[k], v[k + 1]):
+                pos += [round(x, 2), round(y, 2), round(z, 2)]
+                uv += [round(s_, 3), round(t_, 3)]
+                col += [round(c[0], 3), round(c[1], 3), round(c[2], 3)]
+    return pos, uv, col
+
+
 def export(data_root, name, out_root, bank=None, entities=None):
     bank = bank or textures.TextureBank(data_root)
     entities = entities if entities is not None else read_entities(data_root)
@@ -151,13 +190,37 @@ def export(data_root, name, out_root, bank=None, entities=None):
     for t in things:
         t.update(entities.get(t["type"], {}))
         t["sprite"] = sprites.get(t["type"])
-    level = {"name": name, "grid": GRID, "tile_size": 64, "tiles": read_tiles(bsp), "spawn": read_spawn(bsp),
+    # 3D props: models.bin meshes with their shader textures (UVs normalized by the texture allocation size)
+    models_raw = open(os.path.join(data_root, "textures", "models.bin"), "rb").read()
+    model_ranges = textures.load_index(open(os.path.join(data_root, "shaders.bin"), "rb").read())[2]
+    props, prop_meshes = {}, {}
+    for tid in sorted({t["type"] for t in things if not t["sprite"]}):
+        parts = []
+        for model, shader in prop_parts(bank, tid):
+            key = f"{model}_{shader}"
+            if key not in prop_meshes and shader in bank.shaders:
+                tex = bank.texs[bank.shaders[shader][0].texture]
+                pos, uv, col = model_mesh(models_raw, model_ranges, model)
+                uv = [round(u / (tex.alloc_w if i % 2 == 0 else tex.alloc_h), 5) for i, u in enumerate(uv)]
+                png = f"prop_{shader}.png"
+                if not os.path.isfile(os.path.join(out, png)):
+                    im = bank.image(bank.shaders[shader][0].texture, bank.shaders[shader][0].palette, True)
+                    im.save(os.path.join(out, png))
+                    remaster.normal_map(im).save(os.path.join(out, png[:-4] + "_n.png"))
+                prop_meshes[key] = {"texture": png, "pos": pos, "uv": uv, "col": col}
+            if key in prop_meshes:
+                parts.append(key)
+        if parts:
+            props[str(tid)] = parts
+    for t in things:
+        t["prop"] = str(t["type"]) in props
+    level = {"name": name, "props": props, "prop_meshes": prop_meshes, "grid": GRID, "tile_size": 64, "tiles": read_tiles(bsp), "spawn": read_spawn(bsp),
              "floor": floor_heights(chunks), "things": things, "materials": materials, "surfaces": mesh}
     with open(os.path.join(out, "level.json"), "w") as f:
         json.dump(level, f, separators=(",", ":"))
     tris = sum(len(s["pos"]) // 9 for s in mesh)
     print(f"{name}: {tris} triangles, {len(materials)} materials, {len(things)} things "
-          f"({sum(1 for t in things if t['sprite'])} sprites) -> {out}")
+          f"({sum(1 for t in things if t['sprite'])} sprites, {sum(1 for t in things if t['prop'])} props) -> {out}")
 
 
 def main():
