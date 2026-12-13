@@ -57,8 +57,8 @@ const MESSAGES := {
 	"victory": ["VICTORY", "VICTORIA"],
 	"victory_text": ["The dwarven kingdom is free. Thank you for playing.", "El reino enano es libre. Gracias por jugar."],
 	"hint_pad": ["Pad: A attack · X block · B wait · Y spell · LT potion", "Mando: A atacar · X bloquear · B esperar · Y hechizo · LT poción"],
-	"hint_keys": ["Click attack · Right click block · Z wait · G spell · H potion · M map",
-			"Clic atacar · Clic dcho. bloquear · Z esperar · G hechizo · H poción · M mapa"],
+	"hint_keys": ["Click in the window to use the mouse · Click attack · Right click block · Z wait · G spell · H potion · M map",
+			"Haz clic en la ventana para usar el ratón · Clic atacar · Clic dcho. bloquear · Z esperar · G hechizo · H poción · M mapa"],
 }
 
 static var language := "English"

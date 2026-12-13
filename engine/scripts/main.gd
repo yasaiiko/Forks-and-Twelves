@@ -35,6 +35,17 @@ func _ready() -> void:
 		var kv := arg.trim_prefix("--").split("=", true, 1)
 		options[kv[0]] = kv[1] if kv.size() > 1 else "true"
 	_setup_input()
+	if is_capture():
+		# Tests and captures must not take the keyboard or mouse from whoever is using the computer.
+		DisplayServer.window_set_flag(DisplayServer.WINDOW_FLAG_NO_FOCUS, true)
+		DisplayServer.window_set_flag(DisplayServer.WINDOW_FLAG_MOUSE_PASSTHROUGH, true)
+		var right := 0
+		for i in DisplayServer.get_screen_count():
+			var r := DisplayServer.screen_get_usable_rect(i)
+			right = max(right, r.position.x + r.size.x)
+		DisplayServer.window_set_position(Vector2i(right + 200, 0))  # beyond every monitor
+		print("Capture window at %s (screens %d), no focus %s" % [DisplayServer.window_get_position(),
+				DisplayServer.get_screen_count(), DisplayServer.window_get_flag(DisplayServer.WINDOW_FLAG_NO_FOCUS)])
 
 	var levels := str(options.get("data", ProjectSettings.globalize_path("res://").path_join("../gamedata/levels")))
 	# --map loads one level directly (tests, captures). Otherwise: title screen, then the campaign.
@@ -156,8 +167,7 @@ func _ready() -> void:
 	game._refresh_hud()
 	if title_mode:
 		_enter_title()
-	elif not options.has("screenshot") and not options.has("benchmark") and not options.has("smoke-exit"):
-		Input.mouse_mode = Input.MOUSE_MODE_CAPTURED
+	# The mouse is captured on the first click inside the window (see _unhandled_input), not at start.
 	game_hud.log_message(UiText.msg("hint_pad"))
 	game_hud.log_message(UiText.msg("hint_keys"))
 	print("Loaded %s: %d triangles, %d sprites, %d props, start %s facing %d" % [
@@ -173,6 +183,28 @@ func _ready() -> void:
 		await _autoplay(str(options["autoplay"]))
 	if options.has("screenshot"):
 		_screenshot(str(options["screenshot"]))
+
+
+## Automated runs (captures, benchmarks, smoke tests) ignore real input.
+func is_capture() -> bool:
+	return options.has("screenshot") or options.has("benchmark") or options.has("smoke-exit") \
+			or options.has("autoplay")
+
+
+func _notification(what: int) -> void:
+	if what == NOTIFICATION_APPLICATION_FOCUS_OUT and Input.mouse_mode == Input.MOUSE_MODE_CAPTURED:
+		Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
+
+
+func _input(event: InputEvent) -> void:
+	if is_capture():
+		get_viewport().set_input_as_handled()
+		return
+	# Click into the window to take the mouse (that click does not attack); Esc / pause gives it back.
+	if not title_mode and event is InputEventMouseButton and event.pressed \
+			and Input.mouse_mode != Input.MOUSE_MODE_CAPTURED and not (pause_menu and pause_menu.visible):
+		Input.mouse_mode = Input.MOUSE_MODE_CAPTURED
+		get_viewport().set_input_as_handled()
 
 
 func _unhandled_input(event: InputEvent) -> void:

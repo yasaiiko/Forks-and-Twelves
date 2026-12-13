@@ -21,3 +21,6 @@ __pycache__/
 Thumbs.db
 .vscode/
 .idea/
+
+# Written by tools/capture.py during automated runs
+engine/override.cfg

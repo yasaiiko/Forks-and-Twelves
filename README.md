@@ -75,7 +75,7 @@ On Windows, `play.bat [map]` starts the game (set `GODOT_EXE` if Godot is not in
 
 | Action | Keyboard | Gamepad (Xbox) |
 |---|---|---|
-| Look around (free; you move and attack toward where you look) | Mouse | — |
+| Look around (free; you move and attack toward where you look). Click in the window first to give it the mouse; `Esc` or switching windows gives it back | Mouse | — |
 | Move / strafe | `W` `S` / `A` `D`, arrows | Left stick, D-pad, LB / RB |
 | Turn | `Q` `E`, left / right | Right stick, D-pad left / right |
 | Attack / interact (levers, notes, NPCs in front) | Left click, `Space`, `F` | A, RT |
@@ -98,6 +98,10 @@ Options: `--map=<name>`, `--tile=<row>,<col>`, `--facing=<0-3>`, `--data=<levels
 python -m unittest discover tests
 godot --headless --path engine --script res://tests/run_tests.gd
 ```
+
+Captures and other rendered checks: `python tools/capture.py -- --map=map_m02 --no-intro --screenshot=<png>`. The
+window opens beyond every monitor, never takes keyboard focus and ignores real input, so it does not get in the
+way of whoever is using the computer.
 
 Tests that need game data are skipped when `gamedata/` is missing.
 
