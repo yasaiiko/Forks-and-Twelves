@@ -1,0 +1,23 @@
+# Datos del juego original: NUNCA se suben al repositorio
+*.nds
+*.srl
+*.sav
+/gamedata/
+/extracted/
+/work/
+
+# Godot
+.godot/
+*.import
+/export/
+
+# Python
+__pycache__/
+*.pyc
+.venv/
+
+# SO / editores
+.DS_Store
+Thumbs.db
+.vscode/
+.idea/
