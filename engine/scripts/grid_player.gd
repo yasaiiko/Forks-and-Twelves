@@ -23,6 +23,9 @@ var last_cell := Vector2i.ZERO
 const EYE_HEIGHT := 0.5
 const STEP_TIME := 0.16
 const TURN_TIME := 0.14
+## Free mouse look: yaw is continuous; the grid facing (movement, attacks) is the nearest cardinal direction.
+const MOUSE_SENSITIVITY := 0.0025
+const MAX_PITCH := 1.2
 
 var grid: Grid
 var cell := Vector2i.ZERO
@@ -47,6 +50,11 @@ func setup(level_grid: Grid, start: Vector2i, start_facing: int) -> void:
 
 
 func _unhandled_input(event: InputEvent) -> void:
+	if event is InputEventMouseMotion and Input.mouse_mode == Input.MOUSE_MODE_CAPTURED and not dead:
+		rotation.y -= event.relative.x * MOUSE_SENSITIVITY
+		camera.rotation.x = clampf(camera.rotation.x - event.relative.y * MOUSE_SENSITIVITY, -MAX_PITCH, MAX_PITCH)
+		facing = facing_from_yaw(rotation.y)
+		return
 	if paused.is_valid() and paused.call():
 		return
 	for action in ["move_forward", "move_back", "strafe_left", "strafe_right", "turn_left", "turn_right",
@@ -110,10 +118,15 @@ func hurt() -> void:
 	tw.tween_property(camera, "h_offset", 0.0, 0.03)
 
 
+static func facing_from_yaw(yaw: float) -> int:
+	return posmod(int(round(-yaw / (PI / 2.0))), 4)
+
+
 func _turn(amount: int) -> void:
-	facing = Grid.turn(facing, amount)
-	# Rotate the short way from the current angle.
-	_animate("rotation:y", rotation.y - amount * PI / 2.0, TURN_TIME)
+	# Snap to the next cardinal direction from wherever the mouse left the view.
+	var target: float = roundf((rotation.y - amount * PI / 2.0) / (PI / 2.0)) * (PI / 2.0)
+	facing = facing_from_yaw(target)
+	_animate("rotation:y", target, TURN_TIME)
 
 
 func _bump(relative: int) -> void:

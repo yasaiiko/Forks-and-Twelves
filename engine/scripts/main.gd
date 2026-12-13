@@ -115,6 +115,7 @@ func _ready() -> void:
 	PauseMenu.apply_audio(cfg)
 	pause_menu = PauseMenu.new()
 	add_child(pause_menu)
+	pause_menu.resumed.connect(func(): Input.mouse_mode = Input.MOUSE_MODE_CAPTURED)
 	pause_menu.quit_to_title.connect(func():
 		get_tree().paused = false
 		Session.in_title = true
@@ -153,6 +154,8 @@ func _ready() -> void:
 	game._refresh_hud()
 	if title_mode:
 		_enter_title()
+	elif not options.has("screenshot") and not options.has("benchmark") and not options.has("smoke-exit"):
+		Input.mouse_mode = Input.MOUSE_MODE_CAPTURED
 	game_hud.log_message("Pad: sticks move/turn, A/RT attack, X block, B wait, Y spell (L3 change), LT potion")
 	game_hud.log_message("Keys: WASD, Q/E turn, Space attack, C block, Z wait, G spell (T change), H potion")
 	print("Loaded %s: %d triangles, %d sprites, %d props, start %s facing %d" % [
@@ -209,6 +212,7 @@ func _unhandled_input(event: InputEvent) -> void:
 	elif event.is_action_pressed("debug"):
 		show_debug = not show_debug
 	elif (event.is_action_pressed("quit") or event.is_action_pressed("pause")) and pause_menu and not pause_menu.visible:
+		Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
 		pause_menu.open()
 
 
@@ -334,6 +338,13 @@ func _setup_input() -> void:
 		"turn_left": [JOY_AXIS_RIGHT_X, -1.0], "turn_right": [JOY_AXIS_RIGHT_X, 1.0],
 		"attack": [JOY_AXIS_TRIGGER_RIGHT, 1.0], "use_potion": [JOY_AXIS_TRIGGER_LEFT, 1.0],
 	}
+	# Mouse: left attack, right block, middle cast, wheel changes spell.
+	var mouse := {"attack": MOUSE_BUTTON_LEFT, "block": MOUSE_BUTTON_RIGHT, "cast": MOUSE_BUTTON_MIDDLE,
+			"next_spell": MOUSE_BUTTON_WHEEL_UP}
+	for action in mouse:
+		var mb := InputEventMouseButton.new()
+		mb.button_index = mouse[action]
+		InputMap.action_add_event(action, mb)
 	for action in sticks:
 		var m := InputEventJoypadMotion.new()
 		m.axis = sticks[action][0]

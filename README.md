@@ -73,10 +73,11 @@ On Windows, `play.bat [map]` starts the game (set `GODOT_EXE` if Godot is not in
 
 | Action | Keyboard | Gamepad (Xbox) |
 |---|---|---|
+| Look around (free; you move and attack toward where you look) | Mouse | — |
 | Move / strafe | `W` `S` / `A` `D`, arrows | Left stick, D-pad, LB / RB |
 | Turn | `Q` `E`, left / right | Right stick, D-pad left / right |
-| Attack / interact (levers, notes, NPCs in front) | `Space`, `F` | A, RT |
-| Block (parry heavy blows) | `C`, `Shift` | X |
+| Attack / interact (levers, notes, NPCs in front) | Left click, `Space`, `F` | A, RT |
+| Block (parry heavy blows) | Right click, `C`, `Shift` | X |
 | Wait a turn (recover stamina) | `Z`, `.` | B |
 | Cast wand spell / change spell (Force, Fire, Lightning, Stun) | `G` / `T` | Y / left stick click |
 | Health potion | `H` | LT |
