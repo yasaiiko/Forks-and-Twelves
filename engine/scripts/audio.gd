@@ -123,3 +123,37 @@ func play_record(record: int) -> void:
 	add_child(p)
 	p.finished.connect(p.queue_free)
 	p.play()
+
+
+var _steps: Array[AudioStreamWAV] = []
+
+
+## Footsteps: user-provided WAVs in gamedata/custom_sounds/footsteps win over the synthesized ones.
+func _load_steps() -> void:
+	var base := sounds_dir.get_base_dir()
+	for dir in [base.path_join("custom_sounds/footsteps"), sounds_dir.path_join("footsteps")]:
+		var d := DirAccess.open(dir)
+		if d == null:
+			continue
+		for f in d.get_files():
+			if f.to_lower().ends_with(".wav"):
+				var s := AudioStreamWAV.load_from_file(dir.path_join(f))
+				if s:
+					_steps.append(s)
+		if not _steps.is_empty():
+			return
+
+
+func footstep() -> void:
+	if _steps.is_empty():
+		_load_steps()
+	if _steps.is_empty():
+		return
+	var p := AudioStreamPlayer.new()
+	p.stream = _steps[_rng.randi_range(0, _steps.size() - 1)]
+	p.bus = "SFX"
+	p.volume_db = -9.0
+	p.pitch_scale = _rng.randf_range(0.93, 1.07)
+	add_child(p)
+	p.finished.connect(p.queue_free)
+	p.play()

@@ -417,6 +417,8 @@ func use_potion() -> void:
 
 
 func _on_player_acted() -> void:
+	if audio:
+		audio.footstep()
 	_collect(player.cell)
 	_end_player_turn()
 	if scripts and not dead:

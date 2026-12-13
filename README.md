@@ -62,6 +62,8 @@ python tools/remaster.py upscale gamedata/levels   # AI x4 textures and sprites,
 python tools/sounds.py gamedata/data/sounds gamedata/sounds   # extract the 292 sounds
 python tools/audio_remaster.py gamedata/sounds                # 48 kHz remastered audio
 python tools/strings.py gamedata/data gamedata/strings.json   # texts in the 6 original languages
+python tools/footsteps.py gamedata/sounds/footsteps            # synthesized footsteps (or drop your own WAVs
+                                                               # in gamedata/custom_sounds/footsteps)
 ```
 
 Graphics presets: `--quality=low|medium|high|ultra` (default high). `--benchmark` prints the average FPS.

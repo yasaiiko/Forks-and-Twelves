@@ -39,7 +39,11 @@ The NitroFS file system holds 170 files. `.lz` = [LZ10](lz10.md) compressed.
 
 ## `images/`
 
-`UI_Shapes.bin` + `UI_Shape_Offset.bin` and `UI_Palettes.bin` + `UI_Palette_Offset.bin`: 2D UI graphics.
+`UI_Shapes.bin` + `UI_Shape_Offset.bin` and `UI_Palettes.bin` + `UI_Palette_Offset.bin`: 333 2D graphics (menus,
+HUD, inventory icons, story pictures, logo), decoded by [`tools/ui_shapes.py`](../../tools/ui_shapes.py): u8 bpp,
+u16 width, u16 height, u16 row-table size, per-row span lists (u8 count, u16 pixel offset, u8 x / u8 length pairs),
+then palette indices. Palettes: u8 header + RGB555. Which palette each shape uses comes from code (item icons: entity
+defs give shape and palette, e.g. sword icon 135 with palette 138); the rest is still to be traced.
 
 ## `sounds/`
 
