@@ -73,10 +73,14 @@ def main():
     out = sys.argv[2]
     os.makedirs(out, exist_ok=True)
     fixed = int(sys.argv[3]) if len(sys.argv) > 3 else None
+    bad = 0
     for i, r in enumerate(srng):
         pi = fixed if fixed is not None else min(i, len(prng) - 1)
-        decode(shapes, r, palette(pals, prng[pi])).save(os.path.join(out, f"ui_{i:03d}.png"))
-    print(f"{len(srng)} shapes -> {out}")
+        try:
+            decode(shapes, r, palette(pals, prng[pi])).save(os.path.join(out, f"ui_{i:03d}.png"))
+        except IndexError:
+            bad += 1  # a few shapes use a variant of the format, not decoded yet
+    print(f"{len(srng) - bad} shapes -> {out} ({bad} skipped)")
 
 
 if __name__ == "__main__":
