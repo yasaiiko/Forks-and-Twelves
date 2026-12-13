@@ -207,7 +207,8 @@ def upscale_levels(levels_dir: str, cache_dir: str) -> dict:
     sources = {}
     for png in glob.glob(os.path.join(levels_dir, "*", "*.png")):
         base = os.path.basename(png)
-        if base.endswith(("_n.png", "_hd.png")) or not base.startswith(("mat_", "sprite_", "prop_")):
+        # Only original exports: skip every derived map (_n, _hd, _hd_n, _hd_h, _hd_r, _hd_ao).
+        if "_hd" in base or base.endswith("_n.png") or not base.startswith(("mat_", "sprite_", "prop_")):
             continue
         kind = "sprite" if base.startswith("sprite_") else "wall"
         digest = hashlib.sha1(open(png, "rb").read()).hexdigest()[:16]
