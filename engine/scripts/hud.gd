@@ -24,6 +24,8 @@ var _hurt: ColorRect
 var _dialog: PanelContainer
 var _dialog_text: Label
 var _dialog_queue: Array[String] = []
+var _inventory: PanelContainer
+var _inventory_text: Label
 
 
 func _ready() -> void:
@@ -119,6 +121,21 @@ func _ready() -> void:
 	_dialog_text.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	_dialog_text.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
 	_dialog.add_child(_dialog_text)
+
+	# Inventory panel, right side
+	_inventory = PanelContainer.new()
+	_inventory.anchor_left = 1.0
+	_inventory.anchor_right = 1.0
+	_inventory.offset_left = -420
+	_inventory.offset_right = -24
+	_inventory.offset_top = 90
+	_inventory.offset_bottom = 520
+	_inventory.add_theme_stylebox_override("panel", _frame())
+	_inventory.visible = false
+	_root.add_child(_inventory)
+	_inventory_text = _label("", text_font, 22)
+	_inventory_text.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	_inventory.add_child(_inventory_text)
 
 	_banner = _label("", title_font, 72)
 	_banner.set_anchors_preset(Control.PRESET_CENTER)
@@ -258,6 +275,21 @@ func _next_dialog() -> void:
 func hide_dialog() -> void:
 	_dialog_queue.clear()
 	_dialog.visible = false
+
+
+func toggle_inventory(items: Dictionary, gold: int, potions: int, large: int) -> void:
+	_inventory.visible = not _inventory.visible
+	if not _inventory.visible:
+		return
+	var lines: Array[String] = ["INVENTORY", "", "Gold: %d" % gold, "Health potions: %d" % potions,
+			"Large health potions: %d" % large, ""]
+	var names := items.keys()
+	names.sort()
+	for n in names:
+		lines.append("%s%s" % [n, (" x%d" % items[n]) if items[n] > 1 else ""])
+	if names.is_empty():
+		lines.append("(nothing else yet)")
+	_inventory_text.text = "\n".join(lines)
 
 
 func flash_hurt() -> void:

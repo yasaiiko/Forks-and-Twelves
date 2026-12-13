@@ -424,7 +424,8 @@ def export(data_root, name, out_root, bank=None, entities=None):
         mid_x, mid_y = (ln["x1"] + ln["x2"]) / 2, (ln["y1"] + ln["y2"]) / 2
         door_out.append({"line": i, "row": int(mid_y // 64), "col": int(mid_x // 64), "texture": png,
                          "x1": ln["x1"], "y1": ln["y1"], "x2": ln["x2"], "y2": ln["y2"]})
-    level = {"name": name, "events": events, "doors": door_out, "commands": commands, "strings": read_map_strings(data_root, name),
+    wand = read_map_strings(data_root, "WandChats")
+    level = {"name": name, "events": events, "doors": door_out, "wand_chats": wand, "commands": commands, "strings": read_map_strings(data_root, name),
              "props": props, "prop_meshes": prop_meshes, "grid": GRID, "tile_size": 64, "tiles": read_tiles(bsp), "spawn": read_spawn(bsp),
              "floor": floor_heights(chunks), "things": things, "materials": materials, "surfaces": mesh}
     with open(os.path.join(out, "level.json"), "w") as f:

@@ -11,6 +11,7 @@ const LEVELS := {0: "map_m01", 1: "map_m02", 2: "map_m03", 3: "map_hub", 4: "map
 var events := {}  # Vector2i -> Array of event dicts
 var commands: Array = []
 var strings: Array = []
+var wand_chats: Array = []
 var fired := {}
 var game  # Game
 var unknown := {}
@@ -23,6 +24,7 @@ func setup(level: Dictionary, g) -> void:
 	game = g
 	commands = level.get("commands", [])
 	strings = level.get("strings", [])
+	wand_chats = level.get("wand_chats", [])
 	for e in level.get("events", []):
 		var cell := Vector2i(int(e["row"]), int(e["col"]))
 		if not events.has(cell):
@@ -117,6 +119,10 @@ func _run(c: Dictionary) -> bool:
 				print("  dialog ", a.slice(0, 4), " -> ", t.left(40))
 			if t != "" and game.hud:
 				game.hud.show_dialog("", t)
+		"EV_WANDCHAT":
+			var i := int(a[0])
+			if i < wand_chats.size() and game.hud:
+				game.hud.show_dialog("Ellon", "Ellon: " + clean(wand_chats[i]))
 		"EV_PLAYSOUND":
 			if game.audio:
 				game.audio.play_record(int(a[0]))  # music records switch the level music

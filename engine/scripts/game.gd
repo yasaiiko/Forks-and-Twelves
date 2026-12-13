@@ -26,6 +26,8 @@ var potions := 0
 var large_potions := 0
 var kills := 0
 var turn := 0
+## Carried items by name (rings, armor, weapons, scrolls, quest items).
+var inventory := {}
 var stamina := GameRules.STAMINA_MAX
 var blocking := false
 var dead := false
@@ -53,8 +55,8 @@ func setup(level_grid: Grid, p: GridPlayer, entities: Array, seed_value: int = 1
 					"cell": cell, "awake": false, "alive": true, "heavy": GameRules.is_heavy(sub),
 					"winding": false, "stunned": 0}
 			_monster_total += 1
-		elif GameRules.PICKUPS.has(str(t.get("name", ""))):
-			var spec: Array = GameRules.PICKUPS[str(t["name"])]
+		elif GameRules.PICKUPS.has(str(t.get("name", ""))) or (kind == "item" and str(t.get("name", "")) != ""):
+			var spec: Array = GameRules.PICKUPS.get(str(t["name"]), ["item", 1])
 			if not pickups.has(cell):
 				pickups[cell] = []
 			pickups[cell].append({"name": str(t["name"]), "kind": spec[0], "amount": spec[1], "nodes": e["nodes"]})
@@ -335,6 +337,10 @@ func _collect(cell: Vector2i) -> void:
 				_say("Picked up a Large Health Potion.")
 			"heal":
 				_heal(p["amount"], p["name"])
+			"item":
+				inventory[p["name"]] = inventory.get(p["name"], 0) + 1
+				_sfx("pickup")
+				_say("Picked up: %s." % p["name"])
 		for n in p["nodes"]:
 			n.queue_free()
 	pickups.erase(cell)

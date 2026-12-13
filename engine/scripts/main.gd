@@ -161,6 +161,8 @@ func _unhandled_input(event: InputEvent) -> void:
 	elif event.is_action_pressed("fullscreen"):
 		var full := DisplayServer.window_get_mode() == DisplayServer.WINDOW_MODE_FULLSCREEN
 		DisplayServer.window_set_mode(DisplayServer.WINDOW_MODE_WINDOWED if full else DisplayServer.WINDOW_MODE_FULLSCREEN)
+	elif event.is_action_pressed("inventory") and game:
+		game_hud.toggle_inventory(game.inventory, game.gold, game.potions, game.large_potions)
 	elif event.is_action_pressed("debug"):
 		show_debug = not show_debug
 	elif event.is_action_pressed("quit"):
@@ -256,7 +258,8 @@ func _setup_input() -> void:
 		"fullscreen": [[KEY_F11], []],
 		"confirm": [[KEY_ENTER, KEY_KP_ENTER], [JOY_BUTTON_A]],
 		"debug": [[KEY_F3], []],
-		"quit": [[KEY_ESCAPE], [JOY_BUTTON_BACK]],
+		"quit": [[KEY_ESCAPE], []],
+		"inventory": [[KEY_I, KEY_TAB], [JOY_BUTTON_BACK]],
 	}
 	for action in binds:
 		if not InputMap.has_action(action):

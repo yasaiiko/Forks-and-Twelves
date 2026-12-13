@@ -80,7 +80,8 @@ On Windows, `play.bat [map]` starts the game (set `GODOT_EXE` if Godot is not in
 | Health potion | `H` | Y, LT |
 | Start / continue | `Enter` | A |
 | Restart after death | `R` | Start |
-| Fullscreen / debug info / quit | `F11` / `F3` / `Esc` | — / — / View |
+| Inventory | `I`, `Tab` | View |
+| Fullscreen / debug info / quit | `F11` / `F3` / `Esc` | — |
 Options: `--map=<name>`, `--tile=<row>,<col>`, `--facing=<0-3>`, `--data=<levels dir>`, `--screenshot=<png>`.
 
 ## Tests
