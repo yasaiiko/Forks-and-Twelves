@@ -348,8 +348,14 @@ func _draw() -> void:
 		var name := str(entries[row][0])
 		draw_string(tf, box.position + Vector2(12, 30) * u, UiText.item(name), HORIZONTAL_ALIGNMENT_LEFT,
 				box.size.x - 24 * u, int(20 * u), _gold)
-		draw_multiline_string(f, box.position + Vector2(12, 60) * u, UiText.item_desc(name), HORIZONTAL_ALIGNMENT_LEFT,
-				box.size.x - 24 * u, int(17 * u), -1, Color(0.92, 0.87, 0.78))
+		var desc := UiText.item_desc(name)
+		if name == "Quest Log":
+			# The log itself: the latest notes first.
+			var notes: Array = _game.quest_log.duplicate()
+			notes.reverse()
+			desc = "\n\n".join(notes.slice(0, 4)) if not notes.is_empty() else UiText.msg("belt_empty")
+		draw_multiline_string(f, box.position + Vector2(12, 60) * u, desc, HORIZONTAL_ALIGNMENT_LEFT,
+				box.size.x - 24 * u, int(17 * u), 14 if name == "Quest Log" else -1, Color(0.92, 0.87, 0.78))
 	var ey := box.end.y + 30 * u
 	var listing: Array = _game.effects.listing()
 	if not listing.is_empty():

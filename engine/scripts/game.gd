@@ -36,6 +36,8 @@ var breakables := {}
 var boulders := {}
 var hazards := {}
 var portals := {}  # Fire Portal cells
+## Quest Log entries (EV_NOTE), oldest first.
+var quest_log: Array = []
 var ring := ""  # the one ring worn ("" = none), as the original's Rings menu
 var _haste_free := false  # Potion of Haste: every second action is free (monsters do not act)
 var secrets := 0
@@ -432,6 +434,14 @@ func target_info() -> Dictionary:
 			return {"name": UiText.item(str(m["name"])),
 				"ratio": float(st["health"]) / max(1.0, float(st.get("max_health", st["health"])))}
 	return {}
+
+
+## EV_NOTE: a new Quest Log entry (shown once, kept for the Quest Log in the tool belt).
+func add_note(text: String) -> void:
+	if text in quest_log:
+		return
+	quest_log.append(text)
+	_say(UiText.code(200, "An entry has been added to the Quest Log.").get_slice("\n", 0))
 
 
 ## Wear the best armor carried; new armor comes at full durability.

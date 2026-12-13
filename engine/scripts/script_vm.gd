@@ -308,6 +308,8 @@ func _run(c: Dictionary) -> bool:
 			var t := text(int(a[0]))
 			if t != "" and game.hud:
 				game.hud.show_dialog("", t)
+			if c["name"] == "EV_NOTE" and t != "" and game.has_method("add_note"):
+				game.add_note(t)
 		"EV_DIALOG":
 			var t := text(int(a[2]))
 			if debug:

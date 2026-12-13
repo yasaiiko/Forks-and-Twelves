@@ -31,7 +31,7 @@ from start to finish, with no blockers) comes before **Part B** (the PC upgrade:
 | Status screen | Health, armor, gold, level, XP, next-level XP, defense, strength, accuracy | ❌ |
 | Statistics | This level and overall: secrets, monsters, turns, XP gained, time, deaths, gold, gold spent, heaviest blow, total damage, corpses gibbed, turns drunk; favourites (weapon, potion, ring) | ❌ |
 | Map | Enchanted automap, location | ✅ |
-| Quest Log | Notes added by scripts (`EV_NOTE`) | 🟡 shown as messages, no log |
+| Quest Log | Notes added by scripts (`EV_NOTE`) | ✅ kept and saved; read from the Quest Log in the tool belt (Other) |
 | Level end | "Level completed" with ranking (Page, Squire, Knight, Paladin), 100 % kills / secrets bonuses | ❌ |
 | Death | "Try again? / Load saved game / Main menu" | 🟡 restart only |
 
@@ -137,7 +137,7 @@ both ways; a full start-to-finish run is not yet verified (see Part A).
 
 1. **Progress blockers**: rune locks ✅, remaining script conditions, a reachability test that
    walks the real campaign path through doors and locks.
-2. **Starting kit** ✅ and the tool belt ✅ (quest log screen still ❌).
+2. **Starting kit** ✅, tool belt ✅, Quest Log ✅.
 3. **Original numbers**: locate weapon, armor and monster tables in the ROM; until then keep provisional values.
 4. **Armor** deflection and durability, Armor Kits; **XP and levels**; status screen.
 5. **Potions, ale** ✅ and **status effects** from monsters (poison, drain, stun, petrify, fear) ❌.

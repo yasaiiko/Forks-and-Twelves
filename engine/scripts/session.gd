@@ -20,6 +20,7 @@ var effects := {}
 var armor_durability := -1  # -1: fresh armor
 ## Experience: [level, xp, str, def, acc].
 var progress: Array = [1, 0, 0, 0, 0]
+var quest_log: Array = []
 
 
 func fired_for(map_name: String) -> Dictionary:
@@ -63,6 +64,7 @@ func new_campaign() -> void:
 	effects = {}
 	armor_durability = -1
 	progress = [1, 0, 0, 0, 0]
+	quest_log = []
 
 
 func store(game) -> void:
@@ -77,6 +79,7 @@ func store(game) -> void:
 	effects = game.effects.to_dict()
 	armor_durability = game.armor_durability
 	progress = [game.level, game.xp, game.level_str, game.level_def, game.level_acc]
+	quest_log = game.quest_log.duplicate()
 
 
 func restore(game) -> void:
@@ -89,6 +92,7 @@ func restore(game) -> void:
 	game.ring = ring
 	game.effects.from_dict(effects)
 	game.update_armor()
+	game.quest_log = quest_log.duplicate()
 	game.level = int(progress[0])
 	game.xp = int(progress[1])
 	game.level_str = int(progress[2])
@@ -114,7 +118,8 @@ func save() -> void:
 	f.store_string(JSON.stringify({"next_map": next_map, "level_index": level_index, "health": health, "max_health": max_health,
 			"gold": gold, "potions": potions, "large_potions": large_potions, "kills": kills,
 			"inventory": inventory, "fired": fired, "ring": ring, "effects": effects,
-			"armor_durability": armor_durability, "progress": progress}))
+			"armor_durability": armor_durability, "progress": progress,
+			"quest_log": quest_log}))
 
 
 func load_save() -> bool:
@@ -139,4 +144,5 @@ func load_save() -> bool:
 	effects = data.get("effects", {})
 	armor_durability = int(data.get("armor_durability", -1))
 	progress = data.get("progress", [1, 0, 0, 0, 0])
+	quest_log = data.get("quest_log", [])
 	return true
