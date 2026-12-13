@@ -17,7 +17,7 @@ func _initialize() -> void:
 	test_rules()
 	test_lever_states()
 	# A script error aborts a test silently, so also require every check to have run.
-	var expected := 20 + (0 if skipped_levels else 9)
+	var expected := 20 + (0 if skipped_levels else 10)
 	if passed + failures != expected:
 		failures += 1
 		printerr("FAIL: %d of %d checks ran (script error?)" % [passed + failures - 1, expected])
@@ -150,6 +150,9 @@ class FakeGame:
 	var audio = null
 	var player := FakePlayer.new()
 	var entity_list: Array = []
+	var flats := {}
+	func lerp_flat(flat: int, height: float, _ms: int) -> void:
+		flats[flat] = height
 
 
 ## Prison levers (map_m02): the first pull counts down "2 more levers to go!", a second pull says it is jammed.
@@ -169,3 +172,4 @@ func test_lever_states() -> void:
 	g.hud.said.clear()
 	vm.on_use(lever, 0)
 	check("\n".join(g.hud.said).contains("jammed"), "second pull is jammed: " + "\n".join(g.hud.said))
+	check(g.flats.get(0, -1.0) == 14.0, "first pull lowers the water to 14: %s" % g.flats)
