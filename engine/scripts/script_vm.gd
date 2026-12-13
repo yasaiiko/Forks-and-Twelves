@@ -141,6 +141,11 @@ func _run(c: Dictionary) -> bool:
 		"EV_PLAYSOUND":
 			if game.audio:
 				game.audio.play_record(int(a[0]))  # music records switch the level music
+		"EV_LOCK", "EV_UNLOCK":
+			game.set_line_locked(int(a[0]) | (int(a[1]) << 8), c["name"] == "EV_LOCK")
+		"EV_*LINE":
+			if int(c["op"]) == 16:
+				game.open_line(int(a[0]) | (int(a[1]) << 8))
 		"EV_SCREENSHAKE":
 			game.player.hurt()
 		_:

@@ -145,16 +145,45 @@ func wait() -> void:
 
 ## Doors: closed until the player pushes into them; then the panel slides up into the ceiling.
 var doors := {}
+var door_lines := {}  # BSP line index -> door cell
+var locked := {}  # door cells that need a script (EV_UNLOCK) before they open
 
 
-func register_doors(door_nodes: Dictionary) -> void:
+## Doors start closed; those that some script unlocks start locked too (e.g. the guard in level 1).
+func register_doors(door_nodes: Dictionary, door_data: Array, commands: Array) -> void:
 	doors = door_nodes
 	for cell in doors:
 		grid.closed_doors[cell] = true
+	for d in door_data:
+		door_lines[int(d["line"])] = Vector2i(int(d["row"]), int(d["col"]))
+	for c in commands:
+		if c["name"] == "EV_UNLOCK":
+			var line := int(c["args"][0]) | (int(c["args"][1]) << 8)
+			if door_lines.has(line):
+				locked[door_lines[line]] = true
+
+
+func set_line_locked(line: int, value: bool) -> void:
+	if not door_lines.has(line):
+		return
+	if value:
+		locked[door_lines[line]] = true
+	else:
+		locked.erase(door_lines[line])
+
+
+## Opcode 16 (an EV_*LINE variant) opens a door from a script: levers, mechanisms, cutscenes.
+func open_line(line: int) -> void:
+	if door_lines.has(line):
+		locked.erase(door_lines[line])
+		open_door(door_lines[line])
 
 
 func open_door(cell: Vector2i) -> void:
 	if not grid.closed_doors.has(cell):
+		return
+	if locked.has(cell):
+		_say("The door is locked.")
 		return
 	grid.closed_doors.erase(cell)
 	var node: Node3D = doors.get(cell)

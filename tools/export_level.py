@@ -305,21 +305,26 @@ def export_sprites(bank, tile_ids, out):
 
 
 def prop_parts(bank, tile_id):
-    """Model parts of a non-sprite thing, from its shader bytecode: 0x17 <u16 shader> selects the texture,
-    0x1C <model> draws a model of models.bin (0xFF = none). Other opcodes are not decoded yet."""
+    """Model parts of a non-sprite thing, from its shader bytecode: 0x16 <a> 00 <alpha> <alpha> 00 sets the
+    polygon alpha (0x1F opaque; glass uses 0x10), 0x17 <u16 shader> selects the texture, 0x1C <model> draws a
+    model of models.bin (0xFF = none). Other opcodes are not decoded yet. Returns (model, shader, alpha) tuples."""
     frames = bank.shaders.get(tile_id)
     if not frames:
         return []
-    code, parts, shader, i = frames[0].anim, [], tile_id, 0
+    code, parts, shader, alpha, i = frames[0].anim, [], tile_id, 1.0, 0
     while i < len(code):
         op = code[i]
+        if op == 0x16 and i + 5 < len(code):
+            alpha = min(1.0, code[i + 3] / 31.0)
+            i += 6
+            continue
         if op == 0x17 and i + 2 < len(code):
             shader = code[i + 1] | (code[i + 2] << 8)
             i += 7
             continue
         if op == 0x1C and i + 1 < len(code):
             if code[i + 1] < 61:
-                parts.append((code[i + 1], shader))
+                parts.append((code[i + 1], shader, round(alpha, 2)))
             i += 2
             continue
         i += 1
@@ -392,18 +397,19 @@ def export(data_root, name, out_root, bank=None, entities=None):
     props, prop_meshes = {}, {}
     for tid in sorted({t["type"] for t in things if not t["sprite"]}):
         parts = []
-        for model, shader in prop_parts(bank, tid):
-            key = f"{model}_{shader}"
+        for model, shader, alpha in prop_parts(bank, tid):
+            key = f"{model}_{shader}_{int(alpha * 100)}"
             if key not in prop_meshes and shader in bank.shaders:
                 tex = bank.texs[bank.shaders[shader][0].texture]
                 pos, uv, col = model_mesh(models_raw, model_ranges, model)
                 uv = [round(u / (tex.alloc_w if i % 2 == 0 else tex.alloc_h), 5) for i, u in enumerate(uv)]
-                png = f"prop_{shader}.png"
-                if not os.path.isfile(os.path.join(out, png)):
+                # Shader 0 = untextured (potion glass): vertex colors only.
+                png = f"prop_{shader}.png" if shader != 0 else None
+                if png and not os.path.isfile(os.path.join(out, png)):
                     im = bank.image(bank.shaders[shader][0].texture, bank.shaders[shader][0].palette, True)
                     im.save(os.path.join(out, png))
                     remaster.normal_map(im).save(os.path.join(out, png[:-4] + "_n.png"))
-                prop_meshes[key] = {"texture": png, "pos": pos, "uv": uv, "col": col}
+                prop_meshes[key] = {"texture": png, "pos": pos, "uv": uv, "col": col, "alpha": alpha}
             if key in prop_meshes:
                 parts.append(key)
         if parts:

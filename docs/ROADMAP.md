@@ -74,7 +74,7 @@ a **test** that proves it is done, and a status. A step is only ✅ when its tes
 | 3.2 | Level loader | `level.json` → ArrayMesh per material, vertex colors, textures (nearest filter) | Triangle count in scene = JSON count | ✅ |
 | 3.3 | Grid movement | Step forward/back/strafe, 90° turns, tweened, input buffering | Unit test: walls/props block; 4 turns = identity | ✅ |
 | 3.4 | Camera | Eye height over per-tile floor ✅, real spawn ✅; FOV option, head bob ⏳ | Screenshot at spawn matches reference pose | 🚧 |
-| 3.5 | Doors and switches | Doors drawn on their BSP line (shader 257 + line texture), block until pushed, slide open ✅; locks, keys, switches, closing ⏳ | Door tile blocks when closed, passes when open | 🚧 |
+| 3.5 | Doors and switches | Doors drawn on their BSP line, block until pushed, slide open ✅; script locks (EV_LOCK/UNLOCK) and script opening (op 16) ✅; keys, closing ⏳ | Door tile blocks when closed, passes when open | 🚧 |
 | 3.6 | Level transitions | Real exits from `EV_CHANGEMAP` with destination tile and facing ✅ | Walk m01 exit → m02 loads at the right spawn | ✅ |
 | 3.7 | Save/load | Full state serialization, multiple slots | Save → load → identical state hash | ⏳ |
 | 3.8 | Settings | Resolution, FOV, vsync, frame cap, key/pad rebinding, language | Settings persist across restarts | ⏳ |

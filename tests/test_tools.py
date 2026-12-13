@@ -188,6 +188,14 @@ class TestGolden(unittest.TestCase):
         self.assertEqual(len(exits), 1)
         self.assertEqual(exits[0]["args"][0], 1)  # level 1 leads to level index 1 (map_m02)
 
+    def test_potion_is_liquid_plus_translucent_glass(self):
+        import export_level
+        import textures
+        bank = textures.TextureBank(DATA)
+        parts = export_level.prop_parts(bank, 98)  # Health potion
+        self.assertEqual([(m, s) for m, s, _ in parts], [(44, 98), (43, 0)])
+        self.assertLess(parts[1][2], 1.0)  # glass alpha
+
 
 if __name__ == "__main__":
     unittest.main()

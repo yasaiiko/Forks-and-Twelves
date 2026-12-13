@@ -130,7 +130,16 @@ func _prop_mesh(dir: String, m: Dictionary, scale: float) -> ArrayMesh:
 	var arrays := _surface_arrays(pos, uv, col, scale)
 	var mesh := ArrayMesh.new()
 	mesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arrays)
-	mesh.surface_set_material(0, _material(dir, {"texture": m["texture"], "transparent": true}))
+	var mat := _material(dir, {"texture": m["texture"], "transparent": true})
+	var alpha := float(m.get("alpha", 1.0))
+	if alpha < 0.99:
+		# Glass and other translucent parts (polygon alpha from the shader bytecode).
+		mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+		# Remaster glass: thinner and cooler than the DS half-alpha so the contents show through.
+		mat.albedo_color = Color(0.85, 0.92, 1.0, alpha * (0.4 if remaster else 1.0))
+		mat.roughness = 0.05
+		mat.metallic_specular = 1.0
+	mesh.surface_set_material(0, mat)
 	return mesh
 
 
