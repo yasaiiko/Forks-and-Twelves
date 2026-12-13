@@ -101,7 +101,7 @@ work from a key; no rune input, no learning order.
 |---|---|---|
 | Doors | Open with use; locked doors need scripts or keys | ✅ |
 | Rune Locks / Rune Doors (red, green, blue) | Enter the rune sequence (codes found in scrolls or from dwarves); a wrong code hurts (`EV_PASSWORD`) | ✅ panel with the lock's own runes; clues show them inline (digit → D-pad mapping assumed; damage provisional) |
-| Barricades, insect walls, unstable dirt, rubble, broken tables | Destroyed with a short-range weapon | 🟡 |
+| Barricades, insect walls, unstable dirt, rubble, broken tables | Destroyed with a short-range weapon | ✅ barricades, rubble, tables, chests (block until broken; chest loot provisional); insect walls and dirt ❌ |
 | Boulders | Pushed with use unless stuck | ❌ |
 | Levers and switches | Toggle once, jam afterwards (tile states) | ✅ |
 | Moving walls, crushers | `EV_LERPBLOCK` | ❌ |

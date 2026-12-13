@@ -48,6 +48,10 @@ const PICKUPS := {
 	"Champion's Brew": ["item", 1], "Parasitic Brew": ["item", 1],
 	"Dwarven Ale": ["item", 1], "Elven Ale": ["item", 1], "Sarbok's Brew": ["item", 1],
 }
+## Breakable objects (help: "destroy it with a short range weapon"): name -> [min gold, max gold, potion chance].
+## Chairs stay decoration. Chest contents provisional.
+const BREAKABLES := {"Barricade": [0, 0, 0.0], "Rubble Pile": [0, 0, 0.0], "Broken Table": [0, 3, 0.0],
+	"Treasure Chest": [10, 35, 0.25], "Ornate Chest": [35, 80, 0.5]}
 ## Short entity names of carried items -> the full item names used by the inventory and Effects.
 const ITEM_NAMES := {"Strength": "Potion of Strength", "Accuracy": "Potion of Accuracy",
 	"Defense": "Potion of Defense", "Haste": "Potion of Haste", "Remedy": "Potion of Remedy",

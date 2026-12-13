@@ -30,6 +30,8 @@ var xp := 0
 var level_str := 0  # level-up bonuses, in the same points as potions
 var level_def := 0
 var level_acc := 0
+## Breakable objects by cell (barricades, chests, rubble, broken tables): they block until broken.
+var breakables := {}
 var ring := ""  # the one ring worn ("" = none), as the original's Rings menu
 var _haste_free := false  # Potion of Haste: every second action is free (monsters do not act)
 var secrets := 0
@@ -73,6 +75,9 @@ func setup(level_grid: Grid, p: GridPlayer, entities: Array, seed_value: int = 1
 		var t: Dictionary = e["thing"]
 		var kind := str(t.get("kind", ""))
 		var cell: Vector2i = e["cell"]
+		if kind == "breakable" and not (int(t.get("flags", 0)) & FLAG_HIDDEN) \
+				and GameRules.BREAKABLES.has(str(t.get("name", ""))):
+			breakables[cell] = {"name": str(t["name"]), "nodes": e["nodes"]}
 		if kind == "monster" and e["sprite"] != null:
 			var stats := GameRules.monster_stats(int(t.get("subtype", 0)), int(t.get("param", 0)))
 			var sub := int(t.get("subtype", 0))
@@ -93,7 +98,7 @@ func setup(level_grid: Grid, p: GridPlayer, entities: Array, seed_value: int = 1
 		if int(e["thing"].get("flags", 0)) & FLAG_HIDDEN:
 			for n in e["nodes"]:
 				n.visible = false
-	player.blocked = is_occupied
+	player.blocked = func(c: Vector2i) -> bool: return is_occupied(c) or breakables.has(c)
 	player.acted.connect(_on_player_acted)
 	player.attack_requested.connect(player_attack)
 	player.item_requested.connect(use_potion)
@@ -255,6 +260,11 @@ func player_attack() -> void:
 		_end_player_turn()
 		return
 	var target := Grid.neighbor(player.cell, player.facing, 0)
+	if breakables.has(target) and not is_occupied(target):
+		_break(target)
+		player.swing()
+		_end_player_turn()
+		return
 	if not is_occupied(target):
 		if scripts and scripts.has_event(target):
 			# Interact with what is in front (lever, note, NPC, mechanism) instead of swinging.
@@ -487,6 +497,34 @@ func use_item(item: String) -> bool:
 	_say(UiText.msg("cannot_use", [UiText.item(item)]))
 	return false
 
+## Short-range weapons break barricades, chests, rubble and tables; chests give their contents.
+func _break(cell: Vector2i) -> void:
+	var b: Dictionary = breakables[cell]
+	breakables.erase(cell)
+	var where := Grid.cell_to_world(cell, grid.floor_at(cell) + 0.4)
+	for n in b["nodes"]:
+		if is_instance_valid(n):
+			n.queue_free()
+	var puff := Fx.dust()
+	puff.position = where
+	puff.one_shot = true
+	puff.emitting = true
+	add_child(puff)
+	get_tree().create_timer(2.0).timeout.connect(puff.queue_free)
+	_sfx("hit", where)
+	_say(UiText.code(140, "%1 destroyed!").replace("%1", UiText.item(str(b["name"]))))
+	var loot: Array = GameRules.BREAKABLES[b["name"]]
+	if loot[1] > 0:
+		var amount := rng.randi_range(int(loot[0]), int(loot[1]))
+		gold += amount
+		_sfx("gold")
+		_say(UiText.code(144, "Got %1 coins!").replace("%1", str(amount)))
+	if rng.randf() < float(loot[2]):
+		potions += 1
+		_say(UiText.msg("picked", [UiText.item("Health Potion")]))
+	_refresh_hud()
+
+
 ## EV_AWARDSECRET: a hidden area was found.
 func award_secret() -> void:
 	secrets += 1
@@ -709,7 +747,7 @@ func _monsters_act() -> void:
 		var best_d := d
 		for i in 4:
 			var c: Vector2i = cell + Grid.DIRS[i]
-			if dist.has(c) and dist[c] < best_d and not is_occupied(c) and c != player.cell \
+			if dist.has(c) and dist[c] < best_d and not is_occupied(c) and c != player.cell and not breakables.has(c) \
 					and grid.can_step(cell, i):
 				best = c
 				best_d = dist[c]
