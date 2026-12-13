@@ -75,17 +75,22 @@ def read_tiles(bsp: bytes):
 
 
 def read_things(bsp: bytes):
+    """Placed things, as beginLoadMap reads them (ARM9 0x020430C4):
+    u16 n_things, u16 n_decorations, n_things x {u8 x, u8 y, u8 type, u8 flags, u16 param},
+    n_decorations x {u8 x, u8 y, u8 z, u8 type, u16 flags, u8 extra} (wall/ceiling mounted, with height)."""
     p = 0x19
-    n = struct.unpack_from("<H", bsp, p)[0]
-    p += 2 + n * 10
-    n = struct.unpack_from("<H", bsp, p)[0]
-    p += 2 + n * 10
-    n = struct.unpack_from("<H", bsp, p)[0]
-    p += 2
+    for size in (10, 10):  # BSP nodes, lines
+        p += 2 + struct.unpack_from("<H", bsp, p)[0] * size
+    n_things, n_decos = struct.unpack_from("<HH", bsp, p)
+    p += 4
     out = []
-    for i in range(n):
-        tag, x, y, kind, flags = struct.unpack_from("<HBBBB", bsp, p + 6 * i)
-        out.append({"tag": tag, "x": x * 8, "y": y * 8, "type": kind, "flags": flags})
+    for i in range(n_things):
+        x, y, kind, flags, param = struct.unpack_from("<BBBBH", bsp, p + 6 * i)
+        out.append({"x": x * 8, "y": y * 8, "type": kind, "flags": flags, "tag": param})
+    p += 6 * n_things
+    for i in range(n_decos):
+        x, y, z, kind, flags, extra = struct.unpack_from("<BBBBHB", bsp, p + 7 * i)
+        out.append({"x": x * 8, "y": y * 8, "z": z, "type": kind, "flags": flags, "tag": extra})
     return out
 
 

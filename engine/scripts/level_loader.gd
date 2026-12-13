@@ -116,6 +116,8 @@ func _build_things(dir: String, scale: float) -> Node3D:
 		var record := {"thing": t, "cell": cell0, "nodes": [], "sprite": null}
 		entities.append(record)
 		var base_pos := Vector3(float(t["x"]) * scale, g.floor_at(cell0), float(t["y"]) * scale)
+		# Decorations carry a height (wall and ceiling mounted things).
+		var lift := float(t.get("z", 0)) * scale
 		if remaster and LIGHTS.has(str(t.get("name", ""))):
 			var spec: Array = LIGHTS[str(t["name"])]
 			var light := OmniLight3D.new()
@@ -125,11 +127,11 @@ func _build_things(dir: String, scale: float) -> Node3D:
 			light.omni_attenuation = 1.4
 			light.shadow_enabled = quality >= 1
 			light.light_volumetric_fog_energy = 1.5
-			light.position = base_pos + Vector3(0, 0.7, 0)
+			light.position = base_pos + Vector3(0, lift if lift > 0.0 else 0.7, 0)
 			if FLAMES.has(str(t["name"])):
 				var f: Array = FLAMES[str(t["name"])]
 				var fire := Fx.fire(f[0])
-				fire.position = base_pos + Vector3(0, f[1], 0)
+				fire.position = base_pos + Vector3(0, lift if lift > 0.0 else f[1], 0)
 				layer.add_child(fire)
 				light.position = fire.position + Vector3(0, 0.12, 0)
 			light.set_meta("base_energy", spec[1])
@@ -141,7 +143,7 @@ func _build_things(dir: String, scale: float) -> Node3D:
 					prop_cache[part] = _prop_mesh(dir, data["prop_meshes"][part], scale)
 				var mi := MeshInstance3D.new()
 				mi.mesh = prop_cache[part]
-				mi.position = base_pos
+				mi.position = base_pos + Vector3(0, lift, 0)
 				layer.add_child(mi)
 				record["nodes"].append(mi)
 			prop_count += 1
@@ -191,7 +193,7 @@ func _build_things(dir: String, scale: float) -> Node3D:
 					else BaseMaterial3D.TEXTURE_FILTER_NEAREST
 		sp.name = "%s_%d" % [str(t.get("name", "thing")).replace(" ", "_"), sprite_count]
 		var cell := Vector2i(int(t["y"]) / 64, int(t["x"]) / 64)
-		sp.position = Vector3(float(t["x"]) * scale, g.floor_at(cell), float(t["y"]) * scale)
+		sp.position = Vector3(float(t["x"]) * scale, g.floor_at(cell) + lift, float(t["y"]) * scale)
 		sp.set_meta("kind", t.get("kind", ""))
 		sp.set_meta("idle_frames", 2 if t.get("kind", "") in ["monster", "npc"] else int(info["frames"]))
 		layer.add_child(sp)

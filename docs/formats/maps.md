@@ -39,8 +39,11 @@ Coordinates in bytes: one unit = 8 world units (one tile = 8). Little-endian.
 | 0x14 | 5 bytes | Unknown |
 | 0x19 | u16 + n × 10 | **BSP nodes** |
 | … | u16 + n × 10 | **Lines** (walls) |
-| … | u16 + n × 6 | **Things** (placed objects) |
-| … | variable | Events / scripts (not decoded yet; 10 zero bytes in `map_test`) |
+| … | u16 n_things, u16 n_decorations | Counts |
+| … | n_things × 6 | **Things** (placed objects) |
+| … | n_decorations × 7 | **Decorations** with height: `x y z type u16 flags u8 extra` (wall/ceiling mounted) |
+| … | u32 + n × 8 | Events (two u32 per entry; 7 in `map_m01`, 35 in `map_lava`) — 🔍 meaning |
+| … | variable | String / reference tables and 9-byte script bytecode (opcodes < 0x22) — 🔍 (read order traced in `beginLoadMap`, ARM9 `0x02042B9C`–`0x02043D2C`) |
 | end − 2560 | 512 bytes | **Tile map** 32×32, 4 bits per tile (low nibble first); `0` = walkable |
 | end − 2048 | 1024 bytes | Per-tile value (unknown; constant in `map_test`) |
 | end − 1024 | 1024 bytes | Per-tile value (unknown; constant in `map_test`) |
@@ -67,7 +70,7 @@ Coordinates in bytes: one unit = 8 world units (one tile = 8). Little-endian.
 
 | Byte | Description |
 |---|---|
-| 0–1 | u16 unknown (id / tag?) |
-| 2–3 | `x y` (tile center: `8·n + 4`) |
-| 4 | Sprite / entity tile id ([entities](entities.md)) |
-| 5 | Flags |
+| 0–1 | `x y` (tile center: `8·n + 4`) |
+| 2 | Sprite / entity tile id ([entities](entities.md)) |
+| 3 | Flags |
+| 4–5 | u16 parameter (script tag?) |
