@@ -125,9 +125,12 @@ class TextureBank:
         from PIL import Image
 
         t = self.texs[tex_index]
-        a, b = self.pals[pal_index]
+        a, _ = self.pals[pal_index]
+        # Some textures use more colors than their palette record holds; the DS then reads the palette memory
+        # that follows (the next palettes in load order), so read past the record end instead of using filler.
+        need = 2 * PALETTE_COLORS.get(t.fmt, 0)
         texel = lz10.decompress(self.texels[t.start:t.end])
-        w, h, rgba = decode(t, texel, self.palettes[a:b], color0_transparent or t.sprite)
+        w, h, rgba = decode(t, texel, self.palettes[a:a + need], color0_transparent or t.sprite)
         im = Image.frombytes("RGBA", (w, h), rgba)
         if pad and (w, h) != (t.alloc_w, t.alloc_h):
             full = Image.new("RGBA", (t.alloc_w, t.alloc_h), (0, 0, 0, 0))

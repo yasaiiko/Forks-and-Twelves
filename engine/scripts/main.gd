@@ -8,14 +8,19 @@ extends Node3D
 ##   --classic                original DS look (no dynamic lights, unshaded)
 ##   --autoplay=<keys>        scripted actions before the screenshot (see _autoplay)
 ##   --seed=<n>               combat random seed
+##   --quality=<low|medium|high|ultra>   graphics preset (default: high)
+##   --benchmark              turn around for a few seconds, print the average FPS and quit
 
 var options := {}
 var player: GridPlayer
 var hud: Label
 var game_hud: Hud
 var game: Game
+var audio: GameAudio
 var things: Node3D
 var remaster := true
+var quality := 2
+var show_debug := false
 var torch_lights: Array[OmniLight3D] = []
 var _anim_time := 0.0
 var _flicker_time := 0.0
@@ -31,7 +36,11 @@ func _ready() -> void:
 	var map_name := str(options.get("map", "map_m01"))
 	var loader := LevelLoader.new()
 	remaster = not options.has("classic")
+	quality = ["low", "medium", "high", "ultra"].find(str(options.get("quality", "high")))
+	if quality < 0:
+		quality = 2
 	loader.remaster = remaster
+	loader.quality = quality
 	var level := loader.load_level(levels.simplify_path(), map_name)
 	if level == null:
 		_fatal(loader.error)
@@ -62,11 +71,12 @@ func _ready() -> void:
 		# The player's own light: a warm lantern, like carrying a torch.
 		var lantern := OmniLight3D.new()
 		lantern.light_color = Color(1.0, 0.88, 0.72)
-		lantern.light_energy = 2.2
+		lantern.light_energy = 1.0
 		lantern.omni_range = 7.0
 		lantern.omni_attenuation = 1.2
 		lantern.position = Vector3(0.15, 0.1, 0)
 		player.camera.add_child(lantern)
+		player.camera.add_child(Fx.dust())
 
 	hud = Label.new()
 	hud.position = Vector2(12, 8)
@@ -77,6 +87,12 @@ func _ready() -> void:
 	game.name = "Game"
 	add_child(game)
 	game.hud = game_hud
+	game_hud.set_level_name(_level_title(map_name))
+	audio = GameAudio.new()
+	audio.name = "Audio"
+	add_child(audio)
+	audio.setup(levels.simplify_path().get_base_dir().path_join("sounds"), map_name, remaster)
+	game.audio = audio
 	game.setup(grid, player, loader.entities, int(options.get("seed", "1")))
 	game._refresh_hud()
 	game_hud.log_message("Pad: sticks move/turn, A or RT attack, Y or LT potion")
@@ -84,6 +100,9 @@ func _ready() -> void:
 	print("Loaded %s: %d triangles, %d sprites, %d props, start %s facing %d" % [
 		map_name, loader.triangle_count, loader.sprite_count, loader.prop_count, start, facing])
 
+	if options.has("benchmark"):
+		await _benchmark()
+		return
 	if options.has("autoplay"):
 		await _autoplay(str(options["autoplay"]))
 	if options.has("screenshot"):
@@ -96,6 +115,8 @@ func _unhandled_input(event: InputEvent) -> void:
 	elif event.is_action_pressed("fullscreen"):
 		var full := DisplayServer.window_get_mode() == DisplayServer.WINDOW_MODE_FULLSCREEN
 		DisplayServer.window_set_mode(DisplayServer.WINDOW_MODE_WINDOWED if full else DisplayServer.WINDOW_MODE_FULLSCREEN)
+	elif event.is_action_pressed("debug"):
+		show_debug = not show_debug
 	elif event.is_action_pressed("quit"):
 		get_tree().quit()
 
@@ -116,7 +137,10 @@ func _process(delta: float) -> void:
 			if n > 1 and not sp.has_meta("hold"):
 				sp.frame = (sp.frame + 1) % n
 
+	if game_hud and player:
+		game_hud.set_facing(player.facing)
 	if hud and player:
+		hud.visible = show_debug
 		hud.text = "%s  tile %s  facing %s  %d fps" % [
 			options.get("map", "map_m01"), player.cell, "NESW"[player.facing], Engine.get_frames_per_second()]
 
@@ -133,10 +157,10 @@ func _setup_environment() -> void:
 	if remaster:
 		env.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR
 		env.ambient_light_color = Color(0.55, 0.5, 0.48)
-		env.ambient_light_energy = 1.5
-		env.tonemap_mode = Environment.TONE_MAPPER_FILMIC
-		env.tonemap_exposure = 1.45
-		env.ssao_enabled = true
+		env.ambient_light_energy = 0.45
+		env.tonemap_mode = Environment.TONE_MAPPER_ACES
+		env.tonemap_exposure = 1.0
+		env.ssao_enabled = quality >= 1
 		env.ssao_radius = 0.6
 		env.ssao_intensity = 2.0
 		env.glow_enabled = true
@@ -149,6 +173,18 @@ func _setup_environment() -> void:
 		env.fog_depth_begin = 5.0
 		env.fog_depth_end = 16.0
 		env.fog_light_color = Color(0.03, 0.025, 0.02)
+		if quality >= 2:
+			# Volumetric fog catches the torch light: visible halos and light shafts in the dust.
+			env.volumetric_fog_enabled = true
+			env.volumetric_fog_density = 0.035
+			env.volumetric_fog_albedo = Color(0.85, 0.8, 0.72)
+			env.volumetric_fog_length = 14.0
+			env.volumetric_fog_detail_spread = 2.0
+			env.volumetric_fog_ambient_inject = 0.15
+		if quality >= 3:
+			env.sdfgi_enabled = true
+			env.sdfgi_use_occlusion = true
+			env.sdfgi_energy = 0.8
 	var we := WorldEnvironment.new()
 	we.environment = env
 	add_child(we)
@@ -167,6 +203,7 @@ func _setup_input() -> void:
 		"use_potion": [[KEY_H], [JOY_BUTTON_Y]],
 		"restart": [[KEY_R], [JOY_BUTTON_START]],
 		"fullscreen": [[KEY_F11], []],
+		"debug": [[KEY_F3], []],
 		"quit": [[KEY_ESCAPE], [JOY_BUTTON_BACK]],
 	}
 	for action in binds:
@@ -193,6 +230,28 @@ func _setup_input() -> void:
 		m.axis_value = sticks[action][1]
 		InputMap.action_set_deadzone(action, 0.5)
 		InputMap.action_add_event(action, m)
+
+
+func _level_title(map_name: String) -> String:
+	var names := {"map_hub": "The Hub", "map_forge": "The Forge", "map_lava": "The Lava Caverns",
+			"map_bug": "The Hive", "map_menu": "Zharrkarag", "map_test": "Test Room"}
+	if names.has(map_name):
+		return names[map_name]
+	return "Level %d" % int(map_name.trim_prefix("map_m"))
+
+
+func _benchmark() -> void:
+	await get_tree().create_timer(1.0).timeout
+	var samples: Array[float] = []
+	for i in 16:
+		player.request("turn_right" if i % 4 != 3 else "move_forward")
+		await get_tree().create_timer(0.4).timeout
+		samples.append(Engine.get_frames_per_second())
+	var avg := 0.0
+	for v in samples:
+		avg += v
+	print("Benchmark quality=%d: avg %.1f fps, min %.1f" % [quality, avg / samples.size(), samples.min()])
+	get_tree().quit()
 
 
 ## Scripted input for tests and captures: w s a d (move), q e (turn), x (attack), h (potion), . (wait a beat).

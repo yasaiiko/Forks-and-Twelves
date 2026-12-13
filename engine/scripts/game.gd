@@ -14,6 +14,7 @@ const FRAME_CORPSE := 8
 var grid: Grid
 var player: GridPlayer
 var hud: Hud
+var audio: GameAudio
 var rng := RandomNumberGenerator.new()
 
 var health := GameRules.PLAYER_HEALTH
@@ -74,21 +75,26 @@ func player_attack() -> void:
 		return
 	var target := Grid.neighbor(player.cell, player.facing, 0)
 	if not is_occupied(target):
+		_sfx("swing")
 		_say("You swing at the air.")
 		_end_player_turn()
 		return
 	var m: Dictionary = monsters[target]
 	var r := GameRules.player_attack(rng)
+	var where: Vector3 = m["sprite"].position
 	m["awake"] = true
+	_sfx("swing")
 	if not r["hit"]:
 		_say("You miss the %s." % m["name"])
 	else:
 		m["stats"]["health"] -= r["damage"]
+		_sfx("hit", where)
 		if m["stats"]["health"] <= 0:
 			_kill(m)
 		else:
 			_say("%s %s for %d." % ["Critical! You hit the" if r["crit"] else "You hit the", m["name"], r["damage"]])
 			_flash(m["sprite"], FRAME_PAIN)
+			_sfx("monster_pain", where)
 	player.swing()
 	_end_player_turn()
 
@@ -165,6 +171,7 @@ func _monster_attack(m: Dictionary) -> void:
 		_say("The %s misses." % m["name"])
 		return
 	health -= r["damage"]
+	_sfx("player_hurt")
 	_say("The %s hits you for %d." % [m["name"], r["damage"]])
 	player.hurt()
 	if hud:
@@ -184,6 +191,7 @@ func _kill(m: Dictionary) -> void:
 	sp.set_meta("idle_frames", 1)
 	sp.frame = min(FRAME_CORPSE, sp.hframes - 1)
 	_say("You killed the %s!" % m["name"])
+	_sfx("monster_death", sp.position)
 	if monsters_alive() == 0 and hud:
 		hud.show_banner("LEVEL CLEARED", "All %d monsters defeated" % _monster_total)
 
@@ -218,12 +226,15 @@ func _collect(cell: Vector2i) -> void:
 	for p in pickups[cell]:
 		match p["kind"]:
 			"gold":
+				_sfx("gold")
 				gold += p["amount"]
 				_say("+%d gold" % p["amount"])
 			"potion":
+				_sfx("pickup")
 				potions += p["amount"]
 				_say("Picked up a Health Potion.")
 			"large_potion":
+				_sfx("pickup")
 				large_potions += p["amount"]
 				_say("Picked up a Large Health Potion.")
 			"heal":
@@ -233,7 +244,13 @@ func _collect(cell: Vector2i) -> void:
 	pickups.erase(cell)
 
 
+func _sfx(role: String, at = null) -> void:
+	if audio:
+		audio.play(role, at)
+
+
 func _heal(amount: int, what: String) -> void:
+	_sfx("potion")
 	var before := health
 	health = min(max_health, health + amount)
 	_say("%s: +%d health." % [what, health - before])

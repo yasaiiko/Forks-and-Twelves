@@ -1,0 +1,27 @@
+{
+ "_note": "Sound record indices (gamedata/sounds/index.json). Roles marked provisional were chosen from ARM9 call-site groups plus acoustic analysis and must be confirmed (roadmap 6.4).",
+ "provisional": true,
+ "roles": {
+  "swing": [90, 94],
+  "hit": [37, 56],
+  "miss": [90],
+  "monster_pain": [164, 165],
+  "monster_death": [172, 117],
+  "player_hurt": [157],
+  "gold": [48],
+  "potion": [170],
+  "pickup": [244],
+  "fire_pit": [82],
+  "switch": [228],
+  "secret": [197],
+  "ui": [216, 217, 218, 219]
+ },
+ "music": {
+  "map_menu": 38, "map_hub": 146, "map_m01": 136, "map_m02": 138, "map_m03": 139, "map_m04": 141,
+  "map_m05": 142, "map_m06": 143, "map_m07": 144, "map_m08": 145, "map_forge": 139, "map_lava": 141,
+  "map_bug": 142, "map_test": 136
+ },
+ "ambient": {
+  "default": 1, "map_forge": 21, "map_lava": 29, "map_bug": 110, "map_hub": 129
+ }
+}

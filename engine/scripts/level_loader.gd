@@ -21,8 +21,13 @@ const LIGHTS := {
 	"Geothermal Vent": [Color(1.0, 0.4, 0.12), 1.5, 3.5],
 }
 
+## Flame effects per light source name: [scale, height above the floor in tiles].
+const FLAMES := {"Torchiere": [1.0, 0.72], "Sconce": [0.8, 0.7], "Fire": [2.6, 0.08], "Oven": [2.0, 0.3]}
+
 ## Remaster mode: per-pixel lighting, normal maps, light sources. Classic mode keeps the DS look.
 var remaster := true
+## 0 low, 1 medium, 2 high, 3 ultra (see main.gd).
+var quality := 2
 var lights: Array[OmniLight3D] = []
 var data: Dictionary = {}
 var triangle_count := 0
@@ -52,21 +57,7 @@ func load_level(levels_dir: String, map_name: String) -> Node3D:
 		var uv: Array = surf["uv"]
 		var col: Array = surf["col"]
 		var n := pos.size() / 3
-		var verts := PackedVector3Array()
-		var uvs := PackedVector2Array()
-		var colors := PackedColorArray()
-		verts.resize(n)
-		uvs.resize(n)
-		colors.resize(n)
-		for i in n:
-			verts[i] = Vector3(pos[i * 3], pos[i * 3 + 2], pos[i * 3 + 1]) * scale
-			uvs[i] = Vector2(uv[i * 2], 1.0 - uv[i * 2 + 1])
-			colors[i] = Color(col[i * 3], col[i * 3 + 1], col[i * 3 + 2])
-		var arrays := []
-		arrays.resize(Mesh.ARRAY_MAX)
-		arrays[Mesh.ARRAY_VERTEX] = verts
-		arrays[Mesh.ARRAY_TEX_UV] = uvs
-		arrays[Mesh.ARRAY_COLOR] = colors
+		var arrays := _surface_arrays(pos, uv, col, scale)
 		mesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arrays)
 		mesh.surface_set_material(mesh.get_surface_count() - 1, _material(dir, materials[int(surf["material"])]))
 		triangle_count += n / 3
@@ -101,22 +92,7 @@ func _prop_mesh(dir: String, m: Dictionary, scale: float) -> ArrayMesh:
 	var pos: Array = m["pos"]
 	var uv: Array = m["uv"]
 	var col: Array = m["col"]
-	var n := pos.size() / 3
-	var verts := PackedVector3Array()
-	var uvs := PackedVector2Array()
-	var colors := PackedColorArray()
-	verts.resize(n)
-	uvs.resize(n)
-	colors.resize(n)
-	for i in n:
-		verts[i] = Vector3(pos[i * 3], pos[i * 3 + 2], pos[i * 3 + 1]) * scale
-		uvs[i] = Vector2(uv[i * 2], 1.0 - uv[i * 2 + 1])
-		colors[i] = Color(col[i * 3], col[i * 3 + 1], col[i * 3 + 2])
-	var arrays := []
-	arrays.resize(Mesh.ARRAY_MAX)
-	arrays[Mesh.ARRAY_VERTEX] = verts
-	arrays[Mesh.ARRAY_TEX_UV] = uvs
-	arrays[Mesh.ARRAY_COLOR] = colors
+	var arrays := _surface_arrays(pos, uv, col, scale)
 	var mesh := ArrayMesh.new()
 	mesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arrays)
 	mesh.surface_set_material(0, _material(dir, {"texture": m["texture"], "transparent": true}))
@@ -146,8 +122,15 @@ func _build_things(dir: String, scale: float) -> Node3D:
 			light.light_energy = spec[1]
 			light.omni_range = spec[2]
 			light.omni_attenuation = 1.4
-			light.shadow_enabled = true
+			light.shadow_enabled = quality >= 1
+			light.light_volumetric_fog_energy = 1.5
 			light.position = base_pos + Vector3(0, 0.7, 0)
+			if FLAMES.has(str(t["name"])):
+				var f: Array = FLAMES[str(t["name"])]
+				var fire := Fx.fire(f[0])
+				fire.position = base_pos + Vector3(0, f[1], 0)
+				layer.add_child(fire)
+				light.position = fire.position + Vector3(0, 0.12, 0)
 			light.set_meta("base_energy", spec[1])
 			layer.add_child(light)
 			lights.append(light)
@@ -227,6 +210,22 @@ func _apply_pbr(mat: StandardMaterial3D, base: String, use_hd: bool) -> void:
 				mat.set_meta("scroll", true)
 
 
+## Triangles -> mesh arrays with normals and tangents (needed by normal maps and parallax).
+## Game axes (X, Y, Z up) map to Godot (X, Z, Y), a mirror, so each triangle's winding is reversed.
+func _surface_arrays(pos: Array, uv: Array, col: Array, scale: float) -> Array:
+	var st := SurfaceTool.new()
+	st.begin(Mesh.PRIMITIVE_TRIANGLES)
+	var n := pos.size() / 3
+	for t in range(0, n - 2, 3):
+		for i in [t, t + 2, t + 1]:
+			st.set_uv(Vector2(uv[i * 2], 1.0 - uv[i * 2 + 1]))
+			st.set_color(Color(col[i * 3], col[i * 3 + 1], col[i * 3 + 2]))
+			st.add_vertex(Vector3(pos[i * 3], pos[i * 3 + 2], pos[i * 3 + 1]) * scale)
+	st.generate_normals()
+	st.generate_tangents()
+	return st.commit_to_arrays()
+
+
 func _material(dir: String, m: Dictionary) -> StandardMaterial3D:
 	var mat := StandardMaterial3D.new()
 	# Classic: lighting baked into DS vertex colors, unshaded. Remaster: per-pixel lights on top of it.
@@ -260,10 +259,10 @@ func _material(dir: String, m: Dictionary) -> StandardMaterial3D:
 				# Parallax occlusion: mortar and cracks sink into the surface.
 				mat.heightmap_enabled = true
 				mat.heightmap_texture = ImageTexture.create_from_image(himg)
-				mat.heightmap_scale = 4.0
-				mat.heightmap_deep_parallax = true
+				mat.heightmap_scale = 2.2
+				mat.heightmap_deep_parallax = quality >= 2
 				mat.heightmap_min_layers = 8
-				mat.heightmap_max_layers = 24
+				mat.heightmap_max_layers = 24 if quality >= 3 else 16
 				mat.roughness = 1.0
 				mat.metallic_specular = 0.6
 		_apply_pbr(mat, (hd if use_hd else tex_path).get_basename(), use_hd)

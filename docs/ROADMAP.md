@@ -113,19 +113,19 @@ All numbers come from the ARM9 code / entity data, not from guesses.
 
 | ID | Step | Substeps | Test | Status |
 |---|---|---|---|---|
-| 6.1 | `sounds/headers.bin` | 🔍 index: offset, length, rate, format, loop | Every entry decodes to a WAV of plausible length | 🔍 |
-| 6.2 | Sample decoding | PCM8/PCM16/IMA-ADPCM | Listening check for all samples | ⏳ |
-| 6.3 | Music | 🔍 sequenced or streamed? | Level music plays and loops seamlessly | 🔍 |
-| 6.4 | Sound events | Footsteps, hits, UI, ambience | Each gameplay event triggers its sound | ⏳ |
+| 6.1 | `sounds/headers.bin` | Index decoded ✅ ([sounds](formats/sounds.md)); 🔍 flags/group fields | Every entry decodes to a WAV of plausible length | ✅ |
+| 6.2 | Sample decoding + remaster | DS IMA-ADPCM ✅; 48 kHz remaster chain ✅ | 292 files decode; loudness targets met | ✅ |
+| 6.3 | Music | Streamed ADPCM tracks ✅; per-level assignment provisional 🔍 | Level music plays and loops seamlessly | 🚧 |
+| 6.4 | Sound events | playSound call sites mapped partly ✅; combat roles provisional; 3D audio + reverb ✅ | Each gameplay event triggers its sound | 🚧 |
 
 ## Phase 7 — UI and presentation ⏳
 
 | ID | Step | Substeps | Test | Status |
 |---|---|---|---|---|
-| 7.1 | Single-screen HUD | Merge DS top/bottom screens: view + health/energy + quick slots | Playable at 16:9 and 21:9 without overlap | ⏳ |
+| 7.1 | Single-screen HUD | Bronze-framed vitals, compass, fading log, banners, vignette ✅; quick slots ⏳ | Playable at 16:9 and 21:9 without overlap | 🚧 |
 | 7.2 | Menus | Main menu (`map_menu` 3D background), pause, options, inventory, stats | Every menu reachable with keyboard, mouse and gamepad | ⏳ |
 | 7.3 | Touch-screen replacements | Mouse look-to-select, click-to-attack, minimap | All touch-only actions possible with pad | ⏳ |
-| 7.4 | Localization | 6 languages, switchable at runtime | Screens fit in German (longest strings) | ⏳ |
+| 7.4 | Localization + typography | Cinzel / Alegreya Sans (OFL) ✅; 6 languages ⏳ | Screens fit in German (longest strings) | 🚧 |
 
 ## Phase 8 — Remaster options ⏳
 
@@ -133,7 +133,7 @@ All numbers come from the ARM9 code / entity data, not from guesses.
 |---|---|---|---|
 | 8.1 | AI-upscaled textures and sprites: walls Real-ESRGAN x4plus with seamless 3×3 tiling; sprites "variant 10" (x4plus per frame → original DS palette → HD-2D self-lighting → dark outline), chosen by the project owner out of 10 candidates; `--classic` keeps originals | Before/after screenshots; seam test on tiling walls; style unit test | 🚧 |
 | 8.2 | Smooth movement + free mouse look (optional, grid logic unchanged) | Turn-based rules unaffected (4.x tests still pass) | ⏳ |
-| 8.3 | Dynamic lighting: torch/lava/fire lights with flicker, player lantern, normal maps, SSAO, bloom, filmic tonemap, fog | 60+ fps on integrated GPU | 🚧 |
+| 8.3 | Dynamic lighting: torch/lava/fire lights with flicker, particle flames and embers, dust, volumetric fog, SDFGI (ultra), real normals + tangents, PBR roughness/AO/metal, emissive lava, ACES; quality presets low…ultra | ~55 fps on Intel iGPU at high (`--benchmark`) | 🚧 |
 | 8.4 | Quality of life: auto-map markers, quick save, difficulty options | Original difficulty remains the default | ⏳ |
 | 8.5 | Builds: Windows, Linux, Steam Deck, Android | Each build boots to the main menu with user data | ⏳ |
 

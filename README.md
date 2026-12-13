@@ -59,7 +59,11 @@ Remaster assets (optional, needs [realesrgan-ncnn-vulkan](https://github.com/xin
 
 ```sh
 python tools/remaster.py upscale gamedata/levels   # AI x4 textures and sprites, cached in gamedata/hd_cache
+python tools/sounds.py gamedata/data/sounds gamedata/sounds   # extract the 292 sounds
+python tools/audio_remaster.py gamedata/sounds                # 48 kHz remastered audio
 ```
+
+Graphics presets: `--quality=low|medium|high|ultra` (default high). `--benchmark` prints the average FPS.
 
 The engine starts in **Remaster** mode (dynamic torch/lava lights, player lantern, normal maps, SSAO, bloom,
 HD textures when present). `--classic` shows the original DS look.
@@ -95,6 +99,8 @@ Tested version: `ORCS & ELVES`, game code `YOEP` (Europe, multi-language).
 - [Textures, palettes and materials](docs/formats/textures.md)
 - [Entities and sprites](docs/formats/entities.md)
 - [Remaster look](docs/remaster.md)
+- [Sounds](docs/formats/sounds.md)
+- [PC edition design](docs/DESIGN_PC.md)
 
 ## License
 

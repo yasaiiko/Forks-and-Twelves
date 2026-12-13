@@ -1,103 +1,205 @@
 class_name Hud
 extends CanvasLayer
-## Single-screen HUD: health bar, gold, potions, kills, message log and banners.
+## Single-screen HUD: bronze-framed vitals, compass, fading combat log and banners.
+## Fonts: Cinzel (titles) and Alegreya Sans (text), both SIL Open Font License (engine/fonts).
 
+const BRONZE := Color(0.72, 0.55, 0.28)
+const PARCHMENT := Color(0.96, 0.9, 0.76)
+
+var title_font: FontFile
+var text_font: FontFile
+var bold_font: FontFile
+
+var _root: Control
 var _health_bar: ProgressBar
+var _energy_bar: ProgressBar
 var _health_label: Label
 var _stats: Label
-var _log: Label
+var _compass: Label
+var _level: Label
+var _log_box: VBoxContainer
 var _banner: Label
 var _sub: Label
-var _lines: Array[String] = []
 var _hurt: ColorRect
 
 
 func _ready() -> void:
-	var font_size := 22
+	title_font = load("res://fonts/Cinzel.ttf")
+	text_font = load("res://fonts/AlegreyaSans-Regular.ttf")
+	bold_font = load("res://fonts/AlegreyaSans-Bold.ttf")
+	_root = Control.new()
+	_root.set_anchors_preset(Control.PRESET_FULL_RECT)
+	_root.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	var theme := Theme.new()
+	theme.default_font = text_font
+	theme.default_font_size = 20
+	theme.set_color("font_color", "Label", PARCHMENT)
+	theme.set_color("font_shadow_color", "Label", Color(0, 0, 0, 0.85))
+	theme.set_constant("shadow_offset_x", "Label", 2)
+	theme.set_constant("shadow_offset_y", "Label", 2)
+	_root.theme = theme
+	add_child(_root)
+
 	_hurt = ColorRect.new()
-	_hurt.color = Color(0.6, 0, 0, 0)
+	_hurt.color = Color(0.55, 0, 0, 0)
 	_hurt.set_anchors_preset(Control.PRESET_FULL_RECT)
 	_hurt.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	add_child(_hurt)
+	_root.add_child(_hurt)
+	_root.add_child(_vignette())
 
+	# Vitals panel, bottom left
 	var panel := PanelContainer.new()
-	panel.position = Vector2(20, 0)
 	panel.anchor_top = 1.0
 	panel.anchor_bottom = 1.0
-	panel.offset_top = -110
-	panel.offset_bottom = -20
-	var style := StyleBoxFlat.new()
-	style.bg_color = Color(0.05, 0.04, 0.03, 0.72)
-	style.border_color = Color(0.55, 0.42, 0.2)
-	style.set_border_width_all(2)
-	style.set_corner_radius_all(6)
-	style.set_content_margin_all(10)
-	panel.add_theme_stylebox_override("panel", style)
-	add_child(panel)
+	panel.offset_left = 24
+	panel.offset_top = -150
+	panel.offset_bottom = -24
+	panel.add_theme_stylebox_override("panel", _frame())
+	_root.add_child(panel)
 	var box := VBoxContainer.new()
+	box.add_theme_constant_override("separation", 6)
 	panel.add_child(box)
-	_health_label = Label.new()
-	_health_label.add_theme_font_size_override("font_size", font_size)
+	_health_label = _label("", title_font, 20)
 	box.add_child(_health_label)
-	_health_bar = ProgressBar.new()
-	_health_bar.custom_minimum_size = Vector2(320, 18)
-	_health_bar.show_percentage = false
-	var fill := StyleBoxFlat.new()
-	fill.bg_color = Color(0.75, 0.12, 0.1)
-	_health_bar.add_theme_stylebox_override("fill", fill)
+	_health_bar = _bar(Color(0.78, 0.1, 0.08), Color(0.35, 0.02, 0.02))
 	box.add_child(_health_bar)
-	_stats = Label.new()
-	_stats.add_theme_font_size_override("font_size", 18)
-	_stats.add_theme_color_override("font_color", Color(0.95, 0.85, 0.55))
+	_energy_bar = _bar(Color(0.25, 0.55, 0.95), Color(0.05, 0.12, 0.3))
+	_energy_bar.custom_minimum_size.y = 10
+	_energy_bar.value = 100
+	box.add_child(_energy_bar)
+	_stats = _label("", bold_font, 18)
+	_stats.add_theme_color_override("font_color", Color(0.98, 0.84, 0.48))
 	box.add_child(_stats)
 
-	_log = Label.new()
-	_log.anchor_left = 1.0
-	_log.anchor_right = 1.0
-	_log.anchor_top = 1.0
-	_log.anchor_bottom = 1.0
-	_log.offset_left = -520
-	_log.offset_right = -20
-	_log.offset_top = -150
-	_log.offset_bottom = -20
-	_log.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
-	_log.vertical_alignment = VERTICAL_ALIGNMENT_BOTTOM
-	_log.add_theme_font_size_override("font_size", 18)
-	_log.add_theme_color_override("font_shadow_color", Color.BLACK)
-	add_child(_log)
+	# Compass and level name, top center
+	_compass = _label("N", title_font, 30)
+	_compass.set_anchors_preset(Control.PRESET_CENTER_TOP)
+	_compass.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	_compass.offset_top = 14
+	_compass.grow_horizontal = Control.GROW_DIRECTION_BOTH
+	_compass.add_theme_color_override("font_color", BRONZE.lightened(0.3))
+	_root.add_child(_compass)
+	_level = _label("", title_font, 18)
+	_level.set_anchors_preset(Control.PRESET_CENTER_TOP)
+	_level.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	_level.offset_top = 52
+	_level.grow_horizontal = Control.GROW_DIRECTION_BOTH
+	_root.add_child(_level)
 
-	_banner = Label.new()
+	# Combat log, bottom right
+	_log_box = VBoxContainer.new()
+	_log_box.anchor_left = 1.0
+	_log_box.anchor_right = 1.0
+	_log_box.anchor_top = 1.0
+	_log_box.anchor_bottom = 1.0
+	_log_box.offset_left = -760
+	_log_box.offset_right = -28
+	_log_box.offset_top = -220
+	_log_box.offset_bottom = -24
+	_log_box.alignment = BoxContainer.ALIGNMENT_END
+	_root.add_child(_log_box)
+
+	_banner = _label("", title_font, 72)
 	_banner.set_anchors_preset(Control.PRESET_CENTER)
 	_banner.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	_banner.add_theme_font_size_override("font_size", 64)
-	_banner.add_theme_color_override("font_color", Color(0.95, 0.8, 0.4))
-	_banner.add_theme_color_override("font_shadow_color", Color.BLACK)
-	_banner.visible = false
 	_banner.grow_horizontal = Control.GROW_DIRECTION_BOTH
 	_banner.grow_vertical = Control.GROW_DIRECTION_BOTH
-	add_child(_banner)
-	_sub = Label.new()
+	_banner.add_theme_color_override("font_color", Color(0.95, 0.75, 0.35))
+	_banner.visible = false
+	_root.add_child(_banner)
+	_sub = _label("", text_font, 26)
 	_sub.set_anchors_preset(Control.PRESET_CENTER)
-	_sub.position.y += 60
 	_sub.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	_sub.add_theme_font_size_override("font_size", 24)
 	_sub.grow_horizontal = Control.GROW_DIRECTION_BOTH
+	_sub.offset_top = 70
 	_sub.visible = false
-	add_child(_sub)
+	_root.add_child(_sub)
+
+
+func _label(text: String, font: Font, size: int) -> Label:
+	var l := Label.new()
+	l.text = text
+	l.add_theme_font_override("font", font)
+	l.add_theme_font_size_override("font_size", size)
+	l.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	return l
+
+
+func _frame() -> StyleBoxFlat:
+	var s := StyleBoxFlat.new()
+	s.bg_color = Color(0.06, 0.045, 0.03, 0.82)
+	s.border_color = BRONZE
+	s.set_border_width_all(2)
+	s.set_corner_radius_all(4)
+	s.set_content_margin_all(14)
+	s.shadow_color = Color(0, 0, 0, 0.6)
+	s.shadow_size = 8
+	return s
+
+
+func _bar(fill_color: Color, back_color: Color) -> ProgressBar:
+	var b := ProgressBar.new()
+	b.custom_minimum_size = Vector2(360, 20)
+	b.show_percentage = false
+	var fill := StyleBoxFlat.new()
+	fill.bg_color = fill_color
+	fill.set_corner_radius_all(3)
+	fill.border_color = fill_color.lightened(0.35)
+	fill.border_width_top = 2
+	var back := StyleBoxFlat.new()
+	back.bg_color = back_color
+	back.set_corner_radius_all(3)
+	back.border_color = BRONZE.darkened(0.3)
+	back.set_border_width_all(1)
+	b.add_theme_stylebox_override("fill", fill)
+	b.add_theme_stylebox_override("background", back)
+	return b
+
+
+func _vignette() -> TextureRect:
+	var g := Gradient.new()
+	g.colors = PackedColorArray([Color(0, 0, 0, 0), Color(0, 0, 0, 0.55)])
+	g.offsets = PackedFloat32Array([0.55, 1.0])
+	var tex := GradientTexture2D.new()
+	tex.gradient = g
+	tex.fill = GradientTexture2D.FILL_RADIAL
+	tex.fill_from = Vector2(0.5, 0.5)
+	tex.fill_to = Vector2(1.05, 1.05)
+	var r := TextureRect.new()
+	r.texture = tex
+	r.stretch_mode = TextureRect.STRETCH_SCALE
+	r.set_anchors_preset(Control.PRESET_FULL_RECT)
+	r.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	return r
 
 
 func update_stats(health: int, max_health: int, gold: int, potions: int, large: int, kills: int, alive: int) -> void:
 	_health_bar.max_value = max_health
 	_health_bar.value = health
 	_health_label.text = "Health  %d / %d" % [health, max_health]
-	_stats.text = "Gold %d    Potions %d (+%d large)    Kills %d    Monsters left %d" % [gold, potions, large, kills, alive]
+	_stats.text = "Gold %d   ·   Potions %d + %d   ·   Kills %d   ·   Foes %d" % [gold, potions, large, kills, alive]
+
+
+func set_facing(facing: int) -> void:
+	_compass.text = ["N", "E", "S", "W"][facing]
+
+
+func set_level_name(text: String) -> void:
+	_level.text = text
 
 
 func log_message(text: String) -> void:
-	_lines.append(text)
-	if _lines.size() > 5:
-		_lines.pop_front()
-	_log.text = "\n".join(_lines)
+	var l := _label(text, text_font, 21)
+	l.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
+	l.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	_log_box.add_child(l)
+	while _log_box.get_child_count() > 6:
+		var old := _log_box.get_child(0)
+		_log_box.remove_child(old)
+		old.queue_free()
+	var tw := l.create_tween()
+	tw.tween_interval(5.0)
+	tw.tween_property(l, "modulate:a", 0.0, 1.5)
 
 
 func flash_hurt() -> void:
@@ -110,3 +212,5 @@ func show_banner(title: String, subtitle: String) -> void:
 	_sub.text = subtitle
 	_banner.visible = true
 	_sub.visible = true
+	_banner.modulate.a = 0.0
+	create_tween().tween_property(_banner, "modulate:a", 1.0, 0.8)

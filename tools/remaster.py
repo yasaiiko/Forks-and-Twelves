@@ -249,7 +249,7 @@ def upscale_levels(levels_dir: str, cache_dir: str) -> dict:
             hd = Image.open(os.path.join(cache_dir, kind, h + ".png"))
             for d in dests:
                 hd.save(d[:-4] + "_hd.png")
-                normal_map(hd, STRENGTH * 1.6).save(d[:-4] + "_hd_n.png")
+                normal_map(hd, STRENGTH * 1.1).save(d[:-4] + "_hd_n.png")
                 hm = height_map(hd)
                 hm.save(d[:-4] + "_hd_h.png")
                 cls, metal, rough, ao = pbr_maps(hd, hm)
