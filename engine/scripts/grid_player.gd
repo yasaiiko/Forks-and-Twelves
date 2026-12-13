@@ -19,7 +19,7 @@ func setup(level_grid: Grid, start: Vector2i, start_facing: int) -> void:
 	grid = level_grid
 	cell = start
 	facing = start_facing
-	position = Grid.cell_to_world(cell, EYE_HEIGHT)
+	position = Grid.cell_to_world(cell, grid.floor_at(cell) + EYE_HEIGHT)
 	rotation.y = Grid.facing_to_yaw(facing)
 	camera = Camera3D.new()
 	camera.fov = 70.0
@@ -55,7 +55,7 @@ func _move(relative: int) -> void:
 		_bump(relative)
 		return
 	cell = dest
-	_animate("position", Grid.cell_to_world(cell, EYE_HEIGHT), STEP_TIME)
+	_animate("position", Grid.cell_to_world(cell, grid.floor_at(cell) + EYE_HEIGHT), STEP_TIME)
 
 
 func _turn(amount: int) -> void:

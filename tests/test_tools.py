@@ -104,6 +104,32 @@ class TestGolden(unittest.TestCase):
                 walls = [t for t in floor_tiles if 0 <= t[0] < 32 and 0 <= t[1] < 32 and tiles[t[0] * 32 + t[1]] == 5]
                 self.assertLess(len(walls), len(floor_tiles) * 0.05, f"floor over wall tiles: {walls[:5]}")
 
+    def test_spawn_is_floor_in_every_playable_level(self):
+        import export_level
+        for name in GOLDEN_POLYS:
+            if name == "map_menu":
+                continue
+            with self.subTest(map=name):
+                bsp = read("maps", name + ".bsp")
+                sp = export_level.read_spawn(bsp)
+                self.assertEqual(export_level.read_tiles(bsp)[sp["row"] * 32 + sp["col"]], 0)
+
+    def test_entity_defs(self):
+        import export_level
+        ents = export_level.read_entities(DATA)
+        self.assertEqual(ents[17]["name"], "Orc Recruit")
+        self.assertEqual(ents[17]["kind"], "monster")
+        self.assertEqual(ents[69]["name"], "King Brahm")
+        monsters = [e for e in ents.values() if e["kind"] == "monster"]
+        self.assertEqual(len(monsters), 47)  # 46 monster defs + Egg Sack
+
+    def test_sprite_flag_marks_monster_textures(self):
+        import textures
+        bank = textures.TextureBank(DATA)
+        orc = bank.texs[bank.shaders[17][0].texture]
+        self.assertTrue(orc.sprite)
+        self.assertEqual((orc.fmt, orc.w, orc.h), (textures.FMT_256COL, 96, 96))
+
 
 if __name__ == "__main__":
     unittest.main()

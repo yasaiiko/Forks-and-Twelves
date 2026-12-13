@@ -14,7 +14,7 @@ runs it with modern improvements (high resolution, widescreen, mouse and gamepad
 |---|---|---|
 | 0 | ROM extraction and decompression | ✅ Done |
 | 1 | Map formats (render geometry, BSP, tiles), textures, materials | 🚧 Geometry and textures done |
-| 2 | Entities, sprites and models | ⏳ |
+| 2 | Entities, sprites and models | 🚧 Monsters, NPCs and items placed as sprites |
 | 3 | Engine core: level loading, grid movement ✅; doors, transitions, saves ⏳ | 🚧 |
 | 4 | Gameplay: turn-based combat, items, AI | ⏳ |
 | 5 | Scripts, dialogue, quests and cutscenes | ⏳ |
@@ -75,6 +75,7 @@ Tested version: `ORCS & ELVES`, game code `YOEP` (Europe, multi-language).
 - [LZ10 compression](docs/formats/lz10.md)
 - [Maps](docs/formats/maps.md)
 - [Textures, palettes and materials](docs/formats/textures.md)
+- [Entities and sprites](docs/formats/entities.md)
 
 ## License
 

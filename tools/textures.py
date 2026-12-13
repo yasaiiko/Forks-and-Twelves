@@ -2,7 +2,7 @@
 
 shaders.bin (decompressed), as read by LoadShaders (TextureMappings.cpp) in the ARM9 binary:
     u32 num_palettes, u32 num_textures, u32 num_models, u32 num_shaders
-    num_textures * { u8 format, u8 log2(w/8), u8 log2(h/8), u8 w, u8 h  (0 = 256),
+    num_textures * { u8 format (bit 7: sprite, color 0 transparent), u8 log2(w/8), u8 log2(h/8), u8 w, u8 h  (0 = 256),
                      u32 end_offset in texels.bin, u16 decompressed_size }
     num_palettes * u32 end_offset (bytes in palettes.bin)
     num_models   * u32 end_offset (bytes in models.bin)
@@ -25,7 +25,7 @@ PALETTE_COLORS = {FMT_A3I5: 32, FMT_4COL: 4, FMT_16COL: 16, FMT_256COL: 256, FMT
 
 
 class Texture:
-    __slots__ = ("index", "fmt", "w", "h", "alloc_w", "alloc_h", "start", "end", "size")
+    __slots__ = ("index", "fmt", "sprite", "w", "h", "alloc_w", "alloc_h", "start", "end", "size")
 
 
 class Shader:
@@ -39,7 +39,8 @@ def load_index(shaders: bytes):
     for i in range(n_tex):
         fmt, lw, lh, w, h, end, size = struct.unpack_from("<5BIH", shaders, p)
         t = Texture()
-        t.index, t.fmt = i, fmt
+        # Bit 7 marks sprite textures (color 0 transparent); LoadShaders strips it from the format.
+        t.index, t.fmt, t.sprite = i, fmt & 0x0F, bool(fmt & 0x80)
         t.w, t.h = (w or 256), (h or 256)
         t.alloc_w, t.alloc_h = 8 << lw, 8 << lh
         t.start, t.end, t.size = start, end, size
@@ -126,7 +127,7 @@ class TextureBank:
         t = self.texs[tex_index]
         a, b = self.pals[pal_index]
         texel = lz10.decompress(self.texels[t.start:t.end])
-        w, h, rgba = decode(t, texel, self.palettes[a:b], color0_transparent)
+        w, h, rgba = decode(t, texel, self.palettes[a:b], color0_transparent or t.sprite)
         im = Image.frombytes("RGBA", (w, h), rgba)
         if pad and (w, h) != (t.alloc_w, t.alloc_h):
             full = Image.new("RGBA", (t.alloc_w, t.alloc_h), (0, 0, 0, 0))

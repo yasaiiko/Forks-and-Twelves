@@ -5,6 +5,9 @@ extends RefCounted
 ## level.json uses game units and axes (X east, Y south, Z up, one tile = 64).
 ## Godot space: x = X / 64, y = Z / 64, z = Y / 64 (one tile = 1 unit).
 
+## World size of one sprite pixel, in tiles. 0.5 game units per pixel: a 96 px monster is 0.75 tiles tall.
+const SPRITE_PIXEL_SIZE := 0.5 / 64.0
+
 var data: Dictionary = {}
 var triangle_count := 0
 var error := ""
@@ -55,11 +58,60 @@ func load_level(levels_dir: String, map_name: String) -> Node3D:
 	mi.name = "Geometry"
 	mi.mesh = mesh
 	root.add_child(mi)
+	root.add_child(_build_things(dir, scale))
 	return root
 
 
 func grid() -> Grid:
-	return Grid.new(data.get("tiles", []), int(data.get("grid", 32)))
+	return Grid.new(data.get("tiles", []), int(data.get("grid", 32)), data.get("floor", []))
+
+
+## Spawn tile and facing from the level header, or null when the level has none.
+func spawn():
+	var s = data.get("spawn")
+	if s == null or (int(s["row"]) == 0 and int(s["col"]) == 0):
+		return null
+	return s
+
+
+## Billboard sprites for every placed thing that has one. Frames 0-1 are the idle animation.
+var sprite_count := 0
+
+
+func _build_things(dir: String, scale: float) -> Node3D:
+	var layer := Node3D.new()
+	layer.name = "Things"
+	var textures := {}
+	var g := grid()
+	sprite_count = 0
+	for t in data.get("things", []):
+		var info = t.get("sprite")
+		if info == null:
+			continue
+		var png: String = info["texture"]
+		if not textures.has(png):
+			var img := Image.load_from_file(dir.path_join(png))
+			textures[png] = ImageTexture.create_from_image(img) if img else null
+		if textures[png] == null:
+			continue
+		var sp := Sprite3D.new()
+		sp.name = "%s_%d" % [str(t.get("name", "thing")).replace(" ", "_"), sprite_count]
+		sp.texture = textures[png]
+		sp.hframes = int(info["frames"])
+		sp.frame = 0
+		sp.pixel_size = SPRITE_PIXEL_SIZE
+		sp.offset = Vector2(0, float(info["frame_h"]) / 2.0)
+		sp.billboard = BaseMaterial3D.BILLBOARD_FIXED_Y
+		sp.shaded = false
+		sp.alpha_cut = SpriteBase3D.ALPHA_CUT_DISCARD
+		sp.texture_filter = BaseMaterial3D.TEXTURE_FILTER_NEAREST
+		var cell := Vector2i(int(t["y"]) / 64, int(t["x"]) / 64)
+		sp.position = Vector3(float(t["x"]) * scale, g.floor_at(cell), float(t["y"]) * scale)
+		sp.set_meta("kind", t.get("kind", ""))
+		sp.set_meta("idle_frames", 2 if t.get("kind", "") in ["monster", "npc"] else int(info["frames"]))
+		layer.add_child(sp)
+		sprite_count += 1
+	return layer
 
 
 func _material(dir: String, m: Dictionary) -> StandardMaterial3D:

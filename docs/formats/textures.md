@@ -17,7 +17,7 @@ Implementation: [`tools/textures.py`](../../tools/textures.py). Reverse engineer
 
 | Byte | Description |
 |---|---|
-| 0 | DS format: 1 A3I5, 2 4-color, 3 16-color, 4 256-color, 5 4×4 compressed, 6 A5I3, 7 direct |
+| 0 | Bits 0–3: DS format (1 A3I5, 2 4-color, 3 16-color, 4 256-color, 5 4×4 compressed, 6 A5I3, 7 direct). Bit 7: sprite texture, color 0 is transparent (172 textures, all 256-color or A5I3) |
 | 1 | log2(allocated width / 8) (the `TEXIMAGE_PARAM` size field) |
 | 2 | log2(allocated height / 8) |
 | 3 | Real width (0 = 256) |

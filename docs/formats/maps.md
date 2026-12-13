@@ -33,7 +33,10 @@ Coordinates in bytes: one unit = 8 world units (one tile = 8). Little-endian.
 | 0x00 | 7 bytes | Unknown (`07 xx 23 d6 46 yy 00`) |
 | 0x07 | u8[3] | RGB color (floor / fog?) |
 | 0x0A | u8[3] | RGB color (ceiling?) |
-| 0x0D | 12 bytes | Unknown |
+| 0x0D | 4 bytes | Unknown |
+| 0x11 | u16 | **Player start** tile index (`row * 32 + col`); 0 in `map_menu` |
+| 0x13 | u8 | **Player start facing**: 0 west, 1 east, 2 north, 3 south (inferred from all 13 levels) |
+| 0x14 | 5 bytes | Unknown |
 | 0x19 | u16 + n × 10 | **BSP nodes** |
 | … | u16 + n × 10 | **Lines** (walls) |
 | … | u16 + n × 6 | **Things** (placed objects) |
@@ -66,5 +69,5 @@ Coordinates in bytes: one unit = 8 world units (one tile = 8). Little-endian.
 |---|---|
 | 0–1 | u16 unknown (id / tag?) |
 | 2–3 | `x y` (tile center: `8·n + 4`) |
-| 4 | Type |
+| 4 | Sprite / entity tile id ([entities](entities.md)) |
 | 5 | Flags |

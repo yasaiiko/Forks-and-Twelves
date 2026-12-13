@@ -14,14 +14,26 @@ const DIRS: Array[Vector2i] = [Vector2i(-1, 0), Vector2i(0, 1), Vector2i(1, 0), 
 
 var size: int
 var tiles: PackedByteArray
+## Floor height per tile in tiles (game units / 64).
+var floor_height: PackedFloat32Array
 
 
-func _init(values: Array = [], grid_size: int = 32) -> void:
+func _init(values: Array = [], grid_size: int = 32, floors: Array = []) -> void:
 	size = grid_size
 	tiles = PackedByteArray()
 	tiles.resize(size * size)
+	floor_height = PackedFloat32Array()
+	floor_height.resize(size * size)
 	for i in min(values.size(), tiles.size()):
 		tiles[i] = int(values[i])
+	for i in min(floors.size(), floor_height.size()):
+		floor_height[i] = float(floors[i]) / 64.0
+
+
+func floor_at(cell: Vector2i) -> float:
+	if cell.x < 0 or cell.y < 0 or cell.x >= size or cell.y >= size:
+		return 0.0
+	return floor_height[cell.x * size + cell.y]
 
 
 func at(cell: Vector2i) -> int:

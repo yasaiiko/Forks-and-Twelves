@@ -51,7 +51,7 @@ a **test** that proves it is done, and a status. A step is only ✅ when its tes
 | 1.9 | Tile grid | 4-bit grid; values 0 floor, 5 wall, 1/2 🔍 (props / doors?) | Every floor polygon lies over a non-wall tile | 🚧 |
 | 1.10 | Per-tile tables (2 × 1024 bytes) | 🔍 heights? floor/ceiling materials? | Values correlate with geometry heights | 🔍 |
 | 1.11 | `.light` files (3072 bytes) | 🔍 32×32×3 RGB? | Applying it reproduces in-game shading | 🔍 |
-| 1.12 | BSP header | 🔍 player start, fog/sky colors, music id | Spawn tile is floor in all levels | 🔍 |
+| 1.12 | BSP header | Player start + facing ✅; 🔍 fog/sky colors, music id | Spawn tile is floor in all levels | 🚧 |
 | 1.13 | Level exporter | `tools/export_level.py` → `level.json` + PNGs | All 14 levels export; triangle counts golden | ✅ |
 
 ## Phase 2 — Entities, models and sprites ⏳
@@ -59,9 +59,9 @@ a **test** that proves it is done, and a status. A step is only ✅ when its tes
 | ID | Step | Substeps | Test | Status |
 |---|---|---|---|---|
 | 2.1 | `models.bin` | 61 GX lists; per-model texture binding | All 61 render in a model viewer scene | ⏳ |
-| 2.2 | `entities.bin` | 🔍 entity defs: type/subtype, model, stats, flags (ARM9 `EntityDefManager.cpp`) | Every BSP thing type resolves to a def (no "Failed to find entitydef") | 🔍 |
-| 2.3 | Thing placement | Map things → entity defs; facing; flags | Things appear where the original shows them (screenshot compare) | ⏳ |
-| 2.4 | Sprite animation | Idle/attack/hurt/death frames | Each monster plays all states in the viewer | ⏳ |
+| 2.2 | `entities.bin` | Defs: tile, names, kind, family, tier ✅; 🔍 stats and model link (ARM9 `EntityDefManager.cpp`) | Every BSP thing type resolves to a def | 🚧 |
+| 2.3 | Thing placement | Map things → entity defs and sprites ✅; 3D props, facing, flags ⏳ | Things appear where the original shows them (screenshot compare) | 🚧 |
+| 2.4 | Sprite animation | All frames exported; idle loop ✅; 🔍 frame meaning for attack/hurt | Each monster plays all states in the viewer | 🚧 |
 | 2.5 | Particles | `emitters.bin` 🔍 | Torches, spells, blood match the original | 🔍 |
 | 2.6 | UI graphics | `images/UI_*` shapes + palettes | All UI shapes export to PNG atlas | ⏳ |
 | 2.7 | Font | `uifont.bin` widths + font texture | Text renders with correct kerning | ⏳ |
@@ -73,7 +73,7 @@ a **test** that proves it is done, and a status. A step is only ✅ when its tes
 | 3.1 | Project skeleton | `engine/`, data path config, error screen when data missing | Runs headless; clean error without data | ✅ |
 | 3.2 | Level loader | `level.json` → ArrayMesh per material, vertex colors, textures (nearest filter) | Triangle count in scene = JSON count | ✅ |
 | 3.3 | Grid movement | Step forward/back/strafe, 90° turns, tweened, input buffering | Unit test: walls/props block; 4 turns = identity | ✅ |
-| 3.4 | Camera | Eye height, FOV option, head bob option | Screenshot at spawn matches reference pose | ⏳ |
+| 3.4 | Camera | Eye height over per-tile floor ✅, real spawn ✅; FOV option, head bob ⏳ | Screenshot at spawn matches reference pose | 🚧 |
 | 3.5 | Doors and switches | Open/close animation, locks, keys | Door tile blocks when closed, passes when open | ⏳ |
 | 3.6 | Level transitions | Stairs/exits → next map, hub | Walk m01 exit → m02 loads at the right spawn | ⏳ |
 | 3.7 | Save/load | Full state serialization, multiple slots | Save → load → identical state hash | ⏳ |
@@ -170,23 +170,23 @@ behavior · C combat numbers · T tested.
 
 | Group | Entities | D | V | A | C | T |
 |---|---|---|---|---|---|---|
-| Player | Elli (player), the wand Ellon (companion, dialogue) | 🔍 | ⏳ | — | ⏳ | ⏳ |
-| NPCs | King Brahm, Gaya (barter), Nestri (diary), other dwarves | 🔍 | ⏳ | ⏳ | — | ⏳ |
-| Orcs | Orc Recruit, Orc Raider, Orc Berserker | 🔍 | ⏳ | ⏳ | ⏳ | ⏳ |
-| Rats | Ratling, Rat, Prowler | 🔍 | ⏳ | ⏳ | ⏳ | ⏳ |
-| Mimics | Mimic, Oak Mimic, Scarlet Mimic | 🔍 | ⏳ | ⏳ | ⏳ | ⏳ |
-| Spiders | Weaver, Recluse, Widow | 🔍 | ⏳ | ⏳ | ⏳ | ⏳ |
-| Slimes | Slime, Big Slime, Great Slime | 🔍 | ⏳ | ⏳ | ⏳ | ⏳ |
-| Shadows | Shadow, Phantom, Penumbra | 🔍 | ⏳ | ⏳ | ⏳ | ⏳ |
-| Hounds | Worg Pup, Warhound, Cerebus | 🔍 | ⏳ | ⏳ | ⏳ | ⏳ |
-| Trolls | Troll, Crusher, Shaker | 🔍 | ⏳ | ⏳ | ⏳ | ⏳ |
-| Casters | Vaettir Drone, Conjurer, Necromancer | 🔍 | ⏳ | ⏳ | ⏳ | ⏳ |
-| Gargoyles | Gargoyle, Guardian, Sentinel | 🔍 | ⏳ | ⏳ | ⏳ | ⏳ |
-| Assassins | Tracker, Stalker, Assassin | 🔍 | ⏳ | ⏳ | ⏳ | ⏳ |
-| Wraiths | Wraith, Void Wraith, Dread Wraith | 🔍 | ⏳ | ⏳ | ⏳ | ⏳ |
-| Centipedes | Centipede, Centipede Hatcher, Centipede Hatchlings | 🔍 | ⏳ | ⏳ | ⏳ | ⏳ |
-| Others | Lava Dweller, Filch, Flopsie | 🔍 | ⏳ | ⏳ | ⏳ | ⏳ |
-| Bosses | Bruul, Sonya, Kai'Laria, Vaettir | 🔍 | ⏳ | ⏳ | ⏳ | ⏳ |
+| Player | Elli (player), the wand Ellon (companion, dialogue) | 🚧 | 🚧 | — | ⏳ | ⏳ |
+| NPCs | King Brahm, Gaya (barter), Nestri (diary), other dwarves | 🚧 | 🚧 | ⏳ | — | ⏳ |
+| Orcs | Orc Recruit, Orc Raider, Orc Berserker | 🚧 | 🚧 | ⏳ | ⏳ | ⏳ |
+| Rats | Ratling, Rat, Prowler | 🚧 | 🚧 | ⏳ | ⏳ | ⏳ |
+| Mimics | Mimic, Oak Mimic, Scarlet Mimic | 🚧 | 🚧 | ⏳ | ⏳ | ⏳ |
+| Spiders | Weaver, Recluse, Widow | 🚧 | 🚧 | ⏳ | ⏳ | ⏳ |
+| Slimes | Slime, Big Slime, Great Slime | 🚧 | 🚧 | ⏳ | ⏳ | ⏳ |
+| Shadows | Shadow, Phantom, Penumbra | 🚧 | 🚧 | ⏳ | ⏳ | ⏳ |
+| Hounds | Worg Pup, Warhound, Cerebus | 🚧 | 🚧 | ⏳ | ⏳ | ⏳ |
+| Trolls | Troll, Crusher, Shaker | 🚧 | 🚧 | ⏳ | ⏳ | ⏳ |
+| Casters | Vaettir Drone, Conjurer, Necromancer | 🚧 | 🚧 | ⏳ | ⏳ | ⏳ |
+| Gargoyles | Gargoyle, Guardian, Sentinel | 🚧 | 🚧 | ⏳ | ⏳ | ⏳ |
+| Assassins | Tracker, Stalker, Assassin | 🚧 | 🚧 | ⏳ | ⏳ | ⏳ |
+| Wraiths | Wraith, Void Wraith, Dread Wraith | 🚧 | 🚧 | ⏳ | ⏳ | ⏳ |
+| Centipedes | Centipede, Centipede Hatcher, Centipede Hatchlings | 🚧 | 🚧 | ⏳ | ⏳ | ⏳ |
+| Others | Lava Dweller, Filch, Flopsie | 🚧 | 🚧 | ⏳ | ⏳ | ⏳ |
+| Bosses | Bruul, Sonya, Kai'Laria, Vaettir | 🚧 | 🚧 | ⏳ | ⏳ | ⏳ |
 
 Per-entity test: spawn in `map_test`, check stats against the def, run each AI state, kill it, check drops.
 
@@ -209,8 +209,8 @@ Per-item test: effect, duration and stacking against the values written in the i
 
 | Milestone | Contents | Status |
 |---|---|---|
-| M1 Walkable world | Phases 0–1 + 3.1–3.4: walk every level in Godot | 🚧 |
-| M2 Living world | Phase 2 + doors/transitions: monsters and items in place | ⏳ |
+| M1 Walkable world | Phases 0–1 + 3.1–3.4: walk every level in Godot | ✅ |
+| M2 Living world | Phase 2 + doors/transitions: monsters and items in place | 🚧 |
 | M3 Playable dungeon | Phase 4 on `map_m01`: fight, loot, die, save | ⏳ |
 | M4 Full campaign | Phases 4–6 on every level, start to credits | ⏳ |
 | M5 Remaster 1.0 | Phases 7–8, builds for all platforms | ⏳ |

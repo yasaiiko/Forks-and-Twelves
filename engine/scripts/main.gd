@@ -9,6 +9,8 @@ extends Node3D
 var options := {}
 var player: GridPlayer
 var hud: Label
+var things: Node3D
+var _anim_time := 0.0
 
 
 func _ready() -> void:
@@ -29,10 +31,17 @@ func _ready() -> void:
 
 	var grid := loader.grid()
 	var start := grid.default_spawn()
+	var facing := grid.open_facing(start)
+	var spawn = loader.spawn()
+	if spawn != null:
+		start = Vector2i(int(spawn["row"]), int(spawn["col"]))
+		facing = int(spawn["facing"])
 	if options.has("tile"):
 		var p := str(options["tile"]).split(",")
 		start = Vector2i(int(p[0]), int(p[1]))
-	var facing := int(options["facing"]) if options.has("facing") else grid.open_facing(start)
+	if options.has("facing"):
+		facing = int(options["facing"])
+	things = level.get_node("Things")
 	player = GridPlayer.new()
 	player.name = "Player"
 	add_child(player)
@@ -42,13 +51,23 @@ func _ready() -> void:
 	hud = Label.new()
 	hud.position = Vector2(12, 8)
 	add_child(hud)
-	print("Loaded %s: %d triangles, start %s facing %d" % [map_name, loader.triangle_count, start, facing])
+	print("Loaded %s: %d triangles, %d sprites, start %s facing %d" % [
+		map_name, loader.triangle_count, loader.sprite_count, start, facing])
 
 	if options.has("screenshot"):
 		_screenshot(str(options["screenshot"]))
 
 
-func _process(_delta: float) -> void:
+func _process(delta: float) -> void:
+	# Idle animation: cycle the first frames of every sprite (monsters breathe, torches flicker).
+	_anim_time += delta
+	if things and _anim_time >= 0.25:
+		_anim_time = 0.0
+		for sp in things.get_children():
+			var n: int = sp.get_meta("idle_frames", 1)
+			if n > 1:
+				sp.frame = (sp.frame + 1) % n
+
 	if hud and player:
 		hud.text = "%s  tile %s  facing %s  %d fps" % [
 			options.get("map", "map_m01"), player.cell, "NESW"[player.facing], Engine.get_frames_per_second()]
