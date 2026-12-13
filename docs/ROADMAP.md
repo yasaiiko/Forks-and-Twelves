@@ -87,7 +87,7 @@ All numbers come from the ARM9 code / entity data, not from guesses.
 |---|---|---|---|---|
 | 4.1 | Turn system | Player action → monsters act; Haste = 2 actions | Scripted scenario: order of actions matches original log | ⏳ |
 | 4.2 | Player stats | Health, armor durability, strength, accuracy, defense | Stat screen values equal original at the same save point | ⏳ |
-| 4.3 | Melee combat | Hit chance, crits, damage, knockback (Ring of Force, War Hammer) | 10k-roll statistical test vs extracted formulas | 🔍 |
+| 4.3 | Melee combat | Hit chance, crits, damage, knockback (Ring of Force, War Hammer). Monster stats are not in entities.bin (defs of kind 9 carry only family/tier) nor in an obvious ARM9 data table: next step is the combat routine itself | 10k-roll statistical test vs extracted formulas | 🔍 |
 | 4.4 | Ranged combat | Crossbows and bows shoot down a line (6 tiles), use bolts ✅; knockback ⏳ | Ammo consumption and damage tests | 🚧 |
 | 4.5 | Wand Ellon | Energy pool, regen while stowed ✅; power near magic sources, shared pool with War Hammer ⏳ | Energy curve test per turn | 🚧 |
 | 4.6 | Spells | Force (area + knockback), Fire (area), Lightning (range 6), Stun; damage 10-20 and best-against families from the original help texts ✅; costs provisional | One test per spell | 🚧 |
