@@ -137,3 +137,10 @@ event only runs the commands of its tile's current state, read when the event st
 between states. This is how levers jam after one pull and how a counter tile says "2 more levers to go!", then
 "1 more lever to go!" (map_m02). 285 of 286 op-19 targets are tiles with events, 242 of them the tile itself.
 
+### Open: `EV_LERPBLOCK` (ops 73, 97; moving walls, crushers, secret walls)
+
+`a0 | a1 << 8`: the low 10 bits are a tile index (`column * 32 + row`), usually next to the event's tile (67 of
+163 within two tiles); the tile is already open in the grid (119 of 163). The high 6 bits (11-50) and a2
+(0x51-0x53, 0xA3-0xAF) are not entity indices; they may be a height and a duration. Not implemented: guessing
+which tiles a block closes could cut the campaign path.
+

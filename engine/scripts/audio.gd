@@ -141,6 +141,7 @@ func _load_steps() -> void:
 				if s:
 					_steps.append(s)
 		if not _steps.is_empty():
+			print("Footsteps: %d sounds from %s" % [_steps.size(), dir])
 			return
 
 

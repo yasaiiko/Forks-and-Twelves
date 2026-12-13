@@ -183,6 +183,8 @@ func _ready() -> void:
 		await _autoplay(str(options["autoplay"]))
 	if options.has("screenshot"):
 		_screenshot(str(options["screenshot"]))
+	elif options.has("autoplay"):
+		get_tree().quit()  # scripted runs end by themselves
 
 
 ## Automated runs (captures, benchmarks, smoke tests) ignore real input.
