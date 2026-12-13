@@ -240,7 +240,8 @@ class TestCollision(unittest.TestCase):
             tiles = export_level.read_tiles(bsp)
             lines = export_level.read_lines(bsp)
             start = collision.spawn_cell(bsp)
-            mask = collision.move_blocks(lines, tiles, set(export_level.door_lines(lines, commands)), start=start)
+            mask = collision.move_blocks(lines, tiles, set(export_level.door_lines(lines, commands)), start=start,
+                                         protect=collision.event_cells(events))
 
             def reach(use_lines):
                 seen, todo = {start}, [start]

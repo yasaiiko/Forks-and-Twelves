@@ -21,7 +21,7 @@ func _initialize() -> void:
 	test_rune_lock()
 	test_effects()
 	# A script error aborts a test silently, so also require every check to have run.
-	var expected := 34 + (0 if skipped_levels else 10)
+	var expected := 35 + (0 if skipped_levels else 10)
 	if passed + failures != expected:
 		failures += 1
 		printerr("FAIL: %d of %d checks ran (script error?)" % [passed + failures - 1, expected])
@@ -88,6 +88,7 @@ func test_line_blocks() -> void:
 	t[4] = 0
 	t[5] = 0
 	t[6] = 0
+	t[7] = 0  # (1, 2) keeps a way out east, so the failsafe stays out of this check
 	var blocks := []
 	blocks.resize(16)
 	blocks.fill(0)
@@ -97,6 +98,10 @@ func test_line_blocks() -> void:
 	check(g.try_move(Vector2i(1, 0), 1, 0) == Vector2i(1, 1), "open step works")
 	check(g.try_move(Vector2i(1, 1), 1, 0) == Vector2i(1, 1), "line blocks the step east")
 	check(g.try_move(Vector2i(1, 2), 3, 0) == Vector2i(1, 2), "line blocks the step back west")
+	var all_blocked := blocks.duplicate()
+	all_blocked[5] = 15  # (1, 1): every way out blocked
+	var trap := Grid.new(t, 4, [], all_blocked)
+	check(trap.try_move(Vector2i(1, 1), 3, 0) == Vector2i(1, 0), "a tile with no way out still lets the player leave")
 
 
 func test_level_loads_all_triangles() -> void:

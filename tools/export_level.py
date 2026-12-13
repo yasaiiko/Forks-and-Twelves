@@ -451,7 +451,7 @@ def export(data_root, name, out_root, bank=None, entities=None):
              "props": props, "prop_meshes": prop_meshes, "grid": GRID, "tile_size": 64, "tiles": read_tiles(bsp), "spawn": read_spawn(bsp),
              "floor": floor_heights(chunks), "things": things, "materials": materials, "surfaces": mesh,
              "move_block": collision.move_blocks(lines, read_tiles(bsp), set(door_lines(lines, commands)),
-                                                 start=collision.spawn_cell(bsp))}
+                                                 start=collision.spawn_cell(bsp), protect=collision.event_cells(events))}
     with open(os.path.join(out, "level.json"), "w") as f:
         json.dump(level, f, separators=(",", ":"))
     tris = sum(len(s["pos"]) // 9 for s in mesh)

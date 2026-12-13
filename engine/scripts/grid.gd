@@ -73,7 +73,20 @@ static func neighbor(cell: Vector2i, facing: int, relative: int) -> Vector2i:
 ## Returns the destination of a move, or the same cell when blocked.
 func try_move(cell: Vector2i, facing: int, relative: int) -> Vector2i:
 	var dest := neighbor(cell, facing, relative)
-	return dest if can_step(cell, posmod(facing + relative, 4)) else cell
+	if can_step(cell, posmod(facing + relative, 4)):
+		return dest
+	# Failsafe: never leave the player stuck. If no step out of this tile is allowed (reached by a teleport, an
+	# arrival or an old save), let it walk to any open neighbour regardless of wall lines.
+	if is_walkable(dest) and not _has_exit(cell):
+		return dest
+	return cell
+
+
+func _has_exit(cell: Vector2i) -> bool:
+	for d in 4:
+		if can_step(cell, d):
+			return true
+	return false
 
 
 ## A step from `cell` toward direction `dir` (0 N, 1 E, 2 S, 3 W): open tile and no wall line in between.

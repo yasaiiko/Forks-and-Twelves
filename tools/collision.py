@@ -3,7 +3,7 @@
 The original does not stop at the tile grid: BSP lines inside walkable tiles (octagonal pillars, chamfered
 corners, diagonal walls, counters around NPCs and riddle doors) also block. A move between two tiles is blocked
 when a line crosses the segment joining the tile centres, and tiles with a diagonal wall next to their centre
-cannot be entered (unless they are the only way through). Lines with bit 3 of flag byte 2 do not block: they are
+cannot be entered (unless they are the only way through or hold a script event). Lines with bit 3 of flag byte 2 do not block: they are
 the frames of exits and doorways. Doors are left to the door logic.
 
 Output per tile: 4-bit mask of blocked directions, bit i = engine direction i (0 N, 1 E, 2 S, 3 W).
@@ -41,7 +41,7 @@ def blocking(line) -> bool:
     return not line["flags"][2] & NON_BLOCKING_BIT
 
 
-def move_blocks(lines, tiles, door_ids, grid: int = 32, tile: int = 64, start=None) -> list:
+def move_blocks(lines, tiles, door_ids, grid: int = 32, tile: int = 64, start=None, protect=frozenset()) -> list:
     walls = [((ln["x1"], ln["y1"]), (ln["x2"], ln["y2"])) for i, ln in enumerate(lines)
              if i not in door_ids and blocking(ln)]
     mask = [0] * (grid * grid)
@@ -63,11 +63,11 @@ def move_blocks(lines, tiles, door_ids, grid: int = 32, tile: int = 64, start=No
                         mask[r * grid + c] |= 1 << f
                         break
     if start is not None:
-        _block_diagonal_tiles(mask, lines, tiles, door_ids, start, grid, tile)
+        _block_diagonal_tiles(mask, lines, tiles, door_ids, start, grid, tile, protect)
     return mask
 
 
-DIAGONAL_REACH = 24  # a 45-degree corner chamfer sits 22.6 units from the tile centre (where the camera stands)
+DIAGONAL_REACH = 30  # a 45-degree corner chamfer sits 22.6 units from the tile centre (where the camera stands); 28.3 for deeper cuts
 
 
 def _seg_dist(px, py, a, b) -> float:
@@ -89,7 +89,7 @@ def _reachable(mask, tiles, start, grid, extra=None) -> set:
     return seen
 
 
-def _block_diagonal_tiles(mask, lines, tiles, door_ids, start, grid, tile):
+def _block_diagonal_tiles(mask, lines, tiles, door_ids, start, grid, tile, protect=frozenset()):
     """Open tiles whose centre is within DIAGONAL_REACH of a diagonal wall (chamfered corners, slanted walls)
     cannot be entered: standing there puts the view against the wall. A tile stays open only when closing it
     would cut off part of the level (some corridor bends are the only way through, as in the original)."""
@@ -107,26 +107,41 @@ def _block_diagonal_tiles(mask, lines, tiles, door_ids, start, grid, tile):
                 d = _seg_dist(c * tile + tile / 2, r * tile + tile / 2, a, b)
                 if d < DIAGONAL_REACH:
                     near[(r, c)] = min(d, near.get((r, c), d))
-    for cell in sorted(near, key=lambda k: (near[k], k)):
-        before = _reachable(mask, tiles, start, grid)
-        if cell not in before:
-            continue
-        after = _reachable(mask, tiles, start, grid, extra=cell)
-        if len(after) < len(before) - 1:
-            continue  # the only way through
-        r, c = cell
-        for f, (dr, dc) in enumerate(DIRS):
-            r2, c2 = r - dr, c - dc  # the neighbour that steps into `cell` moving in direction f
-            if 0 <= r2 < grid and 0 <= c2 < grid:
-                mask[r2 * grid + c2] |= 1 << f
+    # Repeat until nothing changes: closing one tile can turn a tile kept open as "the only way" into a dead end.
+    closed = set()
+    changed = True
+    while changed:
+        changed = False
+        for cell in sorted(near, key=lambda k: (near[k], k)):
+            if cell in closed or cell in protect:
+                continue
+            before = _reachable(mask, tiles, start, grid)
+            if cell not in before:
+                continue
+            after = _reachable(mask, tiles, start, grid, extra=cell)
+            if len(after) < len(before) - 1:
+                continue  # the only way through
+            r, c = cell
+            for f, (dr, dc) in enumerate(DIRS):
+                r2, c2 = r - dr, c - dc  # the neighbour that steps into `cell` moving in direction f
+                if 0 <= r2 < grid and 0 <= c2 < grid:
+                    mask[r2 * grid + c2] |= 1 << f
+            closed.add(cell)
+            changed = True
 
 
 def level_move_blocks(data_root: str, name: str, commands) -> list:
     with open(os.path.join(data_root, "maps", name + ".bsp"), "rb") as f:
         bsp = f.read()
     lines = export_level.read_lines(bsp)
+    events, _ = export_level.read_scripts(bsp)
     return move_blocks(lines, export_level.read_tiles(bsp), set(export_level.door_lines(lines, commands)),
-                       start=spawn_cell(bsp))
+                       start=spawn_cell(bsp), protect=event_cells(events))
+
+
+def event_cells(events) -> frozenset:
+    """Tiles holding script events (exits, triggers, NPCs): never closed by the diagonal rule."""
+    return frozenset((e["row"], e["col"]) for e in events)
 
 
 def spawn_cell(bsp: bytes):
