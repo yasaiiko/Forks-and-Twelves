@@ -53,6 +53,8 @@ def decode(shapes, rng, colors) -> Image.Image:
             p += 2
             for k in range(length):
                 idx = off + k
+                if pix + (idx // 2 if bpp == 4 else idx) >= len(shapes):
+                    break
                 if bpp == 4:
                     byte = shapes[pix + idx // 2]
                     c = (byte >> 4) if idx & 1 else (byte & 15)
