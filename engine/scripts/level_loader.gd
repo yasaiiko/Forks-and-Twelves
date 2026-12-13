@@ -127,7 +127,8 @@ func _build_things(dir: String, scale: float) -> Node3D:
 		sp.offset = Vector2(0, float(info["frame_h"]) * px_scale / 2.0)
 		sp.billboard = BaseMaterial3D.BILLBOARD_FIXED_Y
 		sp.shaded = remaster
-		sp.alpha_cut = SpriteBase3D.ALPHA_CUT_DISCARD
+		# HD sprites carry a soft translucent shadow: opaque prepass keeps depth for the body and blends the rest.
+		sp.alpha_cut = SpriteBase3D.ALPHA_CUT_OPAQUE_PREPASS if px_scale > 1.0 else SpriteBase3D.ALPHA_CUT_DISCARD
 		sp.texture_filter = BaseMaterial3D.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS if px_scale > 1.0 \
 				else BaseMaterial3D.TEXTURE_FILTER_NEAREST
 		var cell := Vector2i(int(t["y"]) / 64, int(t["x"]) / 64)

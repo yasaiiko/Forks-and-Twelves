@@ -131,7 +131,7 @@ All numbers come from the ARM9 code / entity data, not from guesses.
 
 | ID | Step | Test | Status |
 |---|---|---|---|
-| 8.1 | AI-upscaled textures and sprites (Real-ESRGAN ×4, seamless tiling, halo-free alpha), `--classic` keeps originals | Before/after screenshots; seam test on tiling walls | 🚧 |
+| 8.1 | AI-upscaled textures and sprites: walls Real-ESRGAN x4plus with seamless 3×3 tiling; sprites "variant 10" (x4plus per frame → original DS palette → HD-2D self-lighting → dark outline), chosen by the project owner out of 10 candidates; `--classic` keeps originals | Before/after screenshots; seam test on tiling walls; style unit test | 🚧 |
 | 8.2 | Smooth movement + free mouse look (optional, grid logic unchanged) | Turn-based rules unaffected (4.x tests still pass) | ⏳ |
 | 8.3 | Dynamic lighting: torch/lava/fire lights with flicker, player lantern, normal maps, SSAO, bloom, filmic tonemap, fog | 60+ fps on integrated GPU | 🚧 |
 | 8.4 | Quality of life: auto-map markers, quick save, difficulty options | Original difficulty remains the default | ⏳ |

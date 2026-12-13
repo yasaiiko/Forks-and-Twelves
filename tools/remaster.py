@@ -67,8 +67,71 @@ def upscale_dir(src: str, dst: str, scale: int = 4, model: str = "realesrgan-x4p
 
 
 WALL_MODEL = "realesrgan-x4plus"        # painterly/realistic detail for tiling world textures
-SPRITE_MODEL = "realesrgan-x4plus-anime"  # keeps the line art of sprites
+SPRITE_MODEL = "realesrgan-x4plus"  # chosen by the user over the anime model (variant 10)
+SPRITE_STYLE = "v10b"  # v10b: separate soft drop shadow  # cache key: change when the sprite look changes
 SCALE = 4
+
+
+def palette_lock(rgb: Image.Image, reference: Image.Image) -> Image.Image:
+    """Maps every pixel to the closest color of the original sprite (keeps the DS palette)."""
+    ref = reference.convert("RGB").quantize(colors=256, method=Image.Quantize.MEDIANCUT)
+    return rgb.convert("RGB").quantize(palette=ref, dither=Image.Dither.NONE).convert("RGB")
+
+
+def outline(im: Image.Image, px: int = 3, color=(18, 12, 10)) -> Image.Image:
+    """Dark outline around the opaque area, so sprites read clearly against the scene."""
+    grown = im.getchannel("A").filter(ImageFilter.MaxFilter(px * 2 + 1))
+    base = Image.new("RGBA", im.size, color + (0,))
+    base.putalpha(grown)
+    base.alpha_composite(im)
+    return base
+
+
+def hd2d_light(im: Image.Image, strength: float = 0.45, rim: float = 0.3) -> Image.Image:
+    """HD-2D look: light the sprite with its own normal map (key top-left, warm rim from the right)."""
+    n = np.asarray(normal_map(im.convert("RGB"), 3.0), np.float32) / 127.5 - 1
+    key = np.array([-0.5, 0.6, 0.62])
+    key /= np.linalg.norm(key)
+    rim_dir = np.array([0.8, -0.2, 0.2])
+    rim_dir /= np.linalg.norm(rim_dir)
+    diffuse = np.clip(n @ key, 0, 1)
+    rim_term = np.clip(n @ rim_dir, 0, 1) ** 3
+    rgb = np.asarray(im.convert("RGB"), np.float32)
+    out = rgb * ((1 - strength) + strength * 1.35 * diffuse)[..., None]
+    out += rim * 255 * rim_term[..., None] * np.array([1.0, 0.7, 0.4])
+    res = Image.fromarray(np.clip(out, 0, 255).astype(np.uint8))
+    res.putalpha(im.getchannel("A"))
+    return res
+
+
+SHADOW_OPACITY = 0.6
+
+
+def shadow_mask(original: Image.Image) -> Image.Image:
+    """Drop shadow drawn into DS sprites: pure black (0,0,0) pixels in the lower 40% of the frame."""
+    a = np.asarray(original.convert("RGBA"))
+    mask = (a[..., 3] > 0) & (a[..., :3].max(-1) == 0)
+    mask[: int(a.shape[0] * 0.6)] = False
+    return Image.fromarray((mask * 255).astype(np.uint8), "L")
+
+
+def style_sprite_frame(up_rgb: Image.Image, original: Image.Image) -> Image.Image:
+    """Variant 10: AI-upscaled frame -> original palette -> crisp alpha -> HD-2D lighting -> outline.
+
+    The baked drop shadow is kept apart: soft, semi-transparent black under the body, never lit or outlined.
+    """
+    size = up_rgb.size
+    rgb = palette_lock(up_rgb, original)
+    shadow_lo = shadow_mask(original)
+    body_lo = Image.fromarray(np.where(np.asarray(shadow_lo) > 0, 0,
+                                       np.asarray(original.convert("RGBA").getchannel("A"))).astype(np.uint8), "L")
+    rgb.putalpha(body_lo.resize(size, Image.LANCZOS).point(lambda v: 255 * (v > 127)))
+    body = outline(hd2d_light(rgb))
+    soft = shadow_lo.resize(size, Image.LANCZOS).filter(ImageFilter.GaussianBlur(SCALE * 1.5))
+    out = Image.new("RGBA", size, (0, 0, 0, 0))
+    out.putalpha(soft.point(lambda v: int(v * SHADOW_OPACITY)))
+    out.alpha_composite(body)
+    return out
 
 
 def _fill_transparent(img: Image.Image) -> Image.Image:
@@ -96,7 +159,8 @@ def upscale_levels(levels_dir: str, cache_dir: str) -> dict:
     """Writes <name>_hd.png (+ _hd_n.png for materials) for every mat_*.png and sprite_*.png of every level.
 
     World textures are tiled 3x3 before upscaling and the center is cropped, so they stay seamless.
-    Sprites: RGB with transparent pixels filled from neighbors, alpha resized separately and thresholded.
+    Sprites (variant 10): per frame, transparent pixels filled from neighbors, x4plus, original palette,
+    crisp alpha, HD-2D self-lighting and a dark outline.
     Results are cached by content hash, so textures shared between levels are upscaled once.
     """
     import hashlib
@@ -112,7 +176,8 @@ def upscale_levels(levels_dir: str, cache_dir: str) -> dict:
         jobs[kind].setdefault(digest, []).append(png)
         sources[digest] = png
     stats = {"wall": 0, "sprite": 0, "cached": 0}
-    for kind, model in (("wall", WALL_MODEL), ("sprite", SPRITE_MODEL)):
+    stats["sprite"], stats["cached"] = _upscale_sprites(jobs["sprite"], sources, cache_dir)
+    for kind, model in (("wall", WALL_MODEL),):
         todo = [h for h in jobs[kind] if not os.path.isfile(os.path.join(cache_dir, kind, h + ".png"))]
         stats["cached"] += len(jobs[kind]) - len(todo)
         if todo:
@@ -121,31 +186,23 @@ def upscale_levels(levels_dir: str, cache_dir: str) -> dict:
             shutil.rmtree(tmp_out, ignore_errors=True)
             os.makedirs(tmp_in)
             for h in todo:
-                im = Image.open(sources[h])
-                if kind == "wall":
-                    rgb = im.convert("RGB")
-                    w, hh = rgb.size
-                    tiled = Image.new("RGB", (w * 3, hh * 3))
-                    for x in range(3):
-                        for y in range(3):
-                            tiled.paste(rgb, (x * w, y * hh))
-                    tiled.save(os.path.join(tmp_in, h + ".png"))
-                else:
-                    _fill_transparent(im).save(os.path.join(tmp_in, h + ".png"))
+                rgb = Image.open(sources[h]).convert("RGB")
+                w, hh = rgb.size
+                tiled = Image.new("RGB", (w * 3, hh * 3))
+                for x in range(3):
+                    for y in range(3):
+                        tiled.paste(rgb, (x * w, y * hh))
+                tiled.save(os.path.join(tmp_in, h + ".png"))
             if not upscale_dir(tmp_in, tmp_out, SCALE, model):
                 raise RuntimeError("realesrgan-ncnn-vulkan not found (set REALESRGAN or install to C:/dev/realesrgan)")
             os.makedirs(os.path.join(cache_dir, kind), exist_ok=True)
             for h in todo:
                 up = Image.open(os.path.join(tmp_out, h + ".png")).convert("RGB")
                 src = Image.open(sources[h])
-                if kind == "wall":
-                    w, hh = src.size
-                    up = up.crop((w * SCALE, hh * SCALE, 2 * w * SCALE, 2 * hh * SCALE))
-                    if src.mode == "RGBA" and src.getextrema()[3][0] < 255:
-                        up.putalpha(src.getchannel("A").resize(up.size, Image.LANCZOS).point(lambda v: 255 * (v > 127)))
-                else:
-                    alpha = src.convert("RGBA").getchannel("A").resize(up.size, Image.LANCZOS)
-                    up.putalpha(alpha.point(lambda v: 255 * (v > 127)))
+                w, hh = src.size
+                up = up.crop((w * SCALE, hh * SCALE, 2 * w * SCALE, 2 * hh * SCALE))
+                if src.mode == "RGBA" and src.getextrema()[3][0] < 255:
+                    up.putalpha(src.getchannel("A").resize(up.size, Image.LANCZOS).point(lambda v: 255 * (v > 127)))
                 up.save(os.path.join(cache_dir, kind, h + ".png"))
                 stats[kind] += 1
             shutil.rmtree(tmp_in, ignore_errors=True)
@@ -154,9 +211,61 @@ def upscale_levels(levels_dir: str, cache_dir: str) -> dict:
             hd = Image.open(os.path.join(cache_dir, kind, h + ".png"))
             for d in dests:
                 hd.save(d[:-4] + "_hd.png")
-                if kind == "wall":
-                    normal_map(hd, STRENGTH / 2).save(d[:-4] + "_hd_n.png")
+                normal_map(hd, STRENGTH / 2).save(d[:-4] + "_hd_n.png")
     return stats
+
+
+def _frame_counts(png: str) -> int:
+    """Number of animation frames of a sprite strip, from its level.json."""
+    import json
+
+    with open(os.path.join(os.path.dirname(png), "level.json")) as f:
+        level = json.load(f)
+    name = os.path.basename(png)
+    for t in level.get("things", []):
+        if t.get("sprite") and t["sprite"]["texture"] == name:
+            return int(t["sprite"]["frames"])
+    return 1
+
+
+def _upscale_sprites(jobs: dict, sources: dict, cache_dir: str):
+    """Sprite strips, frame by frame (outlines never bleed into the next frame), styled as variant 10.
+
+    Raw AI frames are cached in sprite_raw/, so changing the style only re-runs the cheap post-processing.
+    """
+    raw_dir = os.path.join(cache_dir, "sprite_raw")
+    out_dir = os.path.join(cache_dir, "sprite_" + SPRITE_STYLE)
+    frames = {}
+    for h in jobs:
+        strip = Image.open(sources[h]).convert("RGBA")
+        n = _frame_counts(sources[h])
+        fw = strip.width // n
+        frames[h] = [strip.crop((k * fw, 0, (k + 1) * fw, strip.height)) for k in range(n)]
+    need_ai = [(h, k) for h in jobs for k in range(len(frames[h]))
+               if not os.path.isfile(os.path.join(raw_dir, f"{h}_{k}.png"))]
+    if need_ai:
+        tmp_in = os.path.join(cache_dir, "spr_in")
+        shutil.rmtree(tmp_in, ignore_errors=True)
+        os.makedirs(tmp_in)
+        for h, k in need_ai:
+            _fill_transparent(frames[h][k]).save(os.path.join(tmp_in, f"{h}_{k}.png"))
+        if not upscale_dir(tmp_in, raw_dir, SCALE, SPRITE_MODEL):
+            raise RuntimeError("realesrgan-ncnn-vulkan not found (set REALESRGAN or install to C:/dev/realesrgan)")
+        shutil.rmtree(tmp_in, ignore_errors=True)
+    todo = [h for h in jobs if not os.path.isfile(os.path.join(out_dir, h + ".png"))]
+    os.makedirs(out_dir, exist_ok=True)
+    for h in todo:
+        fr0 = frames[h][0]
+        strip = Image.new("RGBA", (fr0.width * SCALE * len(frames[h]), fr0.height * SCALE), (0, 0, 0, 0))
+        for k, fr in enumerate(frames[h]):
+            up = Image.open(os.path.join(raw_dir, f"{h}_{k}.png")).convert("RGB")
+            strip.alpha_composite(style_sprite_frame(up, fr), (k * fr0.width * SCALE, 0))
+        strip.save(os.path.join(out_dir, h + ".png"))
+    for h, dests in jobs.items():
+        hd = Image.open(os.path.join(out_dir, h + ".png"))
+        for d in dests:
+            hd.save(d[:-4] + "_hd.png")
+    return len(todo), len(jobs) - len(todo)
 
 
 def main():

@@ -85,6 +85,7 @@ Tested version: `ORCS & ELVES`, game code `YOEP` (Europe, multi-language).
 - [Maps](docs/formats/maps.md)
 - [Textures, palettes and materials](docs/formats/textures.md)
 - [Entities and sprites](docs/formats/entities.md)
+- [Remaster look](docs/remaster.md)
 
 ## License
 

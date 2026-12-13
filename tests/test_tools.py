@@ -81,6 +81,20 @@ class TestRemaster(unittest.TestCase):
         filled = remaster._fill_transparent(img)
         self.assertEqual(filled.getpixel((0, 0)), (10, 200, 30))
 
+    def test_sprite_style_keeps_palette_and_shape(self):
+        from PIL import Image
+        import remaster
+        src = Image.new("RGBA", (8, 8), (0, 0, 0, 0))
+        for x in range(2, 6):
+            for y in range(2, 6):
+                src.putpixel((x, y), (200, 40, 40, 255))
+        up = remaster._fill_transparent(src).resize((32, 32))
+        out = remaster.style_sprite_frame(up, src)
+        self.assertEqual(out.size, (32, 32))
+        self.assertEqual(out.getpixel((0, 0))[3], 0)  # far corner stays transparent
+        self.assertEqual(out.getpixel((16, 16))[3], 255)  # body stays opaque
+        self.assertEqual(out.getpixel((6, 16))[3], 255)  # outline ring around the body
+
 
 @unittest.skipUnless(HAVE_DATA, "needs gamedata/ (python tools/unpack.py <rom> gamedata)")
 class TestGolden(unittest.TestCase):
