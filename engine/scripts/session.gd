@@ -17,6 +17,7 @@ var fired := {}
 ## Worn ring and active potion/ale effects (Effects.to_dict) carried between levels.
 var ring := ""
 var effects := {}
+var armor_durability := -1  # -1: fresh armor
 
 
 func fired_for(map_name: String) -> Dictionary:
@@ -58,6 +59,7 @@ func new_campaign() -> void:
 	fired = {}
 	ring = ""
 	effects = {}
+	armor_durability = -1
 
 
 func store(game) -> void:
@@ -70,6 +72,7 @@ func store(game) -> void:
 	inventory = game.inventory.duplicate()
 	ring = game.ring
 	effects = game.effects.to_dict()
+	armor_durability = game.armor_durability
 
 
 func restore(game) -> void:
@@ -81,6 +84,9 @@ func restore(game) -> void:
 	game.inventory = inventory.duplicate()
 	game.ring = ring
 	game.effects.from_dict(effects)
+	game.update_armor()
+	if armor_durability >= 0:
+		game.armor_durability = min(armor_durability, game.armor_max())
 	if not game.inventory.has("Wand"):  # a save from before the starting kit existed
 		for item in GameRules.STARTING_KIT:
 			game.inventory[item] = max(int(game.inventory.get(item, 0)), int(GameRules.STARTING_KIT[item]))
@@ -98,7 +104,8 @@ func save() -> void:
 	var f := FileAccess.open(SAVE_PATH, FileAccess.WRITE)
 	f.store_string(JSON.stringify({"next_map": next_map, "level_index": level_index, "health": health, "max_health": max_health,
 			"gold": gold, "potions": potions, "large_potions": large_potions, "kills": kills,
-			"inventory": inventory, "fired": fired, "ring": ring, "effects": effects}))
+			"inventory": inventory, "fired": fired, "ring": ring, "effects": effects,
+			"armor_durability": armor_durability}))
 
 
 func load_save() -> bool:
@@ -121,4 +128,5 @@ func load_save() -> bool:
 	fired = data.get("fired", {})
 	ring = str(data.get("ring", ""))
 	effects = data.get("effects", {})
+	armor_durability = int(data.get("armor_durability", -1))
 	return true

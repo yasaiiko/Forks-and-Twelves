@@ -126,8 +126,23 @@ const WEAPONS := {
 	"Heavy Crossbow": [14, 22, 6, "Crossbow Bolts"],
 	"War Bow": [16, 26, 6, "Crossbow Bolts"],
 }
-## Armor damage reduction (best one carried is worn).
+## Armor damage reduction (best one carried is worn). Kept for reference; the original model is ARMOR_STATS.
 const ARMOR := {"Leather Armor": 0.1, "Chainmail Armor": 0.2, "Elven Mail Armor": 0.3, "Dragonscale Armor": 0.4}
+## Original armor model (help page "Armor"): deflection = the most damage one hit can lose, durability = hits the
+## armor withstands before it stops working; an Armor Kit repairs 75. Values per armor provisional (ROADMAP 4.3).
+const ARMOR_STATS := {"Leather Armor": [2, 30], "Chainmail Armor": [4, 60], "Elven Mail Armor": [6, 90],
+		"Dragonscale Armor": [9, 120]}
+const ARMOR_ORDER := ["Leather Armor", "Chainmail Armor", "Elven Mail Armor", "Dragonscale Armor"]
+const ARMOR_KIT_REPAIR := 75
+
+
+## The best armor carried (worn automatically), or "".
+static func best_armor(inventory: Dictionary) -> String:
+	var best := ""
+	for a in ARMOR_ORDER:
+		if inventory.has(a):
+			best = a
+	return best
 ## Ring effects from the original item texts.
 const RING_STRENGTH := 1.25
 const RING_ACCURACY := 25

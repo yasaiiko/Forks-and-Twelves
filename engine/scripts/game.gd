@@ -23,6 +23,8 @@ var health := GameRules.PLAYER_HEALTH
 var max_health := GameRules.PLAYER_HEALTH
 var gold := 0
 var effects := Effects.new()
+var armor := ""  # worn armor (the best carried)
+var armor_durability := 0
 var ring := ""  # the one ring worn ("" = none), as the original's Rings menu
 var _haste_free := false  # Potion of Haste: every second action is free (monsters do not act)
 var secrets := 0
@@ -57,6 +59,7 @@ func setup(level_grid: Grid, p: GridPlayer, entities: Array, seed_value: int = 1
 	if inventory.is_empty():
 		inventory = GameRules.STARTING_KIT.duplicate()  # direct --map runs start with the kit too
 		potions = max(potions, 1)
+	update_armor()
 	grid = level_grid
 	player = p
 	rng.seed = seed_value
@@ -382,6 +385,37 @@ func rune_lock_result(ok: bool) -> void:
 	_say(UiText.msg("rune_bad", [RUNE_LOCK_DAMAGE]))
 	_refresh_hud()
 
+## The living monster the player faces (up to 3 tiles ahead in a clear line), for the HUD's enemy bar.
+func target_info() -> Dictionary:
+	if player == null or dead:
+		return {}
+	var c: Vector2i = player.cell
+	for i in 3:
+		if not grid.can_step(c, player.facing):
+			return {}
+		c = Grid.neighbor(c, player.facing, 0)
+		if monsters.has(c):
+			var m: Dictionary = monsters[c]
+			if not m["alive"]:
+				return {}
+			var st: Dictionary = m["stats"]
+			return {"name": UiText.item(str(m["name"])),
+				"ratio": float(st["health"]) / max(1.0, float(st.get("max_health", st["health"])))}
+	return {}
+
+
+## Wear the best armor carried; new armor comes at full durability.
+func update_armor() -> void:
+	var best := GameRules.best_armor(inventory)
+	if best != armor:
+		armor = best
+		armor_durability = int(GameRules.ARMOR_STATS[best][1]) if best != "" else 0
+
+
+func armor_max() -> int:
+	return int(GameRules.ARMOR_STATS[armor][1]) if armor != "" else 0
+
+
 ## One turn of potions, ale and status effects.
 func _tick_effects() -> void:
 	if dead:
@@ -421,6 +455,18 @@ func use_item(item: String) -> bool:
 			effects.apply("Sarbok's Brew")  # "eternally intoxicated": refreshed while worn
 		_refresh_hud()
 		return false
+	if item == "Armor Kit" and int(inventory.get(item, 0)) > 0:
+		if armor == "" or armor_durability >= armor_max():
+			_say(UiText.menu(119).get_slice("\n", 0) if UiText.menu(119) != "" else "Armor at maximum")
+			return false
+		inventory[item] = int(inventory[item]) - 1
+		if int(inventory[item]) <= 0:
+			inventory.erase(item)
+		armor_durability = min(armor_max(), armor_durability + GameRules.ARMOR_KIT_REPAIR)
+		_sfx("pickup")
+		_say("%s: +%d" % [UiText.item(item), GameRules.ARMOR_KIT_REPAIR])
+		_end_player_turn()
+		return true
 	if Effects.is_effect_item(item) and int(inventory.get(item, 0)) > 0:
 		_lower_guard()
 		inventory[item] = int(inventory[item]) - 1
@@ -695,11 +741,18 @@ func _monster_attack(m: Dictionary) -> void:
 	if effects.consume_avoid():
 		_say(UiText.code(114, "Dodged!"))
 		return
-	var reduction := GameRules.armor_reduction(inventory)
+	var reduction := 0.0
 	if ring == "Ring of Defense":
-		reduction = 1.0 - (1.0 - reduction) * GameRules.RING_DEFENSE
+		reduction = 1.0 - GameRules.RING_DEFENSE
 	reduction = clampf(1.0 - (1.0 - reduction) * (1.0 - effects.defense() / 100.0), 0.0, 0.9)
 	r["damage"] = max(1, int(round(r["damage"] * (1.0 - reduction))))
+	# Armor: deflects up to its deflection per hit while it has durability left (one point per hit).
+	if armor != "" and armor_durability > 0:
+		var deflect: int = int(GameRules.ARMOR_STATS[armor][0])
+		r["damage"] = max(1, int(r["damage"]) - deflect)
+		armor_durability -= 1
+		if armor_durability == 10:
+			_say(UiText.code(19, "ARMOR LOW").get_slice("\n", 0))
 	if blocking and facing_attacker:
 		_say(UiText.msg("blocked"))
 	health -= r["damage"]
@@ -806,6 +859,7 @@ func _collect(cell: Vector2i) -> void:
 			"item":
 				var full: String = GameRules.ITEM_NAMES.get(p["name"], p["name"])
 				inventory[full] = int(inventory.get(full, 0)) + 1
+				update_armor()
 				_sfx("pickup")
 				_say(UiText.msg("picked", [UiText.item(full)]))
 		for n in p["nodes"]:
@@ -835,6 +889,8 @@ func _refresh_hud() -> void:
 	if hud:
 		hud.update_stats(health, max_health, gold, potions, large_potions, kills, monsters_alive())
 		hud.set_stamina(stamina, GameRules.STAMINA_MAX)
+		if hud.has_method("set_armor"):
+			hud.set_armor(armor_durability, armor_max())
 		var label := UiText.menu(int(GameRules.SPELLS[spell]["text"])).get_slice(":", 0).capitalize()
 		hud.set_wand(wand_energy, GameRules.WAND_MAX, label if label != "" else spell)
 		var w: Array = GameRules.WEAPONS.get(weapon, GameRules.WEAPONS["Sword"])

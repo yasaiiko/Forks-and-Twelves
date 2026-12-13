@@ -28,6 +28,11 @@ var _dialog: PanelContainer
 var _rune_lock: RuneLock
 var _belt: ToolBelt
 var _effects_label: Label
+var _ds: DsHud
+var _vitals: PanelContainer
+var dialog_font: FontFile
+## Returns {"name", "ratio"} for the monster in front, or {} (set by main to Game.target_info).
+var target_provider: Callable
 var _dialog_text: RichTextLabel
 var _dialog_title: Label
 var _dialog_queue: Array[String] = []
@@ -39,6 +44,9 @@ func _ready() -> void:
 	title_font = load("res://fonts/Cinzel.ttf")
 	text_font = load("res://fonts/AlegreyaSans-Regular.ttf")
 	bold_font = load("res://fonts/AlegreyaSans-Bold.ttf")
+	# Menus and labels use the dialog font (IM Fell English), as the story text does.
+	dialog_font = load("res://fonts/IMFellEnglish-Regular.ttf")
+	text_font = dialog_font
 	_root = Control.new()
 	_root.set_anchors_preset(Control.PRESET_FULL_RECT)
 	_root.mouse_filter = Control.MOUSE_FILTER_IGNORE
@@ -61,6 +69,7 @@ func _ready() -> void:
 
 	# Vitals panel, bottom left
 	var panel := PanelContainer.new()
+	_vitals = panel
 	panel.anchor_top = 1.0
 	panel.anchor_bottom = 1.0
 	panel.offset_left = 24
@@ -111,7 +120,7 @@ func _ready() -> void:
 	# Top right: the lower right belongs to the first-person weapon.
 	_log_box.anchor_top = 0.0
 	_log_box.anchor_bottom = 0.0
-	_log_box.offset_left = -600
+	_log_box.offset_left = -480
 	_log_box.offset_right = -28
 	_log_box.offset_top = 24
 	_log_box.offset_bottom = 240
@@ -132,6 +141,16 @@ func _ready() -> void:
 	_dialog.add_theme_stylebox_override("panel", _frame())
 	_dialog.visible = false
 	_root.add_child(_dialog)
+
+	# DS top-screen HUD: heart, shield, wand box, enemy bar (original art); the old bars stay as a fallback.
+	_ds = DsHud.new()
+	_ds.number_font = title_font
+	_ds.name_font = dialog_font
+	_root.add_child(_ds)
+	if _ds.has_art():
+		for c in [_health_label, _health_bar, _energy_bar, _wand_bar]:
+			c.visible = false
+		_vitals.offset_top = -100  # only the weapon / spell and counters lines remain
 
 	_rune_lock = RuneLock.new()
 	_rune_lock.title_font = title_font
@@ -283,6 +302,8 @@ func _vignette() -> TextureRect:
 
 
 func update_stats(health: int, max_health: int, gold: int, potions: int, large: int, kills: int, alive: int) -> void:
+	_ds.health = health
+	_ds.max_health = max_health
 	_health_bar.max_value = max_health
 	_health_bar.value = health
 	_health_label.text = "%s  %d / %d" % [UiText.t("health", "Health"), health, max_health]
@@ -292,11 +313,20 @@ func update_stats(health: int, max_health: int, gold: int, potions: int, large: 
 
 ## Second bar: stamina (green). The wand energy bar arrives with spells.
 func set_stamina(value: int, max_value: int) -> void:
+	_ds.stamina = value
+	_ds.stamina_max = max_value
 	_energy_bar.max_value = max_value
 	_energy_bar.value = value
 
 
+func set_armor(durability: int, max_durability: int) -> void:
+	_ds.armor = durability
+	_ds.armor_max = max_durability
+
+
 func set_wand(energy: int, max_energy: int, spell_name: String) -> void:
+	_ds.wand = energy
+	_ds.wand_max = max_energy
 	_wand_bar.max_value = max_energy
 	_wand_bar.value = energy
 	_wand_spell = spell_name
@@ -336,6 +366,8 @@ func log_message(text: String) -> void:
 
 ## Dialogs queue up; the player advances them (Enter / A / Space). Movement waits while one is open.
 func show_dialog(_speaker: String, text: String) -> void:
+	if _speaker.begins_with("Ellon"):
+		_ds.ellon_talk(4.0)
 	_dialog_queue.append(text)
 	if not _dialog.visible:
 		_next_dialog()

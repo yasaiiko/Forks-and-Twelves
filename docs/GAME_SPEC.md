@@ -42,7 +42,7 @@ from start to finish, with no blockers) comes before **Part B** (the PC upgrade:
 | Starting kit | Wand Ellon, Sword, Leather Armor, enchanted map, Quest Log, 1 Health Potion, Ale, Family Ring | ✅ (the ale is Elven Ale) |
 | Movement | Grid steps forward/back, strafe left/right, turn 90° | ✅ (plus free mouselook) |
 | Turn-based | Every action takes one turn; monsters act after the player | ✅ |
-| Health, armor, gold | Health bar, armor durability, gold count | 🟡 no armor durability |
+| Health, armor, gold | Heart with the health number and shield with the armor durability (top screen), wand box with Ellon, enemy name plate and bar | ✅ original art (tools/ui_assets.py) |
 | Experience and levels | XP per kill, bonus XP for 100 % secrets and 100 % monsters per level; LEVEL UP raises max health, defense, strength, accuracy | ❌ |
 | Stats | Strength (damage dealt), Accuracy (hit and crit chance), Defense (damage received), Avoidance | 🟡 fixed values |
 | Collision | Tile grid plus wall lines (pillars, diagonal corners) | ✅ |
@@ -87,7 +87,7 @@ work from a key; no rune input, no learning order.
 | Potions | Health +40; Large Health +80; Strength +10 (30); Accuracy +10 (30); Defense +10 (30); Haste: two actions per turn (10); Remedy: clears and resists de-buffs (5); Troll's Blood +5 health per turn (30); Champion's Brew +15 to all (30); Avoidance: nullifies the next 4 attacks (30); Invisibility until you attack or are hurt (10); Parasitic Brew: drain life (20) | ✅ all effects (strength/defense as % of damage, provisional scale); drain heals half the damage (provisional) |
 | Ale | Elven Ale (15: str +5, def +5, acc −7); Dwarven Ale (30: +10, +10, −15); Sarbok's Brew (30: +40, +40, −60); drunk turns counted | ✅ effects; drunk-turn statistic ❌ |
 | Rings (one worn) | Strength +25 %, Accuracy +25 %, Defense +25 %, Regeneration +2/turn, Force (12 % knockback on hit), Fortitude (max health +50 %), Intimidation (12 % fear 3–5 turns), Sarbok's Ring (permanently drunk) , Family Ring (story) | ✅ one ring worn from the tool belt; Force and Intimidation procs ❌ |
-| Armor | Leather, Chainmail, Elven Mail, Dragonscale: **deflection** (max damage stopped per hit) and **durability** (hits before it stops working); Armor Kit repairs 75; "armor low" warning | 🟡 flat reduction |
+| Armor | Leather, Chainmail, Elven Mail, Dragonscale: **deflection** (max damage stopped per hit) and **durability** (hits before it stops working); Armor Kit repairs 75; "armor low" warning | ✅ model and kit; values per armor provisional |
 | Food | Roasting Meat, Hunk of Meat: instant health | ✅ |
 | Gaya's Egg | Full health and armor, fire resistance, stronger attacks | ❌ |
 | Gold | Coins, piles, bags; chests and monsters drop it | ✅ |

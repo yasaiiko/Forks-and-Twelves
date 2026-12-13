@@ -135,6 +135,7 @@ func _ready() -> void:
 		Session.next_map = ""
 		get_tree().reload_current_scene())
 	game.setup(grid, player, loader.entities, int(options.get("seed", "1")))
+	game_hud.target_provider = game.target_info
 	game.register_doors(loader.doors, loader.data.get("doors", []), loader.data.get("commands", []))
 	if not options.has("map") and not title_mode:
 		Session.restore(game)
