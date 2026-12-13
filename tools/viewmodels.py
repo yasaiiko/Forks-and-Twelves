@@ -69,6 +69,34 @@ def crop_body(im: Image.Image) -> Image.Image:
     return im.crop(im.getbbox())
 
 
+def strip_outline(im: Image.Image, passes: int = 6) -> Image.Image:
+    """Peels the gold/olive glow ring the DS interface draws around the weapon: gold or near-black pixels touching
+    transparency are removed, pass after pass. Grey steel and the red grip bands are never touched."""
+    px = np.asarray(im).copy()
+    r, g, b = (px[..., i].astype(int) for i in range(3))
+    ring = ((b < 0.7 * g) & (g > 0.6 * r)) | (np.maximum(np.maximum(r, g), b) < 40)
+    for _ in range(passes):
+        a = px[..., 3] > 0
+        clear = ~a
+        near = np.zeros_like(a)
+        near[1:] |= clear[:-1]
+        near[:-1] |= clear[1:]
+        near[:, 1:] |= clear[:, :-1]
+        near[:, :-1] |= clear[:, 1:]
+        peel = a & near & ring
+        if not peel.any():
+            break
+        px[peel, 3] = 0
+    # Drop specks left behind (opaque islands of a few pixels).
+    from scipy import ndimage
+    labels, n = ndimage.label(px[..., 3] > 0)
+    sizes = ndimage.sum(np.ones_like(labels), labels, range(1, n + 1))
+    for i, size in enumerate(sizes, 1):
+        if size < 8:
+            px[labels == i, 3] = 0
+    return Image.fromarray(px)
+
+
 HD_FACTOR = 8  # the weapon fills a large part of the screen: two 4x passes, then down to 8x
 
 
@@ -113,8 +141,7 @@ def main():
     for name, (idx, pal) in WEAPONS.items():
         pal = pmap[idx] if pal is None else pal
         im = crop_body(ui_shapes.decode(shapes, srng[idx], ui_shapes.palette(pals, prng[pal])))
-        # Remove the gold selection outline of the DS interface (2 px).
-        im.putalpha(im.getchannel("A").filter(ImageFilter.MinFilter(5)))
+        im = strip_outline(im)
         im.save(os.path.join(out, f"{name}.png"))
         hd = upscale_hd(im, out, name)
         if hd is not None:

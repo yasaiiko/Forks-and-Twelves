@@ -17,8 +17,15 @@ const GLOW := {"Flaming Sword": Color(1.0, 0.45, 0.1), "Vorpal Sword": Color(0.3
 static var _art: Dictionary = {}
 
 
+## Framing like the DS: the art is drawn upright with its lower edge cut by the screen, so that edge must stay
+## below the bottom of the view. The camera has a 70 degree vertical FOV: at DEPTH the view spans +-0.294.
+const DEPTH := 0.42
+const HEIGHT := 0.36  # about 60 % of the view height, as on the DS top screen
+const REST := Vector3(0.30, -0.22, -DEPTH)  # lower edge at -0.40: hidden even when the swing lifts it 0.08
+
+
 func _ready() -> void:
-	position = Vector3(0.24, -0.19, -0.42)
+	position = REST
 	set_weapon("Sword")
 
 
@@ -68,11 +75,10 @@ func _panel(art_name: String, glow: Color) -> Node3D:
 		mat.emission = glow
 		mat.emission_energy_multiplier = 0.9
 	var quad := QuadMesh.new()
-	quad.size = Vector2(0.42 * float(art["aspect"]), 0.42)
+	quad.size = Vector2(HEIGHT * float(art["aspect"]), HEIGHT)
 	var mi := MeshInstance3D.new()
 	mi.mesh = quad
 	mi.material_override = mat
-	mi.rotation = Vector3(0, 0, PI)  # the art has the grip on top: turn it over so the blade points up
 	mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	root.add_child(mi)
 	return root
@@ -85,7 +91,7 @@ func set_weapon(name: String) -> void:
 	if _rig:
 		_rig.queue_free()
 	_rig = _panel(ART[name], GLOW.get(name, Color.BLACK)) if ART.has(name) else Node3D.new()
-	_rest = Transform3D(Basis.from_euler(Vector3(-0.2, -0.25, 0.25)), Vector3(0.02, 0.02, 0))
+	_rest = Transform3D(Basis.from_euler(Vector3(0.0, -0.12, 0.0)), Vector3.ZERO)  # no roll: the cut edge stays level
 	_rig.transform = _rest
 	add_child(_rig)
 
@@ -104,9 +110,10 @@ func swing() -> void:
 		return
 	_busy = true
 	var tw := create_tween().set_trans(Tween.TRANS_QUAD)
-	var wind := Transform3D(_rest.basis * Basis.from_euler(Vector3(0.2, -0.3, -0.5)), _rest.origin + Vector3(0.08, 0.06, 0.03))
-	var strike := Transform3D(_rest.basis * Basis.from_euler(Vector3(-0.6, 0.6, 1.0)),
-			_rest.origin + Vector3(-0.22, -0.08, -0.1))
+	# Draw back to the right, then thrust in toward the centre of the view (small rolls keep the cut edge hidden).
+	var wind := Transform3D(_rest.basis * Basis.from_euler(Vector3(0.0, 0.0, -0.08)), _rest.origin + Vector3(0.05, -0.03, 0.04))
+	var strike := Transform3D(_rest.basis * Basis.from_euler(Vector3(0.0, 0.1, 0.12)),
+			_rest.origin + Vector3(-0.14, 0.07, -0.08))
 	tw.tween_property(_rig, "transform", wind, 0.08).set_ease(Tween.EASE_OUT)
 	tw.tween_property(_rig, "transform", strike, 0.1).set_ease(Tween.EASE_IN)
 	tw.tween_property(_rig, "transform", _rest, 0.22).set_ease(Tween.EASE_OUT)
@@ -116,7 +123,7 @@ func swing() -> void:
 func guard(on: bool) -> void:
 	if _rig == null:
 		return
-	var pose := Transform3D(Basis.from_euler(Vector3(0.1, 0.4, 1.2)), Vector3(-0.14, 0.06, 0.0)) if on else _rest
+	var pose := Transform3D(Basis.from_euler(Vector3(0.0, 0.15, 0.15)), Vector3(-0.12, 0.04, 0.0)) if on else _rest
 	create_tween().tween_property(_rig, "transform", pose, 0.12)
 
 
@@ -124,4 +131,4 @@ func _process(delta: float) -> void:
 	_sway = _sway.lerp(Vector2.ZERO, clampf(delta * 8.0, 0.0, 1.0))
 	_bob = max(0.0, _bob - delta * 4.0)
 	var b := sin(_bob * PI) * 0.012
-	position = Vector3(0.24 - _sway.x, -0.19 + _sway.y - b, -0.42)
+	position = REST + Vector3(-_sway.x, _sway.y - b, 0.0)
