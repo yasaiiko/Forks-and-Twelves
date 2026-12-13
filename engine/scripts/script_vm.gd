@@ -84,6 +84,8 @@ func on_use(cell: Vector2i, dir: int) -> void:
 func on_leave(cell: Vector2i, dir: int) -> void:
 	if not events.has(cell):
 		return
+	if debug:
+		print("script: leave ", cell, " dir ", dir)
 	for e in events[cell]:
 		if not _run_block(int(e["start"]), int(e["count"]), 0, Trigger.LEAVE, dir):
 			return
@@ -115,6 +117,19 @@ func on_enter(cell: Vector2i, dir: int = -1) -> void:
 			return
 
 
+func _trigger_tile(cell: Vector2i, depth: int) -> bool:
+	if not events.has(cell):
+		return true
+	for e in events[cell]:
+		var key := "%d" % int(e["id"])
+		if fired.has(key):
+			continue
+		fired[key] = true
+		if not _run_block(int(e["start"]), int(e["count"]), depth, Trigger.ALL, 0):
+			return false
+	return true
+
+
 ## Map the player came from: a tile with two exits leads forward unless that would go back there.
 var previous_map := ""
 
@@ -142,8 +157,14 @@ func _run_block(start: int, count: int, depth: int, trigger: int = Trigger.ALL, 
 			continue
 		if chosen >= 0 and c["name"] == "EV_CHANGEMAP" and i != chosen:
 			continue
-		if c["name"] in ["EV_TRIGGER", "EV_TRIGGERIF"]:
-			# Arguments not decoded yet (they do not index commands directly): skipped.
+		if c["name"] == "EV_TRIGGER":
+			# Runs the events of another tile (args: column, row), every command regardless of its mask.
+			var a: Array = c["args"]
+			if not _trigger_tile(Vector2i(int(a[1]), int(a[0])), depth + 1):
+				return false
+			continue
+		if c["name"] == "EV_TRIGGERIF":
+			# Same with a condition (args[2]) not decoded yet: skipped for now.
 			unknown[c["name"]] = unknown.get(c["name"], 0) + 1
 			continue
 		if not _run(c):

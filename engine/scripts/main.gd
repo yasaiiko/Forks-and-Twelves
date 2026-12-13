@@ -127,6 +127,8 @@ func _ready() -> void:
 	var vm := ScriptVM.new()
 	vm.setup(loader.data, game)
 	vm.previous_map = Session.previous_map
+	if not options.has("map"):
+		vm.fired = Session.fired_for(map_name)
 	vm.debug = options.has("debug-scripts")
 	vm.change_map.connect(_on_change_map)
 	game.scripts = vm
@@ -134,11 +136,8 @@ func _ready() -> void:
 	if not title_mode:
 		# Tile (0, 0) is always solid: it holds the level's start-up script (the introduction in level 1).
 		# Events on the start tile run too.
+		# The start-up script (tile 0,0) triggers the level's opening events itself (EV_TRIGGER).
 		vm.on_enter.call_deferred(Vector2i(0, 0))
-		# Start-tile events (the level-1 introduction) only when starting at the level's own start: arriving
-		# through an exit puts the player on the matching exit tile, which must not fire straight back.
-		if options.has("map") or Session.arrival_tile.x < 0:
-			vm.on_enter.call_deferred(start)
 	game._refresh_hud()
 	if title_mode:
 		_enter_title()
@@ -343,7 +342,10 @@ func _smoke_exit(vm: ScriptVM) -> void:
 				for f in 4:
 					if int(vm.commands[i]["args"][4]) & ScriptVM.DIR_BITS[f] == 0:
 						continue
-					if player.grid.is_walkable(cell) and player.grid.is_walkable(cell + Grid.DIRS[f]):
+					if player.grid.is_closed_door(cell):
+						game.locked.erase(cell)
+						game.open_door(cell)  # exits are often doorways
+					if player.grid.is_walkable(cell) and player.grid.is_walkable(cell + Grid.DIRS[f]) and not game.is_occupied(cell + Grid.DIRS[f]):
 						player.cell = cell
 						player.facing = f
 						player.position = Grid.cell_to_world(cell, player.grid.floor_at(cell) + GridPlayer.EYE_HEIGHT)
@@ -351,7 +353,7 @@ func _smoke_exit(vm: ScriptVM) -> void:
 						await get_tree().create_timer(0.9).timeout
 						player.request("move_forward")
 						await get_tree().create_timer(1.0).timeout
-						print("Smoke exit: leaving ", cell, " did not change level")
+						print("Smoke exit: leaving ", cell, " facing ", f, " did not change level; player at ", player.cell)
 						get_tree().quit(1)
 						return
 	print("Smoke exit: level has no exit")

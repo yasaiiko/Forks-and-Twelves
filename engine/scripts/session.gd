@@ -12,6 +12,14 @@ var next_map := ""
 var arrival_tile := Vector2i(-1, -1)
 var arrival_facing := -1
 var previous_map := ""
+## Story events already played, per map (event id -> true): introductions do not replay on return.
+var fired := {}
+
+
+func fired_for(map_name: String) -> Dictionary:
+	if not fired.has(map_name):
+		fired[map_name] = {}
+	return fired[map_name]
 var level_index := 0
 var health := GameRules.PLAYER_HEALTH
 var max_health := GameRules.PLAYER_HEALTH
@@ -44,6 +52,7 @@ func new_campaign() -> void:
 	large_potions = 0
 	kills = 0
 	inventory = {}
+	fired = {}
 
 
 func store(game) -> void:
@@ -77,7 +86,7 @@ func save() -> void:
 	var f := FileAccess.open(SAVE_PATH, FileAccess.WRITE)
 	f.store_string(JSON.stringify({"next_map": next_map, "level_index": level_index, "health": health, "max_health": max_health,
 			"gold": gold, "potions": potions, "large_potions": large_potions, "kills": kills,
-			"inventory": inventory}))
+			"inventory": inventory, "fired": fired}))
 
 
 func load_save() -> bool:
@@ -97,4 +106,5 @@ func load_save() -> bool:
 	large_potions = int(data.get("large_potions", 0))
 	kills = int(data.get("kills", 0))
 	inventory = data.get("inventory", {})
+	fired = data.get("fired", {})
 	return true
