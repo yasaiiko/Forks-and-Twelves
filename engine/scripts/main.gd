@@ -179,6 +179,13 @@ func _unhandled_input(event: InputEvent) -> void:
 	elif event.is_action_pressed("fullscreen"):
 		var full := DisplayServer.window_get_mode() == DisplayServer.WINDOW_MODE_FULLSCREEN
 		DisplayServer.window_set_mode(DisplayServer.WINDOW_MODE_WINDOWED if full else DisplayServer.WINDOW_MODE_FULLSCREEN)
+	elif event.is_action_pressed("next_weapon") and game and not game.dead:
+		game.cycle_weapon()
+	elif game and not game.dead and (event.is_action_pressed("weapon_1") or event.is_action_pressed("weapon_2") \
+			or event.is_action_pressed("weapon_3") or event.is_action_pressed("weapon_4")):
+		for i in 4:
+			if event.is_action_pressed("weapon_%d" % (i + 1)):
+				game.select_weapon(i)
 	elif event.is_action_pressed("inventory") and game:
 		game_hud.toggle_inventory(game.inventory, game.gold, game.potions, game.large_potions)
 	elif event.is_action_pressed("debug"):
@@ -279,6 +286,11 @@ func _setup_input() -> void:
 		"quit": [[KEY_ESCAPE], []],
 		"inventory": [[KEY_I, KEY_TAB], [JOY_BUTTON_BACK]],
 		"pause": [[KEY_P], [JOY_BUTTON_START]],
+		"next_weapon": [[KEY_R], [JOY_BUTTON_RIGHT_STICK]],
+		"weapon_1": [[KEY_1], []],
+		"weapon_2": [[KEY_2], []],
+		"weapon_3": [[KEY_3], []],
+		"weapon_4": [[KEY_4], []],
 	}
 	for action in binds:
 		if not InputMap.has_action(action):

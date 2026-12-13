@@ -88,12 +88,12 @@ All numbers come from the ARM9 code / entity data, not from guesses.
 | 4.1 | Turn system | Player action → monsters act; Haste = 2 actions | Scripted scenario: order of actions matches original log | ⏳ |
 | 4.2 | Player stats | Health, armor durability, strength, accuracy, defense | Stat screen values equal original at the same save point | ⏳ |
 | 4.3 | Melee combat | Hit chance, crits, damage, knockback (Ring of Force, War Hammer) | 10k-roll statistical test vs extracted formulas | 🔍 |
-| 4.4 | Ranged combat | Crossbows, bolts, War Bow knockback | Ammo consumption and damage tests | ⏳ |
+| 4.4 | Ranged combat | Crossbows and bows shoot down a line (6 tiles), use bolts ✅; knockback ⏳ | Ammo consumption and damage tests | 🚧 |
 | 4.5 | Wand Ellon | Energy pool, regen while stowed, power near magic sources, shared pool with War Hammer | Energy curve test per turn | 🔍 |
 | 4.6 | Spells | Each wand spell: cost, effect, range | One test per spell | 🔍 |
 | 4.7 | Monster AI | Chase, flee (Intimidation), ranged, summoners (Centipede Hatcher, Necromancer) | Behavior tests in `map_test` | 🔍 |
 | 4.8 | Status effects | Drunk (ales), poison, fear, stone (Medusa Scroll), buffs with durations | Duration/stacking tests | ⏳ |
-| 4.9 | Items and inventory | Pick up, use, equip, limits | Inventory round-trip tests | ⏳ |
+| 4.9 | Items and inventory | Pick up, script gifts, weapons switch, best armor worn, ring effects from item texts ✅; limits, selling ⏳ | Inventory round-trip tests | 🚧 |
 | 4.10 | Bartering (Gaya) | Prices, stock | Trade table equals original | 🔍 |
 | 4.11 | Chests, barricades, secrets | Sword breaks barricades/chests; Mimics | Each interaction tested in a fixture level | ⏳ |
 | 4.12 | Automap | Enchanted map, fog of war, markers | Map reveals tiles as visited | ⏳ |

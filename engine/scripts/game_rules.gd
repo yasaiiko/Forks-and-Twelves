@@ -102,3 +102,41 @@ static func outgoing_damage(base: int, stamina: int, monster_awake: bool) -> int
 	if not monster_awake:
 		d *= SNEAK_MULTIPLIER
 	return int(round(d))
+
+
+## Weapons the player can carry: name -> [min damage, max damage, range in tiles, ammo item or ""].
+## Base values provisional; the sword matches SWORD_DAMAGE.
+const WEAPONS := {
+	"Sword": [8, 14, 1, ""],
+	"Flaming Sword": [12, 19, 1, ""],
+	"Vorpal Sword": [15, 24, 1, ""],
+	"War Hammer": [14, 22, 1, ""],
+	"Crossbow": [10, 16, 6, "Crossbow Bolts"],
+	"Heavy Crossbow": [14, 22, 6, "Crossbow Bolts"],
+	"War Bow": [16, 26, 6, "Crossbow Bolts"],
+}
+## Armor damage reduction (best one carried is worn).
+const ARMOR := {"Leather Armor": 0.1, "Chainmail Armor": 0.2, "Elven Mail Armor": 0.3, "Dragonscale Armor": 0.4}
+## Ring effects from the original item texts.
+const RING_STRENGTH := 1.25
+const RING_ACCURACY := 25
+const RING_DEFENSE := 0.75
+const RING_REGEN := 2
+const RING_FORTITUDE := 1.5
+
+
+static func weapon_damage(rng: RandomNumberGenerator, weapon: String, accuracy_bonus: int) -> Dictionary:
+	var w: Array = WEAPONS.get(weapon, WEAPONS["Sword"])
+	if rng.randi_range(1, 100) > PLAYER_ACCURACY + accuracy_bonus:
+		return {"hit": false, "crit": false, "damage": 0}
+	var dmg := rng.randi_range(int(w[0]), int(w[1]))
+	var crit := rng.randi_range(1, 100) <= CRIT_CHANCE
+	return {"hit": true, "crit": crit, "damage": dmg * (2 if crit else 1)}
+
+
+static func armor_reduction(inventory: Dictionary) -> float:
+	var best := 0.0
+	for a in ARMOR:
+		if inventory.has(a):
+			best = max(best, ARMOR[a])
+	return best

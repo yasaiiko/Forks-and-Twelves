@@ -28,6 +28,7 @@ var kills := 0
 var turn := 0
 ## Carried items by name (rings, armor, weapons, scrolls, quest items).
 var inventory := {}
+var weapon := "Sword"
 var stamina := GameRules.STAMINA_MAX
 var blocking := false
 var dead := false
@@ -96,8 +97,61 @@ func is_occupied(cell: Vector2i) -> bool:
 
 
 # --- player actions -----------------------------------------------------------
+func weapons_owned() -> Array:
+	var out := ["Sword"]
+	for w in GameRules.WEAPONS:
+		if w != "Sword" and inventory.has(w):
+			out.append(w)
+	return out
+
+
+func cycle_weapon() -> void:
+	var owned := weapons_owned()
+	weapon = owned[(owned.find(weapon) + 1) % owned.size()]
+	_say("Weapon: %s" % weapon)
+	_refresh_hud()
+
+
+func select_weapon(slot: int) -> void:
+	var owned := weapons_owned()
+	if slot < owned.size():
+		weapon = owned[slot]
+		_say("Weapon: %s" % weapon)
+		_refresh_hud()
+
+
+## First awake-or-not living monster in a straight line within `reach` tiles (walls and doors stop it).
+func _target_in_line(reach: int) -> Vector2i:
+	var c := player.cell
+	for i in reach:
+		c = Grid.neighbor(c, player.facing, 0)
+		if is_occupied(c):
+			return c
+		if not grid.is_walkable(c):
+			break
+	return Vector2i(-1, -1)
+
+
 func player_attack() -> void:
 	if dead:
+		return
+	var w: Array = GameRules.WEAPONS.get(weapon, GameRules.WEAPONS["Sword"])
+	var ranged: bool = int(w[2]) > 1
+	if ranged:
+		var ammo: String = w[3]
+		if inventory.get(ammo, 0) <= 0:
+			_say("No %s left." % ammo)
+			weapon = "Sword"
+			return
+		var t := _target_in_line(int(w[2]))
+		inventory[ammo] = inventory[ammo] - 1
+		if t.x < 0:
+			_sfx("swing")
+			_say("Your bolt flies into the dark.")
+			_end_player_turn()
+			return
+		_strike(monsters[t])
+		_end_player_turn()
 		return
 	var target := Grid.neighbor(player.cell, player.facing, 0)
 	if not is_occupied(target):
@@ -109,8 +163,15 @@ func player_attack() -> void:
 		_say("You swing at the air.")
 		_end_player_turn()
 		return
-	var m: Dictionary = monsters[target]
-	var r := GameRules.player_attack(rng)
+	_strike(monsters[target])
+	player.swing()
+	_end_player_turn()
+
+
+func _strike(m: Dictionary) -> void:
+	var r := GameRules.weapon_damage(rng, weapon, GameRules.RING_ACCURACY if inventory.has("Ring of Accuracy") else 0)
+	if inventory.has("Ring of Strength") and r["hit"]:
+		r["damage"] = int(round(r["damage"] * GameRules.RING_STRENGTH))
 	var where: Vector3 = m["sprite"].position
 	var sneak: bool = not m["awake"]
 	if r["hit"]:
@@ -133,8 +194,6 @@ func player_attack() -> void:
 			_say("%s %s for %d." % ["Critical! You hit the" if r["crit"] else "You hit the", m["name"], r["damage"]])
 			_flash(m["sprite"], FRAME_PAIN)
 			_sfx("monster_pain", where)
-	player.swing()
-	_end_player_turn()
 
 
 ## Block until the next turn: frontal damage reduced; blocking a wound-up heavy attack parries it.
@@ -284,6 +343,9 @@ func _end_player_turn() -> void:
 	_monsters_act()
 	blocking = false
 	stamina = min(GameRules.STAMINA_MAX, stamina + GameRules.STAMINA_REGEN)
+	max_health = int(GameRules.PLAYER_HEALTH * (GameRules.RING_FORTITUDE if inventory.has("Ring of Fortitude") else 1.0))
+	if inventory.has("Ring of Regeneration") and not dead:
+		health = min(max_health, health + GameRules.RING_REGEN)
 	_refresh_hud()
 
 
@@ -351,6 +413,10 @@ func _monster_attack(m: Dictionary) -> void:
 		_say("The %s misses." % m["name"])
 		return
 	r["damage"] = GameRules.incoming_damage(r["damage"], heavy, blocking and facing_attacker)
+	var reduction := GameRules.armor_reduction(inventory)
+	if inventory.has("Ring of Defense"):
+		reduction = 1.0 - (1.0 - reduction) * GameRules.RING_DEFENSE
+	r["damage"] = max(1, int(round(r["damage"] * (1.0 - reduction))))
 	if blocking and facing_attacker:
 		_say("You block part of the blow.")
 	health -= r["damage"]
@@ -456,6 +522,8 @@ func _refresh_hud() -> void:
 	if hud:
 		hud.update_stats(health, max_health, gold, potions, large_potions, kills, monsters_alive())
 		hud.set_stamina(stamina, GameRules.STAMINA_MAX)
+		var w: Array = GameRules.WEAPONS.get(weapon, GameRules.WEAPONS["Sword"])
+		hud.set_weapon(weapon, inventory.get(w[3], 0) if w[3] != "" else -1)
 
 
 func _process(delta: float) -> void:

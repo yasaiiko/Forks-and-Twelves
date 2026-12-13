@@ -15,6 +15,7 @@ var _health_bar: ProgressBar
 var _energy_bar: ProgressBar
 var _health_label: Label
 var _stats: Label
+var _weapon: Label
 var _compass: Label
 var _level: Label
 var _log_box: VBoxContainer
@@ -57,7 +58,7 @@ func _ready() -> void:
 	panel.anchor_top = 1.0
 	panel.anchor_bottom = 1.0
 	panel.offset_left = 24
-	panel.offset_top = -150
+	panel.offset_top = -176
 	panel.offset_bottom = -24
 	panel.add_theme_stylebox_override("panel", _frame())
 	_root.add_child(panel)
@@ -72,6 +73,9 @@ func _ready() -> void:
 	_energy_bar.custom_minimum_size.y = 10
 	_energy_bar.value = 100
 	box.add_child(_energy_bar)
+	_weapon = _label("Sword", title_font, 18)
+	_weapon.add_theme_color_override("font_color", Color(0.85, 0.85, 0.9))
+	box.add_child(_weapon)
 	_stats = _label("", bold_font, 18)
 	_stats.add_theme_color_override("font_color", Color(0.98, 0.84, 0.48))
 	box.add_child(_stats)
@@ -222,6 +226,12 @@ func update_stats(health: int, max_health: int, gold: int, potions: int, large: 
 func set_stamina(value: int, max_value: int) -> void:
 	_energy_bar.max_value = max_value
 	_energy_bar.value = value
+
+
+func set_weapon(weapon_name: String, ammo: int) -> void:
+	if _weapon == null:
+		return
+	_weapon.text = weapon_name + (("  (%d)" % ammo) if ammo >= 0 else "")
 
 
 func set_facing(facing: int) -> void:
