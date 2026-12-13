@@ -44,6 +44,19 @@ func text(index: int) -> String:
 	return clean(strings[index]) if index >= 0 and index < strings.size() else ""
 
 
+func has_event(cell: Vector2i) -> bool:
+	return events.has(cell)
+
+
+## "Use" on a tile in front of the player (levers, notes, NPCs): runs its events again, even if they fired.
+func on_use(cell: Vector2i) -> void:
+	if not events.has(cell):
+		return
+	for e in events[cell]:
+		if not _run_block(int(e["start"]), int(e["count"]), 0):
+			return
+
+
 func on_enter(cell: Vector2i) -> void:
 	if not events.has(cell):
 		return

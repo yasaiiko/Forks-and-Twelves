@@ -85,6 +85,10 @@ func player_attack() -> void:
 		return
 	var target := Grid.neighbor(player.cell, player.facing, 0)
 	if not is_occupied(target):
+		if scripts and scripts.has_event(target):
+			# Interact with what is in front (lever, note, NPC, mechanism) instead of swinging.
+			scripts.on_use(target)
+			return
 		_sfx("swing")
 		_say("You swing at the air.")
 		_end_player_turn()

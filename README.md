@@ -74,7 +74,7 @@ On Windows, `play.bat [map]` starts the game (set `GODOT_EXE` if Godot is not in
 |---|---|---|
 | Move / strafe | `W` `S` / `A` `D`, arrows | Left stick, D-pad, LB / RB |
 | Turn | `Q` `E`, left / right | Right stick, D-pad left / right |
-| Attack | `Space`, `F` | A, RT |
+| Attack / interact (levers, notes, NPCs in front) | `Space`, `F` | A, RT |
 | Block (parry heavy blows) | `C`, `Shift` | X |
 | Wait a turn (recover stamina) | `Z`, `.` | B |
 | Health potion | `H` | Y, LT |
