@@ -55,6 +55,15 @@ Run the engine with [Godot 4.8](https://godotengine.org): open `engine/project.g
 godot --path engine -- --map=map_m01
 ```
 
+Remaster assets (optional, needs [realesrgan-ncnn-vulkan](https://github.com/xinntao/Real-ESRGAN/releases)):
+
+```sh
+python tools/remaster.py upscale gamedata/levels   # AI x4 textures and sprites, cached in gamedata/hd_cache
+```
+
+The engine starts in **Remaster** mode (dynamic torch/lava lights, player lantern, normal maps, SSAO, bloom,
+HD textures when present). `--classic` shows the original DS look.
+
 Controls: `W`/`S` or arrows forward/back, `A`/`D` strafe, `Q`/`E` or left/right turn; gamepad D-pad and shoulders.
 Options: `--map=<name>`, `--tile=<row>,<col>`, `--facing=<0-3>`, `--data=<levels dir>`, `--screenshot=<png>`.
 

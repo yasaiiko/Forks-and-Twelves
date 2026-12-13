@@ -7,7 +7,23 @@ extends RefCounted
 
 ## World size of one sprite pixel, in tiles. 0.5 game units per pixel: a 96 px monster is 0.75 tiles tall.
 const SPRITE_PIXEL_SIZE := 0.5 / 64.0
+## Upscale factor of *_hd.png remaster textures.
+const HD_SCALE := 4.0
 
+## Light emitted by placed things in remaster mode: name -> [color, energy, range in tiles].
+const LIGHTS := {
+	"Torchiere": [Color(1.0, 0.62, 0.3), 2.2, 4.5],
+	"Sconce": [Color(1.0, 0.6, 0.28), 1.8, 4.0],
+	"Fire": [Color(1.0, 0.5, 0.2), 2.5, 5.0],
+	"Oven": [Color(1.0, 0.45, 0.15), 2.5, 4.5],
+	"Lava": [Color(1.0, 0.35, 0.08), 2.0, 4.0],
+	"Lavafall": [Color(1.0, 0.35, 0.08), 3.0, 6.0],
+	"Geothermal Vent": [Color(1.0, 0.4, 0.12), 1.5, 3.5],
+}
+
+## Remaster mode: per-pixel lighting, normal maps, light sources. Classic mode keeps the DS look.
+var remaster := true
+var lights: Array[OmniLight3D] = []
 var data: Dictionary = {}
 var triangle_count := 0
 var error := ""
@@ -89,8 +105,16 @@ func _build_things(dir: String, scale: float) -> Node3D:
 		if info == null:
 			continue
 		var png: String = info["texture"]
+		# Remaster: AI-upscaled strip (tools/remaster.py upscale), same layout at HD_SCALE times the size.
+		var hd := png.get_basename() + "_hd.png"
+		var px_scale := 1.0
+		if remaster and FileAccess.file_exists(dir.path_join(hd)):
+			png = hd
+			px_scale = HD_SCALE
 		if not textures.has(png):
 			var img := Image.load_from_file(dir.path_join(png))
+			if img and px_scale > 1.0:
+				img.generate_mipmaps()
 			textures[png] = ImageTexture.create_from_image(img) if img else null
 		if textures[png] == null:
 			continue
@@ -99,33 +123,60 @@ func _build_things(dir: String, scale: float) -> Node3D:
 		sp.texture = textures[png]
 		sp.hframes = int(info["frames"])
 		sp.frame = 0
-		sp.pixel_size = SPRITE_PIXEL_SIZE
-		sp.offset = Vector2(0, float(info["frame_h"]) / 2.0)
+		sp.pixel_size = SPRITE_PIXEL_SIZE / px_scale
+		sp.offset = Vector2(0, float(info["frame_h"]) * px_scale / 2.0)
 		sp.billboard = BaseMaterial3D.BILLBOARD_FIXED_Y
-		sp.shaded = false
+		sp.shaded = remaster
 		sp.alpha_cut = SpriteBase3D.ALPHA_CUT_DISCARD
-		sp.texture_filter = BaseMaterial3D.TEXTURE_FILTER_NEAREST
+		sp.texture_filter = BaseMaterial3D.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS if px_scale > 1.0 \
+				else BaseMaterial3D.TEXTURE_FILTER_NEAREST
 		var cell := Vector2i(int(t["y"]) / 64, int(t["x"]) / 64)
 		sp.position = Vector3(float(t["x"]) * scale, g.floor_at(cell), float(t["y"]) * scale)
 		sp.set_meta("kind", t.get("kind", ""))
 		sp.set_meta("idle_frames", 2 if t.get("kind", "") in ["monster", "npc"] else int(info["frames"]))
 		layer.add_child(sp)
 		sprite_count += 1
+		if remaster and LIGHTS.has(str(t.get("name", ""))):
+			var spec: Array = LIGHTS[str(t["name"])]
+			var light := OmniLight3D.new()
+			light.light_color = spec[0]
+			light.light_energy = spec[1]
+			light.omni_range = spec[2]
+			light.omni_attenuation = 1.4
+			light.shadow_enabled = true
+			light.position = sp.position + Vector3(0, float(info["frame_h"]) * SPRITE_PIXEL_SIZE * 0.85, 0)
+			light.set_meta("base_energy", spec[1])
+			layer.add_child(light)
+			lights.append(light)
 	return layer
 
 
 func _material(dir: String, m: Dictionary) -> StandardMaterial3D:
 	var mat := StandardMaterial3D.new()
-	# Lighting is baked into vertex colors on the DS; keep it unshaded for fidelity.
-	mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	# Classic: lighting baked into DS vertex colors, unshaded. Remaster: per-pixel lights on top of it.
+	mat.shading_mode = BaseMaterial3D.SHADING_MODE_PER_PIXEL if remaster else BaseMaterial3D.SHADING_MODE_UNSHADED
 	mat.vertex_color_use_as_albedo = true
 	mat.cull_mode = BaseMaterial3D.CULL_DISABLED
-	mat.texture_filter = BaseMaterial3D.TEXTURE_FILTER_NEAREST_WITH_MIPMAPS
+	mat.texture_filter = BaseMaterial3D.TEXTURE_FILTER_NEAREST_WITH_MIPMAPS_ANISOTROPIC
+	mat.roughness = 0.85
 	if m.get("texture") != null:
-		var img := Image.load_from_file(dir.path_join(m["texture"]))
+		var tex_path := dir.path_join(m["texture"])
+		var hd := tex_path.get_basename() + "_hd.png"
+		var use_hd := remaster and FileAccess.file_exists(hd)
+		var img := Image.load_from_file(hd if use_hd else tex_path)
 		if img:
 			img.generate_mipmaps()
 			mat.albedo_texture = ImageTexture.create_from_image(img)
+			if use_hd:
+				mat.texture_filter = BaseMaterial3D.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS_ANISOTROPIC
+		var n_path := (hd if use_hd else tex_path).get_basename() + "_n.png"
+		if remaster and FileAccess.file_exists(n_path):
+			var nimg := Image.load_from_file(n_path)
+			if nimg:
+				nimg.generate_mipmaps()
+				mat.normal_enabled = true
+				mat.normal_scale = 1.0
+				mat.normal_texture = ImageTexture.create_from_image(nimg)
 	if m.get("transparent", false):
 		mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA_SCISSOR
 		mat.alpha_scissor_threshold = 0.5

@@ -5,12 +5,16 @@ extends Node3D
 ##   --tile=<row>,<col>       start tile (default: automatic)
 ##   --facing=<0..3>          start facing (default: longest open corridor)
 ##   --screenshot=<png path>  render a few frames, save a screenshot and quit
+##   --classic                original DS look (no dynamic lights, unshaded)
 
 var options := {}
 var player: GridPlayer
 var hud: Label
 var things: Node3D
+var remaster := true
+var torch_lights: Array[OmniLight3D] = []
 var _anim_time := 0.0
+var _flicker_time := 0.0
 
 
 func _ready() -> void:
@@ -22,12 +26,15 @@ func _ready() -> void:
 	var levels := str(options.get("data", ProjectSettings.globalize_path("res://").path_join("../gamedata/levels")))
 	var map_name := str(options.get("map", "map_m01"))
 	var loader := LevelLoader.new()
+	remaster = not options.has("classic")
+	loader.remaster = remaster
 	var level := loader.load_level(levels.simplify_path(), map_name)
 	if level == null:
 		_fatal(loader.error)
 		return
 	add_child(level)
 	_setup_environment()
+	torch_lights = loader.lights
 
 	var grid := loader.grid()
 	var start := grid.default_spawn()
@@ -47,6 +54,15 @@ func _ready() -> void:
 	add_child(player)
 	player.setup(grid, start, facing)
 	player.camera.make_current()
+	if remaster:
+		# The player's own light: a warm lantern, like carrying a torch.
+		var lantern := OmniLight3D.new()
+		lantern.light_color = Color(1.0, 0.88, 0.72)
+		lantern.light_energy = 1.4
+		lantern.omni_range = 7.0
+		lantern.omni_attenuation = 1.2
+		lantern.position = Vector3(0.15, 0.1, 0)
+		player.camera.add_child(lantern)
 
 	hud = Label.new()
 	hud.position = Vector2(12, 8)
@@ -59,6 +75,12 @@ func _ready() -> void:
 
 
 func _process(delta: float) -> void:
+	# Torch flicker (remaster).
+	_flicker_time += delta
+	for i in torch_lights.size():
+		var l := torch_lights[i]
+		var b: float = l.get_meta("base_energy")
+		l.light_energy = b * (0.88 + 0.08 * sin(_flicker_time * 9.0 + i * 1.7) + 0.05 * sin(_flicker_time * 23.0 + i))
 	# Idle animation: cycle the first frames of every sprite (monsters breathe, torches flicker).
 	_anim_time += delta
 	if things and _anim_time >= 0.25:
@@ -82,6 +104,25 @@ func _setup_environment() -> void:
 	env.fog_light_color = Color.BLACK
 	env.fog_depth_begin = 4.0
 	env.fog_depth_end = 14.0
+	if remaster:
+		env.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR
+		env.ambient_light_color = Color(0.55, 0.5, 0.48)
+		env.ambient_light_energy = 1.0
+		env.tonemap_mode = Environment.TONE_MAPPER_FILMIC
+		env.tonemap_exposure = 1.25
+		env.ssao_enabled = true
+		env.ssao_radius = 0.6
+		env.ssao_intensity = 2.0
+		env.glow_enabled = true
+		env.glow_intensity = 0.6
+		env.glow_bloom = 0.08
+		env.glow_hdr_threshold = 0.9
+		env.adjustment_enabled = true
+		env.adjustment_saturation = 1.1
+		env.adjustment_contrast = 1.08
+		env.fog_depth_begin = 5.0
+		env.fog_depth_end = 16.0
+		env.fog_light_color = Color(0.03, 0.025, 0.02)
 	var we := WorldEnvironment.new()
 	we.environment = env
 	add_child(we)

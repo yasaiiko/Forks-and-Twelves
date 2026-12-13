@@ -131,9 +131,9 @@ All numbers come from the ARM9 code / entity data, not from guesses.
 
 | ID | Step | Test | Status |
 |---|---|---|---|
-| 8.1 | Texture filtering choice (nearest / smooth / xBRZ-style upscale) | Toggle without restart | ⏳ |
+| 8.1 | AI-upscaled textures and sprites (Real-ESRGAN ×4, seamless tiling, halo-free alpha), `--classic` keeps originals | Before/after screenshots; seam test on tiling walls | 🚧 |
 | 8.2 | Smooth movement + free mouse look (optional, grid logic unchanged) | Turn-based rules unaffected (4.x tests still pass) | ⏳ |
-| 8.3 | Dynamic lighting from torches, optional fog | 60+ fps on integrated GPU | ⏳ |
+| 8.3 | Dynamic lighting: torch/lava/fire lights with flicker, player lantern, normal maps, SSAO, bloom, filmic tonemap, fog | 60+ fps on integrated GPU | 🚧 |
 | 8.4 | Quality of life: auto-map markers, quick save, difficulty options | Original difficulty remains the default | ⏳ |
 | 8.5 | Builds: Windows, Linux, Steam Deck, Android | Each build boots to the main menu with user data | ⏳ |
 

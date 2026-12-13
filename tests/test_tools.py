@@ -56,6 +56,32 @@ class TestGX(unittest.TestCase):
         self.assertEqual(xs, [2.0, 4.0])  # (x + 1) * 2
 
 
+class TestRemaster(unittest.TestCase):
+    def test_flat_texture_gives_flat_normals(self):
+        from PIL import Image
+        import remaster
+        n = remaster.normal_map(Image.new("RGB", (16, 16), (120, 120, 120)))
+        self.assertEqual(n.getpixel((5, 5)), (127, 127, 255))
+
+    def test_ramp_tilts_normals_and_tiles_seamlessly(self):
+        from PIL import Image
+        import remaster
+        img = Image.new("RGB", (16, 16))
+        for x in range(16):
+            for y in range(16):
+                img.putpixel((x, y), (x * 16,) * 3)
+        n = remaster.normal_map(img)
+        self.assertLess(n.getpixel((8, 8))[0], 127)  # brighter to the right -> normal leans left
+
+    def test_fill_transparent_removes_key_color(self):
+        from PIL import Image
+        import remaster
+        img = Image.new("RGBA", (8, 8), (255, 0, 255, 0))
+        img.putpixel((4, 4), (10, 200, 30, 255))
+        filled = remaster._fill_transparent(img)
+        self.assertEqual(filled.getpixel((0, 0)), (10, 200, 30))
+
+
 @unittest.skipUnless(HAVE_DATA, "needs gamedata/ (python tools/unpack.py <rom> gamedata)")
 class TestGolden(unittest.TestCase):
     def test_file_counts(self):

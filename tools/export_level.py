@@ -16,6 +16,7 @@ import sys
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import mapgeo  # noqa: E402
+import remaster  # noqa: E402
 import textures  # noqa: E402
 
 GRID = 32
@@ -139,7 +140,9 @@ def export(data_root, name, out_root, bank=None, entities=None):
         if sid in bank.shaders:
             s = bank.shaders[sid][0]
             png = f"mat_{sid}_{int(transp)}.png"
-            bank.image(s.texture, s.palette, transp).save(os.path.join(out, png))
+            im = bank.image(s.texture, s.palette, transp)
+            im.save(os.path.join(out, png))
+            remaster.normal_map(im).save(os.path.join(out, png[:-4] + "_n.png"))
         materials.append({"shader": sid, "texture": png, "transparent": transp})
         mesh.append({"material": i, **surf})
 
