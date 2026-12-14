@@ -1283,7 +1283,7 @@ func _monster_attack(m: Dictionary) -> void:
 			_kill(m)
 		return
 	var r := GameRules.monster_attack(rng, m["stats"])
-	_flash(m["sprite"], FRAME_ATTACK[rng.randi_range(0, 1)])
+	_attack_anim(m)
 	_msfx(m, "attack")
 	if not r["hit"]:
 		_say(UiText.msg("monster_miss", [UiText.item(m["name"])]))
@@ -1401,6 +1401,28 @@ func _hit_tint(sp) -> void:
 		sp.set_instance_shader_parameter("tint", Vector3(1.0, 0.35, 0.3))
 		sp.create_tween().tween_method(func(v: Vector3): sp.set_instance_shader_parameter("tint", v),
 				Vector3(1.0, 0.35, 0.3), Vector3.ONE, 0.25)
+
+
+## A monster's blow, so you see it coming: it crouches (attack frame 1), then lunges at you on the strike frame
+## (attack frame 2) and steps back to its tile. A heavy foe that wound up last turn skips the crouch.
+func _attack_anim(m: Dictionary) -> void:
+	var sp = m["sprite"]
+	if sp == null or FRAME_ATTACK[1] >= sp.hframes:
+		_flash(sp, FRAME_ATTACK[0])
+		return
+	var crouch := 0.0 if m.get("winding", false) else 0.16
+	sp.set_meta("hold", crouch + 0.55)
+	sp.frame = FRAME_ATTACK[0]
+	var home: Vector3 = sp.position
+	var toward: Vector3 = (player.position - home) if player else Vector3.ZERO
+	toward.y = 0.0
+	var lunge: Vector3 = home + toward.normalized() * minf(0.38, toward.length() * 0.4) if toward.length() > 0.01 else home
+	var tw: Tween = sp.create_tween()
+	tw.tween_interval(crouch)
+	tw.tween_callback(func(): if is_instance_valid(sp) and m["alive"]: sp.frame = FRAME_ATTACK[1])
+	tw.tween_property(sp, "position", lunge, 0.1).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_OUT)
+	tw.tween_interval(0.18)
+	tw.tween_property(sp, "position", home, 0.22).set_trans(Tween.TRANS_SINE)
 
 
 func _flash(sp, frame: int) -> void:
