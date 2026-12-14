@@ -271,7 +271,78 @@ func _build_things(dir: String, scale: float) -> Node3D:
 		record["nodes"].append(sp)
 		record["sprite"] = sp
 		sprite_count += 1
+	_build_panels(layer, dir, scale)
 	return layer
+
+
+## Flat breakable panels (Barricade, Unstable Dirt): the original places three things on one line, flags 0 at the
+## start, 32 in the middle and 128 at the end, and draws an upright textured quad along it (tools/export_level.py
+## export_panels). The quad belongs to every record of the group, so breaking the tile removes it.
+const PANEL_KINDS := ["breakable"]
+
+
+func _build_panels(layer: Node3D, dir: String, scale: float) -> void:
+	var g := grid()
+	var starts: Array = []
+	var others: Array = []
+	for rec in entities:
+		var t: Dictionary = rec["thing"]
+		if not t.has("panel") or str(t.get("kind", "")) not in PANEL_KINDS:
+			continue
+		var f := int(t.get("flags", 0)) & 0xE0
+		if f == 0:
+			starts.append(rec)
+		else:
+			others.append(rec)
+	var mats := {}
+	for s in starts:
+		var t: Dictionary = s["thing"]
+		var a := Vector2(float(t["x"]), float(t["y"]))
+		var end_rec = null
+		var group: Array = [s]
+		for o in others:
+			var ot: Dictionary = o["thing"]
+			if int(ot["type"]) != int(t["type"]):
+				continue
+			var b := Vector2(float(ot["x"]), float(ot["y"]))
+			if b.distance_to(a) > 64.5 or (b.x != a.x and b.y != a.y):
+				continue
+			group.append(o)
+			if int(ot.get("flags", 0)) & 0x80:
+				end_rec = o
+		if end_rec == null:
+			continue
+		var et: Dictionary = end_rec["thing"]
+		var b := Vector2(float(et["x"]), float(et["y"]))
+		var png := str(t["panel"])
+		if not mats.has(png):
+			var img := Image.load_from_file(dir.path_join(png))
+			if img == null:
+				continue
+			var m := StandardMaterial3D.new()
+			m.albedo_texture = ImageTexture.create_from_image(img)
+			m.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA_SCISSOR
+			m.alpha_scissor_threshold = 0.5
+			m.cull_mode = BaseMaterial3D.CULL_DISABLED
+			m.texture_filter = BaseMaterial3D.TEXTURE_FILTER_NEAREST_WITH_MIPMAPS if not remaster \
+					else BaseMaterial3D.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS
+			m.shading_mode = BaseMaterial3D.SHADING_MODE_PER_PIXEL if remaster else BaseMaterial3D.SHADING_MODE_UNSHADED
+			mats[png] = m
+		var quad := QuadMesh.new()
+		var length := a.distance_to(b) * scale
+		quad.size = Vector2(length, 64.0 * scale)
+		var mi := MeshInstance3D.new()
+		mi.mesh = quad
+		mi.material_override = mats[png]
+		var mid := (a + b) * 0.5
+		var cell := Vector2i(int(mid.y) / 64, int(mid.x) / 64)
+		mi.position = Vector3(mid.x * scale, g.floor_at(cell) + 32.0 * scale, mid.y * scale)
+		# QuadMesh faces +Z and spans X: turn it to run from a to b.
+		mi.rotation.y = -atan2(b.y - a.y, b.x - a.x)
+		layer.add_child(mi)
+		for r in group:
+			r["nodes"].append(mi)
+		prop_count += 1
 
 
 ## Roughness / AO / metallic / emission maps written by tools/remaster.py next to the HD texture.

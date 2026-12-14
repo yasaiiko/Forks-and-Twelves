@@ -344,6 +344,43 @@ def prop_parts(bank, tile_id):
     return parts
 
 
+def export_panels(bank, things, out):
+    """Flat panels: things whose shader is a plain (non-sprite) texture with no bytecode, such as the wooden
+    Barricade (178). The original draws them as an upright quad along the line their three placements mark
+    (flags 0 = start, 32 = middle, 128 = end). Writes panel_<id>.png and sets thing["panel"]."""
+    for t in things:
+        if t.get("sprite") or t.get("prop"):
+            continue
+        frames = bank.shaders.get(t["type"])
+        if not frames or frames[0].anim or bank.texs[frames[0].texture].sprite:
+            continue
+        png = f"panel_{t['type']}.png"
+        if True:  # cheap; always rewritten so fixes reach exported levels
+            im = bank.image(frames[0].texture, frames[0].palette, True, pad=False)
+            # Transparent texels take their neighbours' colour, so filtering never bleeds the DS key colour.
+            filled = remaster._fill_transparent(im).convert("RGB")
+            filled.putalpha(im.getchannel("A"))
+            filled.save(os.path.join(out, png))
+            remaster.normal_map(im).save(os.path.join(out, png[:-4] + "_n.png"))
+        t["panel"] = png
+
+
+def add_panels(data_root, levels):
+    """Adds the flat panels to already exported levels (python tools/export_level.py --panels <data> <levels>)."""
+    import json
+    bank = textures.TextureBank(data_root)
+    for name in sorted(os.listdir(levels)):
+        path = os.path.join(levels, name, "level.json")
+        if not os.path.exists(path):
+            continue
+        level = json.load(open(path, encoding="utf-8"))
+        export_panels(bank, level["things"], os.path.join(levels, name))
+        json.dump(level, open(path, "w", encoding="utf-8"), separators=(",", ":"))
+        n = sum(1 for t in level["things"] if t.get("panel"))
+        if n:
+            print(f"{name}: {n} panel things")
+
+
 def model_mesh(models_raw, ranges, index):
     """Triangles of one model in model space (game units): pos, raw texel uv, color."""
     a, b = ranges[index]
@@ -429,6 +466,7 @@ def export(data_root, name, out_root, bank=None, entities=None):
             props[str(tid)] = parts
     for t in things:
         t["prop"] = str(t["type"]) in props
+    export_panels(bank, things, out)
     # Doors are not in the render geometry: the engine draws a panel on the line with shader 257 + line texture.
     door_out = []
     for i in door_lines(lines, commands):
@@ -460,6 +498,9 @@ def export(data_root, name, out_root, bank=None, entities=None):
 
 
 def main():
+    if len(sys.argv) == 4 and sys.argv[1] == "--panels":
+        add_panels(sys.argv[2], sys.argv[3])
+        return
     if len(sys.argv) != 4:
         sys.exit(__doc__)
     root, name, out = sys.argv[1:]

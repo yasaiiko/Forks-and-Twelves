@@ -155,7 +155,7 @@ func _ready() -> void:
 	if _ds.has_art():
 		for c in [_health_label, _health_bar, _energy_bar, _wand_bar]:
 			c.visible = false
-		_vitals.offset_top = -152  # only the weapon / spell and counters lines remain (+ the wood frame)
+		_vitals.offset_top = -118  # only the weapon / spell and counters lines remain (+ the wood frame)
 		_vitals.offset_bottom = -12
 
 	_rune_lock = RuneLock.new()
