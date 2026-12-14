@@ -1120,22 +1120,29 @@ func _collect(cell: Vector2i) -> void:
 	pickups.erase(cell)
 
 
-## Where the speaker of a line triggered at `cell` stands: the nearest character (NPC) within a few tiles; else,
-## next to a door, the far side of it (the dwarf who answers through the closed gate); else the tile itself.
+## Where the speaker of a line triggered at `cell` stands: a character on or right next to that tile; else, beside
+## a door, the far side of it (the dwarf who answers through the closed gate); else the nearest visible character
+## within a few tiles; else the tile itself.
 func voice_source(cell: Vector2i) -> Vector3:
-	var best: Node3D = null
-	var best_d := 6.5
+	var npcs: Array = []
 	for e in entity_list:
-		if str(e["thing"].get("kind", "")) != "npc" or e["sprite"] == null or not e["sprite"].visible:
-			continue
-		var d := Vector2(e["cell"] - cell).length()
-		if d < best_d:
-			best_d = d
-			best = e["sprite"]
-	if best:
-		return best.position + Vector3(0, 0.6, 0)
+		if str(e["thing"].get("kind", "")) == "npc" and e["sprite"] != null and e["sprite"].visible \
+				and not (int(e["thing"].get("flags", 0)) & FLAG_HIDDEN):
+			npcs.append(e)
+	var nearest := func(limit: float) -> Node3D:
+		var best: Node3D = null
+		var best_d := limit
+		for e in npcs:
+			var d := Vector2(e["cell"] - cell).length()
+			if d < best_d:
+				best_d = d
+				best = e["sprite"]
+		return best
+	var close: Node3D = nearest.call(1.6)
+	if close:
+		return close.position + Vector3(0, 0.6, 0)
 	var door := Vector2i(-1, -1)
-	var door_d := 3.5
+	var door_d := 2.1
 	for dc in doors:
 		var d := Vector2(dc - cell).length()
 		if d < door_d:
@@ -1145,6 +1152,9 @@ func voice_source(cell: Vector2i) -> Vector3:
 		var away := Vector2(door - cell).normalized()
 		var behind := Vector2i(roundi(door.x + away.x), roundi(door.y + away.y))
 		return Grid.cell_to_world(behind, grid.floor_at(door) + 0.6)
+	var far: Node3D = nearest.call(6.5)
+	if far:
+		return far.position + Vector3(0, 0.6, 0)
 	return Grid.cell_to_world(cell, grid.floor_at(cell) + 0.6)
 
 

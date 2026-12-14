@@ -358,7 +358,7 @@ func play_voice(text: String, language: String) -> float:
 	if role not in UNPOSITIONED and cell.x >= 0 and voice_source.is_valid() and get_tree().current_scene:
 		if _voice3d == null:
 			_voice3d = AudioStreamPlayer3D.new()
-			_voice3d.bus = "Voice"
+			_voice3d.bus = _world_voice_bus()
 			_voice3d.unit_size = 3.0
 			_voice3d.max_db = 3.0
 			_voice3d.max_distance = 30.0
@@ -382,20 +382,47 @@ func play_voice(text: String, language: String) -> float:
 	return s.get_length()
 
 
-## Muffling follows the listener: through a wall or a closed door the voice loses its highs and some level.
+## Characters speak through their own bus with a steep low-pass: through a wall or a closed door the cutoff drops
+## to ~450 Hz (a voice behind cloth), and with distance the voice dulls gradually. Narrator and Ellon stay clear.
+var _muffle: AudioEffectLowPassFilter
+const MUFFLED_HZ := 450.0
+const CLEAR_HZ := 18000.0
+
+
+func _world_voice_bus() -> String:
+	if AudioServer.get_bus_index("VoiceWorld") == -1:
+		AudioServer.add_bus()
+		var i := AudioServer.bus_count - 1
+		AudioServer.set_bus_name(i, "VoiceWorld")
+		AudioServer.set_bus_send(i, "Master")
+		_muffle = AudioEffectLowPassFilter.new()
+		_muffle.cutoff_hz = CLEAR_HZ
+		_muffle.db = AudioEffectFilter.FILTER_24DB
+		AudioServer.add_bus_effect(i, _muffle)
+	return "VoiceWorld"
+
+
 func _update_occlusion(instant := false) -> void:
-	if _voice3d == null or not voice_clear.is_valid():
+	if _voice3d == null or _muffle == null:
 		return
-	var clear: bool = voice_clear.call(_voice3d.position)
-	var cutoff := 20500.0 if clear else 650.0
-	var db := 0.0 if clear else -5.0
-	if instant:
-		_voice3d.attenuation_filter_cutoff_hz = cutoff
-		_voice3d.volume_db = db
+	var target := CLEAR_HZ
+	var gain := 0.0
+	if voice_clear.is_valid() and not voice_clear.call(_voice3d.position):
+		target = MUFFLED_HZ
+		gain = -6.0
 	else:
-		_voice3d.attenuation_filter_cutoff_hz = lerpf(_voice3d.attenuation_filter_cutoff_hz, cutoff, 0.15)
-		_voice3d.volume_db = lerpf(_voice3d.volume_db, db, 0.15)
-	_voice3d.attenuation_filter_db = -24.0
+		var listener := get_viewport().get_camera_3d()
+		if listener:
+			var d := listener.global_position.distance_to(_voice3d.position)  # tiles
+			# Clear up close, dull and veiled further away: 18 kHz at 2 tiles, ~1.5 kHz at 9.
+			var t := clampf((d - 2.0) / 7.0, 0.0, 1.0)
+			target = exp(lerpf(log(CLEAR_HZ), log(1500.0), t))
+	if instant:
+		_muffle.cutoff_hz = target
+		_voice3d.volume_db = gain
+	else:
+		_muffle.cutoff_hz = exp(lerpf(log(_muffle.cutoff_hz), log(target), 0.12))
+		_voice3d.volume_db = lerpf(_voice3d.volume_db, gain, 0.12)
 
 
 func _process(_delta: float) -> void:
