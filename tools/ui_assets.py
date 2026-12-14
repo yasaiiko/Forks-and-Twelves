@@ -39,7 +39,10 @@ HUD = {
     "wand_frame": (602, 0, (0, 21, 38, 64)),
     "enemy_bar": (604, 0, None),
     "name_plate": (609, 0, None),
+    "wand_box": (209, 0, (44, 0, 96, 64)),  # Ellon, the golden wand, without the hand (the DS wand box)
 }
+# Pieces shown large (first-person weapons, the wand box and frame): two 4x passes with a soft upscaled mask (8x).
+SMOOTH_PREFIXES = ("sword_", "flaming_sword_", "wand_", "war_hammer_")
 WEAPONS = {"sword": 210, "flaming_sword": 211, "wand": 209, "war_hammer": 218}
 ELLON_SHAPES = {"ellon_0": 42, "ellon_1": 43, "ellon_2": 44}
 # Tool belt (DS bottom screen): UI shape -> name, with a crop box for the weapon icon strip (shape 2).
@@ -121,9 +124,23 @@ def export(data_root: str, out: str) -> list:
         im.save(path)
         remaster._fill_transparent(im).convert("RGB").save(os.path.join(tmp_in, f"{name}.png"))
         written.append(path)
+    import viewmodels
+    smooth = {n for n in pieces if n.startswith(SMOOTH_PREFIXES)}
+    for name in sorted(smooth):
+        hd = viewmodels.upscale_hd(pieces[name], out, name)
+        if hd is not None and hd.convert("L").getextrema()[1] > 8:
+            hd.save(os.path.join(out, f"{name}_hd.png"))
+            written.append(os.path.join(out, f"{name}_hd.png"))
+            os.remove(os.path.join(tmp_in, f"{name}.png"))
+    tmp_hd = os.path.join(out, "tmp_hd")
+    if os.path.isdir(tmp_hd):
+        import shutil
+        shutil.rmtree(tmp_hd)
     if remaster.upscale_dir(tmp_in, tmp_out, remaster.SCALE, remaster.SPRITE_MODEL):
         for name, im in pieces.items():
             src = os.path.join(tmp_out, f"{name}.png")
+            if not os.path.exists(src):
+                continue  # done by the smooth path
             up = Image.open(src).convert("RGBA")
             os.remove(src)
             dst = os.path.join(out, f"{name}_hd.png")
