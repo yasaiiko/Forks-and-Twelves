@@ -56,6 +56,54 @@ def framed(frame: Image.Image, bg: Image.Image, size) -> Image.Image:
     return out
 
 
+def medallion(ui: str, bg: Image.Image) -> None:
+    """Gaya's portrait for the store: each head inside the round iron frame (ui_medallion_ring.png), over the dark
+    granular background, its neck fading into the dark at the bottom of the window. -> gaya_medallion.png (3 frames)."""
+    ring = Image.open(os.path.join(ui, "ui_medallion_ring.png")).convert("RGBA")
+    heads = Image.open(os.path.join(ui, "gaya_head_hd.png")).convert("RGBA")
+    a = np.asarray(ring.getchannel("A")) > 128
+    h, w = a.shape
+    # The window: walk out from the middle until the ring starts, both ways on both axes.
+    cx, cy = w // 2, h // 2
+    right = cx + int(np.argmax(a[cy, cx:]))
+    left = cx - int(np.argmax(a[cy, :cx][::-1]))
+    cx = (left + right) // 2
+    down = cy + int(np.argmax(a[cy:, cx]))
+    up = cy - int(np.argmax(a[:cy, cx][::-1]))
+    cy = (up + down) // 2
+    r = min(right - left, down - up) // 2 + 6
+    yy, xx = np.mgrid[0:h, 0:w]
+    d = np.hypot(xx - cx, yy - cy) / r
+    hole = (d <= 1.0).astype(np.float32)
+    fw = heads.width // 3
+    frames = []
+    for k in range(3):
+        canvas = tiled(bg, (w, h))
+        shade = np.clip(1.05 - 0.55 * d ** 2, 0.35, 1.0)  # darker towards the rim
+        rgb = np.asarray(canvas.convert("RGB")).astype(np.float32) * shade[..., None] * 0.8
+        canvas = Image.fromarray(np.clip(rgb, 0, 255).astype(np.uint8)).convert("RGBA")
+        head = heads.crop((k * fw, 0, (k + 1) * fw, heads.height))
+        bb = head.getbbox()
+        head = head.crop(bb)
+        scale = (2 * r * 0.86) / max(head.width, head.height)
+        head = head.resize((int(head.width * scale), int(head.height * scale)), Image.NEAREST)
+        # The neck melts into the dark: fade the lowest third of the head.
+        ha = np.asarray(head.getchannel("A")).astype(np.float32)
+        t = np.linspace(0, 1, head.height)[:, None]
+        ha *= np.clip((1.0 - t) / 0.35, 0, 1)
+        head.putalpha(Image.fromarray(ha.astype(np.uint8)))
+        canvas.alpha_composite(head, (cx - head.width // 2, cy + r - head.height + int(r * 0.08)))
+        out = np.asarray(canvas).copy()
+        out[..., 3] = (hole * 255).astype(np.uint8)
+        frame = Image.fromarray(out)
+        frame.alpha_composite(ring)
+        frames.append(frame)
+    strip = Image.new("RGBA", (w * 3, h))
+    for k, f in enumerate(frames):
+        strip.paste(f, (k * w, 0))
+    strip.save(os.path.join(ui, "gaya_medallion.png"))
+
+
 def main() -> None:
     ui = sys.argv[1] if len(sys.argv) > 1 else os.path.join("gamedata", "ui")
     bg = seamless(Image.open(os.path.join(ui, "panel_bg_source.jpg")))
@@ -66,6 +114,8 @@ def main() -> None:
     framed(load("ui_wand_frame"), bg, (196, 196)).save(os.path.join(ui, "ui_wand_box.png"))
     framed(load("ui_enemy_plate"), bg, (314, 134)).save(os.path.join(ui, "ui_enemy_box.png"))
     framed(load("ui_dialog_frame"), bg, (302, 136)).save(os.path.join(ui, "ui_dialog_box.png"))
+    if os.path.exists(os.path.join(ui, "ui_medallion_ring.png")) and os.path.exists(os.path.join(ui, "gaya_head_hd.png")):
+        medallion(ui, bg)
     # The old HD versions would win over the new pieces (loaders prefer <name>_hd.png).
     for n in ("wood_frame", "wood_bar"):
         hd = os.path.join(ui, n + "_hd.png")

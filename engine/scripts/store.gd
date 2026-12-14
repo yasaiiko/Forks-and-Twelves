@@ -352,16 +352,24 @@ func _draw() -> void:
 	_ink_text(tf, title_r, UiText.msg("store_title"), int(26 * u), GOLD, true)
 
 	# Left: Gaya in a medallion, her mood, your purse.
-	var c := b.position + Vector2(158, 196) * u
-	var radius := 92.0 * u
-	draw_circle(c, radius + 8 * u, Color(0.3, 0.2, 0.1))
-	draw_circle(c, radius, Color(0.12, 0.05, 0.03))
-	draw_circle(c, radius * 0.8, Color(0.35, 0.08, 0.03, 0.35))
-	_draw_head(c, radius)
-	draw_arc(c, radius + 4 * u, 0, TAU, 64, Color(0.75, 0.58, 0.28), 4 * u)
-	draw_arc(c, radius + 9 * u, 0, TAU, 64, Color(0.2, 0.12, 0.06), 2 * u)
+	var c := b.position + Vector2(158, 178) * u
+	var radius := 86.0 * u
+	var med := _t("gaya_medallion")
+	if med:
+		# The forged medallion (tools/ui_compose.py): her head in the window, the neck melting into the dark.
+		var face := _face
+		if face == FACE_FRONT and _game.dragon_mood < 50:
+			face = FACE_ROAR
+		var mw := med.get_width() / 3.0
+		var ms := Vector2(mw, med.get_height()) * ((radius + 22 * u) * 2.0 / mw)
+		draw_texture_rect_region(med, Rect2(c - ms / 2.0, ms), Rect2(face * mw, 0, mw, med.get_height()))
+	else:
+		draw_circle(c, radius + 8 * u, Color(0.3, 0.2, 0.1))
+		draw_circle(c, radius, Color(0.12, 0.05, 0.03))
+		_draw_head(c, radius)
+		draw_arc(c, radius + 4 * u, 0, TAU, 64, Color(0.75, 0.58, 0.28), 4 * u)
 	var m: float = float(_game.dragon_mood) / 255.0
-	var mood_r := Rect2(b.position + Vector2(48, 316) * u, Vector2(220, 18) * u)
+	var mood_r := Rect2(b.position + Vector2(48, 334) * u, Vector2(220, 18) * u)
 	_ink_text(tf, Rect2(mood_r.position - Vector2(0, 34 * u), Vector2(mood_r.size.x, 28 * u)),
 			"%s %s" % [_flat(UiText.code(163, "Mood:")), UiText.msg("mood_%d" % clampi(int(m * 4.0), 0, 3))],
 			int(18 * u), PALE, true)
@@ -374,7 +382,7 @@ func _draw() -> void:
 	draw_colored_polygon(PackedVector2Array([Vector2(mx, mood_r.end.y + 2 * u), Vector2(mx - 8 * u, mood_r.end.y + 14 * u),
 			Vector2(mx + 8 * u, mood_r.end.y + 14 * u)]), GOLD)
 	draw_rect(mood_r.grow(3 * u), Color(0.6, 0.45, 0.22), false, 2 * u)
-	var purse := Rect2(b.position + Vector2(72, 372) * u, Vector2(170, 88) * u)
+	var purse := Rect2(b.position + Vector2(72, 392) * u, Vector2(170, 88) * u)
 	if _t("ui_counter"):
 		draw_texture_rect(_t("ui_counter"), purse, false)
 	else:
