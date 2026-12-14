@@ -5,7 +5,8 @@ The frames from the sheet are hollow; here they get the dark granular background
 the wand window and enemy name plate of the HUD.
 
 Usage: python tools/ui_compose.py [gamedata/ui]
-Needs: panel_bg_source.jpg (any dark texture), ui_frame.png, ui_plate_3.png, ui_wand_frame.png, ui_enemy_plate.png
+Needs: panel_bg_source.jpg (any dark texture), ui_frame.png, ui_plate_3.png, ui_wand_frame.png, ui_enemy_plate.png,
+ui_dialog_frame.png
 """
 import os
 import sys
@@ -64,12 +65,13 @@ def main() -> None:
     framed(load("ui_plate_3"), bg, (270, 100)).save(os.path.join(ui, "wood_bar.png"))
     framed(load("ui_wand_frame"), bg, (196, 196)).save(os.path.join(ui, "ui_wand_box.png"))
     framed(load("ui_enemy_plate"), bg, (314, 134)).save(os.path.join(ui, "ui_enemy_box.png"))
+    framed(load("ui_dialog_frame"), bg, (302, 136)).save(os.path.join(ui, "ui_dialog_box.png"))
     # The old HD versions would win over the new pieces (loaders prefer <name>_hd.png).
     for n in ("wood_frame", "wood_bar"):
         hd = os.path.join(ui, n + "_hd.png")
         if os.path.exists(hd):
             os.replace(hd, os.path.join(ui, n + "_hd_old.png"))
-    print("panel_bg, wood_frame, wood_bar, ui_wand_box, ui_enemy_box ->", ui)
+    print("panel_bg, wood_frame, wood_bar, ui_wand_box, ui_enemy_box, ui_dialog_box ->", ui)
 
 
 if __name__ == "__main__":

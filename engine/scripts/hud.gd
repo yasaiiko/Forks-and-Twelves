@@ -344,12 +344,20 @@ func _dialog_box(style: int) -> StyleBox:
 		return _parchment()
 	if _boxes.has(file):
 		return _boxes[file]
+	# Spoken lines: the dark iron-and-oak dialog frame (tools/ui_compose.py), cool for your party (you and
+	# Ellon, the DS's blue box), warm for other characters. The older wisp frames are the fallback.
+	var framed := ProjectSettings.globalize_path("res://").path_join("../gamedata/ui/ui_dialog_box.png").simplify_path()
 	var path := ProjectSettings.globalize_path("res://").path_join("../gamedata/ui/%s.png" % file).simplify_path()
-	if not FileAccess.file_exists(path):
+	var own := FileAccess.file_exists(framed)
+	if own:
+		path = framed
+	elif not FileAccess.file_exists(path):
 		return _parchment()
 	var t := StyleBoxTexture.new()
 	t.texture = ImageTexture.create_from_image(Image.load_from_file(path))
-	t.set_texture_margin_all(48)
+	t.set_texture_margin_all(36 if own else 48)
+	if own:
+		t.modulate_color = Color(0.86, 0.92, 1.12) if style == 1 else Color(1.06, 0.98, 0.9)
 	t.axis_stretch_horizontal = StyleBoxTexture.AXIS_STRETCH_MODE_TILE_FIT
 	t.axis_stretch_vertical = StyleBoxTexture.AXIS_STRETCH_MODE_TILE_FIT
 	t.content_margin_left = 52

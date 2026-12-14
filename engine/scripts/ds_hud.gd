@@ -23,7 +23,7 @@ var _pulse := 0.0
 var _tex := {}
 
 const PIECES := ["heart_fill", "heart_outline", "shield", "wand_frame", "enemy_bar", "name_plate", "wand_box",
-		"wood_frame", "ui_wand_box", "ui_enemy_box"]
+		"wood_frame", "ui_wand_box", "ui_enemy_box", "ui_gauge"]
 
 
 func _ready() -> void:
@@ -68,6 +68,22 @@ func _draw_wand_quip(frame: Rect2, u: float) -> void:
 	draw_rect(box, Color(0.75, 0.6, 0.3, a), false, 1.5 * u)
 	draw_string(font, box.position + Vector2(10 * u, 6 * u + font.get_ascent(size)), _quip, HORIZONTAL_ALIGNMENT_LEFT,
 			-1, size, Color(0.98, 0.9, 0.65, a))
+
+
+var _gauge_box: StyleBoxTexture
+
+
+## The iron sleeve around a thin bar (gamedata/ui/ui_gauge.png): its bronze end caps keep their shape, the
+## middle stretches.
+func _gauge(bar: Rect2, u: float) -> void:
+	if not _tex.has("ui_gauge"):
+		return
+	if _gauge_box == null:
+		_gauge_box = StyleBoxTexture.new()
+		_gauge_box.texture = _tex["ui_gauge"]
+		_gauge_box.texture_margin_left = 34
+		_gauge_box.texture_margin_right = 34
+	draw_style_box(_gauge_box, bar.grow_individual(9 * u, 5 * u, 9 * u, 5 * u))
 
 
 ## Ellon speaks: the eye opens for a while.
@@ -127,6 +143,7 @@ func _draw() -> void:
 	draw_rect(sb, Color(0.05, 0.12, 0.04, 0.8))
 	draw_rect(Rect2(sb.position, Vector2(sb.size.x * float(stamina) / max(1, stamina_max), sb.size.y)),
 			Color(0.4, 0.8, 0.3))
+	_gauge(sb, u)
 	# Ellon, the golden wand, in a box of old dark wood with forged iron corners (tools/ui_frame.py); it glows
 	# and sways while it speaks. The energy gauge hangs below in an iron rail.
 	var frame := Rect2(Vector2(16 * u, view.y * 0.5 - 8 * u), Vector2(120, 120) * u)
@@ -155,12 +172,14 @@ func _draw() -> void:
 		_draw_wand_quip(frame, u)
 	var wb := Rect2(Vector2(frame.position.x + 14 * u, frame.end.y + 2 * u), Vector2(frame.size.x - 28 * u, 9 * u))
 	draw_rect(wb.grow(2.0 * u), Color(0.08, 0.075, 0.07, 0.95))
-	draw_rect(wb.grow(2.0 * u), Color(0.42, 0.4, 0.37), false, 1.0 * u)
+	if not _tex.has("ui_gauge"):
+		draw_rect(wb.grow(2.0 * u), Color(0.42, 0.4, 0.37), false, 1.0 * u)
 	draw_rect(wb, Color(0.03, 0.04, 0.1, 0.95))
 	draw_rect(Rect2(wb.position, Vector2(wb.size.x * float(wand) / max(1, wand_max), wb.size.y)),
 			Color(0.3, 0.55, 1.0))
 	draw_rect(Rect2(wb.position, Vector2(wb.size.x * float(wand) / max(1, wand_max), wb.size.y * 0.35)),
 			Color(0.6, 0.8, 1.0, 0.5))
+	_gauge(wb, u)
 	# Monster in front: its name and a forged-iron health rail, top centre. Drawn, not stretched art, so it stays
 	# crisp and in proportion at any resolution.
 	if target_name != "":
