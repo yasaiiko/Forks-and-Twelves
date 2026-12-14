@@ -31,7 +31,7 @@ RUNE_WORDS = {
 RUNES = "\u16a0\u16a2\u16a6\u16a8"
 
 # Role -> (XTTS built-in speakers to try, in order; speaking speed; effect). With --refs <dir> (tools/voice_refs.py)
-# each role is cloned from <dir>/<role>.wav instead: Castilian accent and a distinct voice per role.
+# each role is cloned from its clips <dir>/<role>_<n>.wav instead (real Castilian speakers): Castilian accent and a distinct voice per role.
 SPEED = 1.25  # the playtest found the lines slow
 VOICES = {
     "narrator": (["Damien Black", "Torcull Diarmuid", "Viktor Menelaos"], 0.92, "warm"),   # a man of about 40, chronicler
@@ -107,7 +107,7 @@ def effect(x, kind):
         t = np.arange(len(x)) / RATE
         mod = (d + 0.002 * RATE * np.sin(2 * np.pi * 0.8 * t)).astype(int)
         idx = np.clip(np.arange(len(x)) - mod, 0, len(x) - 1)
-        x = x + 0.35 * x[idx]
+        x = x + 0.12 * x[idx]  # a faint shimmer: the wand, but still a natural voice
         x = _reverb(x, 0.6, 0.15, seed=5)
     else:  # warm: dry voice, a touch of small room
         x = _reverb(x, 0.25, 0.08, seed=7)
@@ -174,8 +174,9 @@ def main():
         if not re.search(r"\w", say):
             continue
         _, speed, kind = VOICES[role]
-        ref = os.path.join(refs, role + ".wav") if refs else ""
-        if ref and os.path.exists(ref):
+        import glob
+        ref = sorted(glob.glob(os.path.join(refs, role + "_*.wav"))) if refs else []
+        if ref:
             wav = tts.tts(text=say, speaker_wav=ref, language=lang, speed=speed * SPEED, split_sentences=True)
         else:
             wav = tts.tts(text=say, speaker=speaker_for(role), language=lang, speed=speed * SPEED,
