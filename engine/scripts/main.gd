@@ -192,8 +192,9 @@ func _ready() -> void:
 	if title_mode:
 		_enter_title()
 	# The mouse is captured on the first click inside the window (see _unhandled_input), not at start.
-	game_hud.log_message(UiText.msg("hint_pad"))
-	game_hud.log_message(UiText.msg("hint_keys"))
+	if not options.has("trailer"):  # recordings for videos: no control hints on screen
+		game_hud.log_message(UiText.msg("hint_pad"))
+		game_hud.log_message(UiText.msg("hint_keys"))
 	print("Loaded %s: %d triangles, %d sprites, %d props, start %s facing %d" % [
 		map_name, loader.triangle_count, loader.sprite_count, loader.prop_count, start, facing])
 
