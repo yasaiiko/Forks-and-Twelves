@@ -25,6 +25,20 @@ const BUILT_IN := {
 
 ## Game messages: English and Spanish (other languages fall back to English for now).
 const MESSAGES := {
+	"opt_quality": ["Graphics: %s (from the next level)", "Gráficos: %s (desde el siguiente nivel)"],
+	"q_low": ["Low", "Bajos"], "q_medium": ["Medium", "Medios"], "q_high": ["High", "Altos"], "q_ultra": ["Ultra", "Ultra"],
+	"opt_look": ["Look: %s", "Aspecto: %s"],
+	"look_classic": ["Classic DS", "DS clásico"], "look_remaster": ["Remaster", "Remasterizado"],
+	"opt_music": ["Music volume: %d%%", "Volumen de la música: %d%%"],
+	"opt_mouse": ["Mouse: %d%%", "Ratón: %d%%"],
+	"opt_language": ["Language: %s (from the next level)", "Idioma: %s (desde el siguiente nivel)"],
+	"menu_subtitle": ["An Orcs & Elves remaster", "Una remasterización de Orcs & Elves"],
+	"menu_hint": ["Arrows / D-pad: choose  ·  Enter / A: accept  ·  Esc / B: back",
+			"Flechas / cruceta: elegir  ·  Intro / A: aceptar  ·  Esc / B: volver"],
+	"menu_help": ["[b]Moving[/b]\nW S / arrows: step forward and back  ·  Q E / arrows: turn  ·  A D: sidestep  ·  mouse: look\n\n[b]Fighting[/b]\nClick, Space or F: attack  ·  right click, C or Shift: raise your guard (it holds until you act)\nG: cast with Ellon  ·  T: next spell  ·  R or 1-4: weapons  ·  Z: wait a turn\nHeavy foes wind up before they strike: block then to parry.\n\n[b]Items[/b]\nI or Tab: tool belt  ·  H: health potion  ·  M: map  ·  P or Esc: pause\n\n[b]Gamepad[/b]\nA / RT attack  ·  X block  ·  B wait  ·  Y spell  ·  LT potion  ·  LB RB sidestep  ·  Start pause",
+			"[b]Moverse[/b]\nW S / flechas: avanzar y retroceder  ·  Q E / flechas: girar  ·  A D: paso lateral  ·  ratón: mirar\n\n[b]Combate[/b]\nClic, Espacio o F: atacar  ·  clic derecho, C o Mayús: guardia (se mantiene hasta que actúes)\nG: hechizo con Ellon  ·  T: siguiente hechizo  ·  R o 1-4: armas  ·  Z: esperar un turno\nLos enemigos pesados cargan el golpe: bloquea entonces para desviarlo.\n\n[b]Objetos[/b]\nI o Tab: cinturón  ·  H: poción de vida  ·  M: mapa  ·  P o Esc: pausa\n\n[b]Mando[/b]\nA / RT atacar  ·  X bloquear  ·  B esperar  ·  Y hechizo  ·  LT poción  ·  LB RB paso lateral  ·  Start pausa"],
+	"menu_about": ["Forks and Twelves is a free, fan-made engine that plays [i]Orcs & Elves[/i] (Nintendo DS, 2007) on PC, remastered: higher resolution, new lighting, cleaned-up sound.\n\nIt reads your own copy of the game: no original art, sound or text is included.\n\n[b]Orcs & Elves[/b]\nby id Software and Fountainhead Entertainment, published by EA Mobile. All rights to the original game belong to their owners.\n\n[b]This remaster[/b]\nGPL-3.0, github.com/yasaiiko/Forks-and-Twelves",
+			"Forks and Twelves es un motor libre, hecho por aficionados, que ejecuta [i]Orcs & Elves[/i] (Nintendo DS, 2007) en PC, remasterizado: más resolución, nueva iluminación, sonido limpio.\n\nLee tu propia copia del juego: no incluye arte, sonido ni texto originales.\n\n[b]Orcs & Elves[/b]\nde id Software y Fountainhead Entertainment, publicado por EA Mobile. Todos los derechos del juego original pertenecen a sus dueños.\n\n[b]Esta remasterización[/b]\nGPL-3.0, github.com/yasaiiko/Forks-and-Twelves"],
 	"no_target": ["Ellon has no target.", "Ellon no tiene objetivo."],
 	"spell_hit": ["%s: %s -%d", "%s: %s -%d"],
 	"weapon": ["Weapon: %s", "Arma: %s"],

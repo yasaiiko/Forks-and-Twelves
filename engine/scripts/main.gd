@@ -26,7 +26,6 @@ var remaster := true
 var quality := 2
 var show_debug := false
 var title_mode := false
-var _title_yaw := 0.0
 var torch_lights: Array[OmniLight3D] = []
 var _anim_time := 0.0
 var _flicker_time := 0.0
@@ -129,7 +128,9 @@ func _ready() -> void:
 	GridPlayer.mouse_scale = float(cfg.get_value("input", "mouse", 0.35))
 	pause_menu = PauseMenu.new()
 	add_child(pause_menu)
-	pause_menu.resumed.connect(func(): Input.mouse_mode = Input.MOUSE_MODE_CAPTURED)
+	pause_menu.resumed.connect(func():
+		if not title_mode:
+			Input.mouse_mode = Input.MOUSE_MODE_CAPTURED)
 	pause_menu.quit_to_title.connect(func():
 		get_tree().paused = false
 		Session.in_title = true
@@ -217,15 +218,7 @@ func _input(event: InputEvent) -> void:
 
 func _unhandled_input(event: InputEvent) -> void:
 	if title_mode:
-		if event.is_action_pressed("block") and Session.load_save():
-			get_tree().reload_current_scene()
-		elif event.is_action_pressed("confirm") or event.is_action_pressed("attack"):
-			Session.new_campaign()
-			get_tree().reload_current_scene()
-		elif event.is_action_pressed("quit"):
-			get_tree().quit()
-		get_viewport().set_input_as_handled()
-		return
+		return  # the main menu handles its own input
 	if game_hud and game_hud.dialog_open() and (event.is_action_pressed("confirm") or event.is_action_pressed("attack")):
 		game_hud.advance_dialog()
 		get_viewport().set_input_as_handled()
@@ -259,9 +252,8 @@ func _unhandled_input(event: InputEvent) -> void:
 
 
 func _process(delta: float) -> void:
-	if title_mode and player:
-		_title_yaw += delta * 0.12
-		player.rotation.y = _title_yaw
+	if title_mode and player and not _title_path.is_empty():
+		_title_fly(delta)
 	# Torch flicker (remaster).
 	_flicker_time += delta
 	for i in torch_lights.size():
@@ -483,43 +475,87 @@ func _on_level_cleared() -> void:
 		game_hud.show_banner(UiText.msg("victory"), UiText.msg("victory_text"))
 
 
-## Title screen: slow camera orbit inside the original menu level, title over it.
+## Main menu: the camera glides down the colonnade of the original menu level into the hall where the game's
+## creatures stand on display, pans over them, then fades and starts again; the menu (main_menu.gd, original
+## MenuStrings) waits on top.
+const MainMenu := preload("res://scripts/main_menu.gd")
+const TITLE_FROM := Vector2(8.6, 16.5)   # (row, col): top of the colonnade
+const TITLE_TO := Vector2(17.3, 16.5)    # its mouth, facing the hall
+const TITLE_GLIDE := 20.0                # seconds down the colonnade
+const TITLE_HOLD := 9.0                  # seconds panning over the hall
+const TITLE_FADE := 1.2
+var _title_path: Array[Vector3] = []
+var _title_t := 0.0
+var _title_fade: ColorRect
+var menu: Control
+
+
 func _enter_title() -> void:
 	player.dead = true  # no movement input on the title screen
 	game_hud.visible = false
+	if player.viewmodel:  # no weapon in hand on the title screen
+		player.viewmodel.queue_free()
+		player.viewmodel = null
+	# Doors of the menu level stand open (silently) so the camera's path is clear.
+	for cell in game.doors:
+		var node: Node3D = game.doors[cell]
+		if node:
+			node.position.y += 0.95
+	var g := game.grid
+	for p in [TITLE_FROM, TITLE_TO]:
+		var cell := Vector2i(int(p.x), int(p.y))
+		var y: float = (g.floor_at(cell) if g else 0.0) + GridPlayer.EYE_HEIGHT + 0.1
+		_title_path.append(Vector3(p.y, y, p.x))
+	_title_t = float(options.get("title-t", "0"))
+	_title_fly(0.0)
 	var layer := CanvasLayer.new()
 	add_child(layer)
-	var title := Label.new()
-	title.text = "FORKS AND TWELVES"
-	title.add_theme_font_override("font", load("res://fonts/Cinzel.ttf"))
-	title.add_theme_font_size_override("font_size", 84)
-	title.add_theme_color_override("font_color", Color(0.98, 0.82, 0.45))
-	title.add_theme_color_override("font_shadow_color", Color(0, 0, 0, 0.9))
-	title.add_theme_constant_override("shadow_offset_x", 4)
-	title.add_theme_constant_override("shadow_offset_y", 4)
-	title.set_anchors_preset(Control.PRESET_CENTER_TOP)
-	title.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	title.grow_horizontal = Control.GROW_DIRECTION_BOTH
-	title.offset_top = 90
-	layer.add_child(title)
-	var sub := Label.new()
-	sub.text = "An Orcs & Elves remaster  ·  Enter / A: %s" % UiText.t("new_game", "new game")
-	if Session.has_save():
-		sub.text += "  ·  C / X: %s" % UiText.t("continue", "continue")
-	sub.add_theme_font_override("font", load("res://fonts/AlegreyaSans-Regular.ttf"))
-	sub.add_theme_font_size_override("font_size", 28)
-	sub.add_theme_color_override("font_color", Color(0.95, 0.9, 0.8))
-	sub.add_theme_color_override("font_shadow_color", Color(0, 0, 0, 0.9))
-	sub.set_anchors_preset(Control.PRESET_CENTER_TOP)
-	sub.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	sub.grow_horizontal = Control.GROW_DIRECTION_BOTH
-	sub.offset_top = 200
-	layer.add_child(sub)
-	var tw := sub.create_tween().set_loops()
-	tw.tween_property(sub, "modulate:a", 0.35, 1.2)
-	tw.tween_property(sub, "modulate:a", 1.0, 1.2)
-	# Center of the menu level geometry, slightly raised.
-	player.position = Vector3(17.0, 1.0, 18.4)
+	_title_fade = ColorRect.new()
+	_title_fade.color = Color(0, 0, 0, 0)
+	_title_fade.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	_title_fade.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	layer.add_child(_title_fade)
+	menu = MainMenu.new()
+	menu.audio = audio
+	menu.can_continue = Session.has_save()
+	layer.add_child(menu)
+	menu.continue_game.connect(func():
+		if Session.load_save():
+			get_tree().reload_current_scene())
+	menu.new_game.connect(func(d: int):
+		Session.new_campaign(d)
+		get_tree().reload_current_scene())
+	menu.options.connect(func():
+		pause_menu.open(true))
+	menu.quit_game.connect(func(): get_tree().quit())
+	if options.has("menu-page"):
+		match str(options["menu-page"]):
+			"difficulty": menu.show_difficulty()
+			"help": menu.items_call(2)
+			"about": menu.items_call(3)
+			"options": pause_menu.open(true)
+
+
+## One take: glide (eased) down the colonnade, slow pan across the hall, fade to black, start over.
+func _title_fly(delta: float) -> void:
+	var total := TITLE_GLIDE + TITLE_HOLD
+	_title_t = fmod(_title_t + delta, total)
+	var glide := clampf(_title_t / TITLE_GLIDE, 0.0, 1.0)
+	var eased := glide * glide * (3.0 - 2.0 * glide)
+	player.position = _title_path[0].lerp(_title_path[1], eased)
+	var yaw := PI  # facing south, down the colonnade
+	var hold := clampf((_title_t - TITLE_GLIDE) / TITLE_HOLD, 0.0, 1.0)
+	yaw += 0.12 * sin(_title_t * 0.35) * (1.0 - hold) + 0.55 * sin(hold * TAU * 0.5) * hold
+	player.rotation.y = yaw
+	if player.camera:
+		player.camera.rotation.x = -0.04 + 0.025 * sin(_title_t * 0.5)
+	if _title_fade:
+		var a := 0.0
+		if _title_t < TITLE_FADE:
+			a = 1.0 - _title_t / TITLE_FADE
+		elif _title_t > total - TITLE_FADE:
+			a = (_title_t - (total - TITLE_FADE)) / TITLE_FADE
+		_title_fade.color.a = clampf(a, 0.0, 1.0)
 
 
 ## Game texts in the chosen language (tools/strings.py -> gamedata/strings.json). Default: the OS language.

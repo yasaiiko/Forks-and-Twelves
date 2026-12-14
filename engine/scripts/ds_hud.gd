@@ -112,20 +112,38 @@ func _draw() -> void:
 			Color(0.3, 0.55, 1.0))
 	draw_rect(Rect2(wb.position, Vector2(wb.size.x * float(wand) / max(1, wand_max), wb.size.y * 0.35)),
 			Color(0.6, 0.8, 1.0, 0.5))
-	# Monster in front: name plate and health bar, top left like the DS.
+	# Monster in front: its name and a forged-iron health rail, top centre. Drawn, not stretched art, so it stays
+	# crisp and in proportion at any resolution.
 	if target_name != "":
-		var plate := Rect2(Vector2(view.x * 0.5 - 220 * u, 96 * u), Vector2(440, 40) * u)
-		if _tex.has("name_plate"):
-			draw_texture_rect(_tex["name_plate"], plate, false, Color(1, 1, 1, 0.92))
-		_text(tf, Vector2(plate.position.x, plate.position.y + 28 * u), target_name, int(22 * u),
-				Color(0.98, 0.93, 0.8), plate.size.x)
-		var bar := Rect2(Vector2(plate.position.x + 40 * u, plate.end.y + 2 * u), Vector2(360, 26) * u)
-		draw_rect(bar.grow(-4 * u), Color(0.05, 0.03, 0.02, 0.85))
-		if _tex.has("enemy_bar"):
-			var tex: Texture2D = _tex["enemy_bar"]
-			var frac := clampf(target_ratio, 0.0, 1.0)
-			# The fill runs from the gold cap (left 18 % of the art) to the right.
-			var cap := 0.18
-			var src := Rect2(Vector2.ZERO, Vector2(tex.get_width() * (cap + (1.0 - cap) * frac), tex.get_height()))
-			var dst := Rect2(bar.position, Vector2(bar.size.x * (cap + (1.0 - cap) * frac), bar.size.y))
-			draw_texture_rect_region(tex, dst, src)
+		var w := 300.0 * u
+		var h := 12.0 * u
+		var top := 128.0 * u  # below the compass and the level name
+		_text(tf, Vector2(view.x * 0.5 - w, top), target_name, int(24 * u), Color(0.96, 0.88, 0.7), w * 2.0)
+		var bar := Rect2(Vector2(view.x * 0.5 - w * 0.5, top + 10 * u), Vector2(w, h))
+		_iron_rail(bar, clampf(target_ratio, 0.0, 1.0), u)
+
+## Health rail: dark iron casing with rivets at the ends, recessed track, blood-red fill with a lit top edge and
+## faint notches every tenth.
+func _iron_rail(bar: Rect2, frac: float, u: float) -> void:
+	var case_r := bar.grow_individual(10 * u, 4 * u, 10 * u, 4 * u)
+	draw_rect(Rect2(case_r.position + Vector2(2, 3) * u, case_r.size), Color(0, 0, 0, 0.45))
+	draw_rect(case_r, Color(0.16, 0.15, 0.14))
+	draw_rect(Rect2(case_r.position, Vector2(case_r.size.x, 1.5 * u)), Color(0.46, 0.43, 0.39))
+	draw_rect(Rect2(case_r.position + Vector2(0, case_r.size.y - 1.5 * u), Vector2(case_r.size.x, 1.5 * u)),
+			Color(0.05, 0.05, 0.05))
+	for x in [case_r.position.x + 5 * u, case_r.end.x - 5 * u]:
+		var c := Vector2(x, case_r.get_center().y)
+		draw_circle(c + Vector2(0.6, 0.8) * u, 2.6 * u, Color(0, 0, 0, 0.6))
+		draw_circle(c, 2.4 * u, Color(0.34, 0.32, 0.3))
+		draw_circle(c - Vector2(0.8, 0.8) * u, 0.9 * u, Color(0.75, 0.72, 0.66))
+	draw_rect(bar, Color(0.06, 0.02, 0.015))
+	if frac > 0.0:
+		var fill := Rect2(bar.position, Vector2(bar.size.x * frac, bar.size.y))
+		draw_rect(fill, Color(0.62, 0.07, 0.04))
+		draw_rect(Rect2(fill.position, Vector2(fill.size.x, fill.size.y * 0.35)), Color(1.0, 0.45, 0.35, 0.35))
+		draw_rect(Rect2(fill.position + Vector2(0, fill.size.y * 0.75), Vector2(fill.size.x, fill.size.y * 0.25)),
+				Color(0.2, 0.0, 0.0, 0.45))
+	for k in range(1, 10):
+		var x := bar.position.x + bar.size.x * k / 10.0
+		draw_line(Vector2(x, bar.position.y), Vector2(x, bar.end.y), Color(0, 0, 0, 0.35), max(1.0, u))
+	draw_rect(bar, Color(0.02, 0.02, 0.02), false, max(1.0, u))

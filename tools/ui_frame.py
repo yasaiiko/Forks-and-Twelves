@@ -1,5 +1,8 @@
-"""Builds the HUD frame (9-slice) from the game's own dark wood planks, with forged iron corners and rivets:
-gamedata/ui/wood_frame.png. The wand box and the info panels use it, so the HUD reads as one dungeon-made set.
+"""Builds the HUD frames (9-slice):
+
+  wood_frame.png  the game's own dark wood planks with forged iron corners and rivets (wand box, info panels, menus)
+  parchment.png   aged parchment with burnt, torn edges for dialogs and notes. Its middle is a seamless tile
+                  (period = texture size - 2 * margin), so wide boxes repeat it instead of stretching it.
 
 The wood is the remastered texture of the wooden wall planks (prop 139) exported by tools/export_level.py; the
 iron is drawn here. Usage: python tools/ui_frame.py <gamedata/levels> <gamedata/ui>
@@ -140,7 +143,58 @@ def build(levels: str, out: str) -> str:
     return dst
 
 
+PARCH_SIZE = 256
+PARCH_MARGIN = 48
+
+
+def _periodic_noise(n: int, rng, smooth: float) -> np.ndarray:
+    """Seamless (periodic) noise: white noise low-passed in the frequency domain."""
+    f = np.fft.fft2(rng.standard_normal((n, n)))
+    ky = np.fft.fftfreq(n)[:, None]
+    kx = np.fft.fftfreq(n)[None, :]
+    k = np.sqrt(kx * kx + ky * ky)
+    out = np.real(np.fft.ifft2(f * np.exp(-(k * smooth) ** 2)))
+    return (out - out.mean()) / (out.std() + 1e-9)
+
+
+def build_parchment(out: str) -> str:
+    rng = np.random.default_rng(11)
+    period = PARCH_SIZE - 2 * PARCH_MARGIN
+    # Paper body: large blotches, fibres and fine grain, all with the middle's period.
+    big = _periodic_noise(period, rng, 18)
+    mid = _periodic_noise(period, rng, 6)
+    fine = _periodic_noise(period, rng, 1.2)
+    tile = 0.6 * big + 0.32 * mid + 0.08 * fine
+    idx = (np.arange(PARCH_SIZE) - PARCH_MARGIN) % period
+    body = tile[np.ix_(idx, idx)]
+    base = np.array([214, 190, 146], np.float32)
+    rgb = base[None, None, :] * (1 + 0.07 * body[..., None])
+    rgb[..., 2] *= 1 - 0.03 * np.clip(big[np.ix_(idx, idx)], 0, None)  # yellowed stains
+    # Edges: darkened, scorched and torn (only inside the margins, so the tiled middle stays seamless).
+    yy, xx = np.mgrid[0:PARCH_SIZE, 0:PARCH_SIZE].astype(np.float32)
+    edge = np.minimum.reduce([xx, yy, PARCH_SIZE - 1 - xx, PARCH_SIZE - 1 - yy])
+    # Ragged outline: smooth bumps with the middle's period too, so tiled edges join without seams.
+    rag = _periodic_noise(period, rng, 9) * 4.0 + _periodic_noise(period, rng, 3) * 1.2
+    ragged = rag[np.ix_(idx, idx)]
+    torn = edge + ragged - 10          # < 0: missing paper
+    burn = np.clip(1 - (edge + ragged * 0.8 - 10) / 26, 0, 1) ** 1.8
+    rgb *= (1 - 0.78 * burn)[..., None]
+    rgb[..., 0] *= 1 + 0.06 * burn     # scorched paper turns brown-red, not grey
+    alpha = np.clip(torn * 0.45, 0, 1) * 255
+    img = np.dstack([np.clip(rgb, 0, 255), alpha]).astype(np.uint8)
+    im = Image.fromarray(img, "RGBA")
+    shadow = Image.new("RGBA", im.size, (0, 0, 0, 0))
+    shadow.putalpha(im.getchannel("A").point(lambda v: int(v * 0.5)).filter(ImageFilter.GaussianBlur(4)))
+    final = Image.new("RGBA", im.size, (0, 0, 0, 0))
+    final.alpha_composite(shadow, (2, 4))
+    final.alpha_composite(im)
+    dst = os.path.join(out, "parchment.png")
+    final.save(dst)
+    return dst
+
+
 if __name__ == "__main__":
     if len(sys.argv) != 3:
         sys.exit(__doc__)
     print(build(sys.argv[1], sys.argv[2]))
+    print(build_parchment(sys.argv[2]))

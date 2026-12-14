@@ -105,11 +105,18 @@ static func xp_for_next(level: int) -> int:
 	return int(round(60.0 * pow(level, 1.6)))
 
 
-static func monster_stats(subtype: int, tier: int) -> Dictionary:
+## Difficulty (Normal, Difficult, Nightmare): monster health and damage multipliers. PROVISIONAL.
+const DIFFICULTY_HEALTH := [1.0, 1.3, 1.7]
+const DIFFICULTY_DAMAGE := [1.0, 1.25, 1.6]
+
+
+static func monster_stats(subtype: int, tier: int, difficulty: int = 0) -> Dictionary:
 	var base: Array = FAMILY.get(subtype, BOSS)
 	tier = clampi(tier, 0, 2)
-	var hp := int(round(base[0] * TIER_HEALTH[tier]))
-	return {"health": hp, "max_health": hp, "damage": int(round(base[1] * TIER_DAMAGE[tier])), "accuracy": base[2]}
+	difficulty = clampi(difficulty, 0, 2)
+	var hp := int(round(base[0] * TIER_HEALTH[tier] * DIFFICULTY_HEALTH[difficulty]))
+	var dmg := int(round(base[1] * TIER_DAMAGE[tier] * DIFFICULTY_DAMAGE[difficulty]))
+	return {"health": hp, "max_health": hp, "damage": dmg, "accuracy": base[2]}
 
 
 ## Returns {hit, crit, damage}. rng is passed in so tests can be deterministic.

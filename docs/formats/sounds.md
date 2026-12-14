@@ -62,8 +62,10 @@ out of reach, tough target, normal target, solid object):
 | 102 | Knockback |
 | 81 | Kai'Laria raise dead / heal; 185 raising a corpse ("raising %i at %d %d") |
 | 216–219 | Menu |
+| 146 | Title music, started by the start-up code (`0x0201B450`, looping) |
 
-Scripts also play sounds (`EV_PLAYSOUND`). The DS has no player pain cry; the engine uses the sword's flesh impact.
+Scripts also play sounds (`EV_PLAYSOUND`), including the level music: a level's first music record is its track,
+and a level without one keeps the track that was playing (campaign order), as the DS never stops it. The DS has no player pain cry; the engine uses the sword's flesh impact.
 Effects the DS never had (shield block, stone grinding of doors and boulders) are synthesized by `tools/foley.py`.
 
 ## Remaster

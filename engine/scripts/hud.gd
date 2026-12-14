@@ -142,7 +142,7 @@ func _ready() -> void:
 	_dialog.offset_top = -330
 	_dialog.offset_bottom = -230
 	_dialog.grow_vertical = Control.GROW_DIRECTION_BEGIN  # long texts grow upward, never over the HUD
-	_dialog.add_theme_stylebox_override("panel", _frame())
+	_dialog.add_theme_stylebox_override("panel", _parchment())
 	_dialog.visible = false
 	_root.add_child(_dialog)
 
@@ -190,7 +190,7 @@ func _ready() -> void:
 	dbox.add_theme_constant_override("separation", 6)
 	_dialog.add_child(dbox)
 	_dialog_title = _label("", title_font, 24)
-	_dialog_title.add_theme_color_override("font_color", Color(0.98, 0.8, 0.42))
+	_dialog_title.add_theme_color_override("font_color", Color(0.45, 0.09, 0.05))  # rubric red, like old books
 	dbox.add_child(_dialog_title)
 	# Story text in IM Fell English (OFL): old-book look that suits the game, still readable.
 	# Rich text so rune clues show the lock's own rune images inline.
@@ -202,7 +202,7 @@ func _ready() -> void:
 	_dialog_text.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	_dialog_text.add_theme_font_override("normal_font", load("res://fonts/IMFellEnglish-Regular.ttf"))
 	_dialog_text.add_theme_font_size_override("normal_font_size", 27)
-	_dialog_text.add_theme_color_override("default_color", Color(0.97, 0.92, 0.8))
+	_dialog_text.add_theme_color_override("default_color", Color(0.17, 0.1, 0.05))  # iron-gall ink on parchment
 	dbox.add_child(_dialog_text)
 
 	# Inventory panel, right side
@@ -283,6 +283,30 @@ func _frame() -> StyleBox:
 		t.content_margin_bottom = 34
 		return t
 	return _flat_frame()
+
+
+var _parch: Texture2D = null
+
+
+## Dialogs and notes: aged parchment (gamedata/ui/parchment.png). The middle and edges tile instead of
+## stretching, so a wide box keeps the paper's grain at its real size.
+func _parchment() -> StyleBox:
+	if _parch == null:
+		var path := ProjectSettings.globalize_path("res://").path_join("../gamedata/ui/parchment.png").simplify_path()
+		if FileAccess.file_exists(path):
+			_parch = ImageTexture.create_from_image(Image.load_from_file(path))
+	if _parch == null:
+		return _frame()
+	var t := StyleBoxTexture.new()
+	t.texture = _parch
+	t.set_texture_margin_all(48)
+	t.axis_stretch_horizontal = StyleBoxTexture.AXIS_STRETCH_MODE_TILE_FIT
+	t.axis_stretch_vertical = StyleBoxTexture.AXIS_STRETCH_MODE_TILE_FIT
+	t.content_margin_left = 54
+	t.content_margin_right = 54
+	t.content_margin_top = 40
+	t.content_margin_bottom = 40
+	return t
 
 
 func _flat_frame() -> StyleBoxFlat:

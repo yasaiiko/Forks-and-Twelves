@@ -95,7 +95,7 @@ func setup(level_grid: Grid, p: GridPlayer, entities: Array, seed_value: int = 1
 		if kind == "hazard" and GameRules.HAZARDS.has(tname) and int(t.get("flags", 0)) == 0:
 			hazards[cell] = tname
 		if kind == "monster" and e["sprite"] != null:
-			var stats := GameRules.monster_stats(int(t.get("subtype", 0)), int(t.get("param", 0)))
+			var stats := GameRules.monster_stats(int(t.get("subtype", 0)), int(t.get("param", 0)), Session.difficulty)
 			var sub := int(t.get("subtype", 0))
 			var hidden := (int(t.get("flags", 0)) & FLAG_HIDDEN) != 0
 			var rec := {"name": str(t.get("name", "Monster")), "stats": stats, "sprite": e["sprite"],

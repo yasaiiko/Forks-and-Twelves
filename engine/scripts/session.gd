@@ -22,6 +22,8 @@ var armor_durability := -1  # -1: fresh armor
 var progress: Array = [1, 0, 0, 0, 0]
 var quest_log: Array = []
 var dragon_mood := 128
+## Original settings (MenuStrings 27-30): 0 Normal, 1 Difficult, 2 Nightmare.
+var difficulty := 0
 
 
 func fired_for(map_name: String) -> Dictionary:
@@ -48,8 +50,9 @@ func has_next() -> bool:
 	return level_index + 1 < CAMPAIGN.size()
 
 
-func new_campaign() -> void:
+func new_campaign(setting: int = 0) -> void:
 	in_title = false
+	difficulty = clampi(setting, 0, 2)
 	level_index = 0
 	next_map = ""
 	arrival_tile = Vector2i(-1, -1)
@@ -123,7 +126,7 @@ func save() -> void:
 			"gold": gold, "potions": potions, "large_potions": large_potions, "kills": kills,
 			"inventory": inventory, "fired": fired, "ring": ring, "effects": effects,
 			"armor_durability": armor_durability, "progress": progress,
-			"quest_log": quest_log, "dragon_mood": dragon_mood}))
+			"quest_log": quest_log, "dragon_mood": dragon_mood, "difficulty": difficulty}))
 
 
 func load_save() -> bool:
@@ -150,4 +153,5 @@ func load_save() -> bool:
 	progress = data.get("progress", [1, 0, 0, 0, 0])
 	quest_log = data.get("quest_log", [])
 	dragon_mood = int(data.get("dragon_mood", 128))
+	difficulty = int(data.get("difficulty", 0))
 	return true

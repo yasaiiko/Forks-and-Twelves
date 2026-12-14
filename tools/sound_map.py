@@ -104,6 +104,38 @@ def monsters_from_arm9(path: str) -> dict:
     return out
 
 
+TITLE_MUSIC = 146   # started by the start-up code (playSound at 0x0201B450, looping)
+# Campaign order: a level with no music of its own keeps the track that was playing (the DS never stops it).
+CAMPAIGN = ["map_m01", "map_m02", "map_m03", "map_m04", "map_forge", "map_m05", "map_m06", "map_m07", "map_m08"]
+SIDE_AREAS = {"map_lava": "map_hub", "map_bug": "map_hub"}  # reached from the Dragon's Lair
+
+
+def music_from_scripts(gamedata: str) -> dict:
+    """Level -> music record: the first music record its scripts play (EV_PLAYSOUND), else the one carried in."""
+    index = json.load(open(os.path.join(gamedata, "sounds", "index.json"), encoding="utf-8"))
+    music = {r["index"] for r in index if r.get("kind") == "music"}
+    first = {}
+    levels = os.path.join(gamedata, "levels")
+    for name in sorted(os.listdir(levels)):
+        path = os.path.join(levels, name, "level.json")
+        if not os.path.exists(path):
+            continue
+        level = json.load(open(path, encoding="utf-8"))
+        tracks = [c["args"][0] for c in level.get("commands", []) if c.get("op") == 42 and c["args"][0] in music]
+        if tracks:
+            first[name] = tracks[0]
+    out = {"map_menu": TITLE_MUSIC}
+    playing = TITLE_MUSIC
+    for name in CAMPAIGN:
+        playing = first.get(name, playing)
+        out[name] = playing
+    out["map_hub"] = first.get("map_hub", out["map_m01"])
+    for name, origin in SIDE_AREAS.items():
+        out[name] = first.get(name, out[origin])
+    out["map_test"] = out["map_m01"]
+    return out
+
+
 def main() -> None:
     gamedata = sys.argv[1] if len(sys.argv) > 1 else "gamedata"
     out_path = sys.argv[2] if len(sys.argv) > 2 else os.path.join("engine", "data", "sounds.json")
@@ -116,7 +148,7 @@ def main() -> None:
         "spells": SPELLS,
         "monsters": monsters_from_arm9(os.path.join(gamedata, "arm9.bin")),
         "groups": groups_from_headers(os.path.join(gamedata, "data", "sounds", "headers.bin")),
-        "music": old.get("music", {}),
+        "music": music_from_scripts(gamedata),
         "ambient": old.get("ambient", {"default": 1}),
     }
     with open(out_path, "w", encoding="utf-8") as f:
