@@ -301,10 +301,11 @@ func _parchment() -> StyleBox:
 
 
 func _draw_icon(item: String, box: Rect2) -> void:
-	var tex := _t(ICONS.get(item, "icon_potion"))
+	var own := ToolBelt.item_icon(item)
+	var tex := _t(own if own != "" else ICONS.get(item, "icon_potion"))
 	if tex == null:
 		return
-	var tint: Color = ToolBelt.TINTS.get(item, Color.WHITE)
+	var tint: Color = Color.WHITE if own != "" else ToolBelt.TINTS.get(item, Color.WHITE)
 	var s := minf(box.size.x / tex.get_width(), box.size.y / tex.get_height())
 	var size := Vector2(tex.get_width(), tex.get_height()) * s
 	draw_texture_rect(tex, Rect2(box.get_center() - size / 2.0, size), false, tint)

@@ -10,7 +10,7 @@ extends Control
 signal use_requested(item: String)
 
 const RING_NAMES := ["Family Ring", "Sarbok's Ring"]
-const POCKET_ICONS := ["icon_sword", "icon_potion", "icon_potion", "icon_ring", "icon_scroll"]
+const POCKET_ICONS := ["icon_sword", "icon_item_health_potion", "icon_item_dwarven_ale", "icon_ring", "icon_scroll"]
 ## Potion colours, so each drink reads at a glance (the DS uses one bottle icon).
 const TINTS := {"Potion of Strength": Color(1.0, 0.45, 0.4), "Potion of Accuracy": Color(1.0, 0.95, 0.45),
 	"Potion of Defense": Color(0.75, 0.8, 0.9), "Potion of Haste": Color(0.5, 1.0, 0.55),
@@ -304,7 +304,20 @@ func _use_rect() -> Rect2:
 	return Rect2(Vector2(p.get_center().x - 90 * u, p.end.y - 92 * u), Vector2(180, 52) * u)
 
 
+## Drawn HD icon of an item (tools/item_icons.py: potions, ales, armor kit), or "" when there is none.
+static func item_icon(item: String) -> String:
+	var s := ""
+	for ch in item.to_lower():
+		s += ch if (ch >= "a" and ch <= "z") or (ch >= "0" and ch <= "9") else "_"
+	var name := "icon_item_" + s.strip_edges().trim_prefix("_").trim_suffix("_")
+	var path := ProjectSettings.globalize_path("res://").path_join("../gamedata/ui").simplify_path().path_join(name + ".png")
+	return name if FileAccess.file_exists(path) else ""
+
+
 func _icon_for(item: String) -> Array:  # [texture name, tint]
+	var own := item_icon(item)
+	if own != "":
+		return [own, Color.WHITE]
 	var key := "icon_" + item.to_lower().replace(" ", "_")
 	if GameRules.WEAPONS.has(item) or item == "Sword":
 		return [key if _t(key) else "icon_sword", Color.WHITE]
@@ -353,7 +366,7 @@ func _draw() -> void:
 		elif i == _hover_tab:
 			draw_rect(r.grow(-6 * u), Color(1, 1, 1, 0.06))
 		_draw_icon(POCKET_ICONS[i], Rect2(r.position + Vector2(34, 9) * u, Vector2(48, 48) * u),
-				Color(1, 0.85, 0.5) if i == 2 else Color.WHITE)
+				Color.WHITE)
 		draw_string(tf, r.position + Vector2(92, 41) * u, "%d  %s" % [i + 1, str(_tabs[i][0]).strip_edges()],
 				HORIZONTAL_ALIGNMENT_LEFT, r.size.x - 100 * u, int(19 * u), GOLD if on else PALE)
 	# The pocket's contents, written on parchment.
