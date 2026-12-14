@@ -272,6 +272,7 @@ func player_attack() -> void:
 		inventory[ammo] = inventory[ammo] - 1
 		if t.x < 0:
 			_wsfx("fire")
+			player.swing()
 			_say(UiText.msg("bolt_dark"))
 			_end_player_turn()
 			return
@@ -294,6 +295,7 @@ func player_attack() -> void:
 			scripts.on_use(target, player.facing)
 			return
 		_wsfx("miss")
+		player.swing()
 		_say(UiText.msg("swing_air"))
 		_end_player_turn()
 		return

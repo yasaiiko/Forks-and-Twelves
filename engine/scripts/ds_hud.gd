@@ -20,7 +20,8 @@ var _talk := 0.0
 var _pulse := 0.0
 var _tex := {}
 
-const PIECES := ["heart_fill", "heart_outline", "shield", "wand_frame", "enemy_bar", "name_plate", "wand_box"]
+const PIECES := ["heart_fill", "heart_outline", "shield", "wand_frame", "enemy_bar", "name_plate", "wand_box",
+		"wood_frame"]
 
 
 func _ready() -> void:
@@ -89,25 +90,28 @@ func _draw() -> void:
 	draw_rect(sb, Color(0.05, 0.12, 0.04, 0.8))
 	draw_rect(Rect2(sb.position, Vector2(sb.size.x * float(stamina) / max(1, stamina_max), sb.size.y)),
 			Color(0.4, 0.8, 0.3))
-	# Wand Ellon in its frame, left edge; the energy gauge below.
-	var frame := Rect2(Vector2(18 * u, view.y * 0.5), Vector2(110, 124) * u)
-	# Ellon, the golden wand, in its frame; it glows and sways while it speaks.
-	draw_texture_rect(_tex["wand_frame"], frame, false)
-	# Dark velvet behind the wand, as in the DS box, so the gold reads against the gold frame.
-	var well := Rect2(frame.position + Vector2(0.15, 0.17) * frame.size, frame.size * Vector2(0.70, 0.60))
-	draw_rect(well, Color(0.05, 0.03, 0.02, 0.92))
-	draw_rect(well.grow(-3.0 * u), Color(0.11, 0.06, 0.03, 0.55))
+	# Ellon, the golden wand, in a box of old dark wood with forged iron corners (tools/ui_frame.py); it glows
+	# and sways while it speaks. The energy gauge hangs below in an iron rail.
+	var frame := Rect2(Vector2(16 * u, view.y * 0.5 - 8 * u), Vector2(120, 120) * u)
+	if _tex.has("wood_frame"):
+		draw_texture_rect(_tex["wood_frame"], frame, false)
+	else:
+		draw_texture_rect(_tex["wand_frame"], frame, false)
 	if _tex.has("wand_box"):
-		var inner := Rect2(frame.position + Vector2(0.17, 0.14) * frame.size, frame.size * Vector2(0.66, 0.66))
+		var inner := Rect2(frame.position + frame.size * 0.2, frame.size * 0.6)
 		var glow := 1.0
 		if _talk > 0.0:
 			glow = 1.25 + 0.25 * sin(_pulse * 10.0)
 			inner.position.y += sin(_pulse * 7.0) * 2.0 * u
 		draw_texture_rect(_tex["wand_box"], inner, false, Color(glow, glow, glow * 0.9))
-	var wb := Rect2(Vector2(frame.position.x + 8 * u, frame.end.y + 6 * u), Vector2(frame.size.x - 16 * u, 8 * u))
-	draw_rect(wb, Color(0.03, 0.06, 0.2, 0.85))
+	var wb := Rect2(Vector2(frame.position.x + 14 * u, frame.end.y + 2 * u), Vector2(frame.size.x - 28 * u, 9 * u))
+	draw_rect(wb.grow(2.0 * u), Color(0.08, 0.075, 0.07, 0.95))
+	draw_rect(wb.grow(2.0 * u), Color(0.42, 0.4, 0.37), false, 1.0 * u)
+	draw_rect(wb, Color(0.03, 0.04, 0.1, 0.95))
 	draw_rect(Rect2(wb.position, Vector2(wb.size.x * float(wand) / max(1, wand_max), wb.size.y)),
 			Color(0.3, 0.55, 1.0))
+	draw_rect(Rect2(wb.position, Vector2(wb.size.x * float(wand) / max(1, wand_max), wb.size.y * 0.35)),
+			Color(0.6, 0.8, 1.0, 0.5))
 	# Monster in front: name plate and health bar, top left like the DS.
 	if target_name != "":
 		var plate := Rect2(Vector2(view.x * 0.5 - 220 * u, 96 * u), Vector2(440, 40) * u)

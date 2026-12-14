@@ -1,0 +1,146 @@
+"""Builds the HUD frame (9-slice) from the game's own dark wood planks, with forged iron corners and rivets:
+gamedata/ui/wood_frame.png. The wand box and the info panels use it, so the HUD reads as one dungeon-made set.
+
+The wood is the remastered texture of the wooden wall planks (prop 139) exported by tools/export_level.py; the
+iron is drawn here. Usage: python tools/ui_frame.py <gamedata/levels> <gamedata/ui>
+"""
+import os
+import sys
+
+import numpy as np
+from PIL import Image, ImageDraw, ImageFilter
+
+SIZE = 192      # texture size; 9-slice margins are MARGIN on every side
+MARGIN = 44
+BORDER = 30     # wood thickness
+WOOD = ("map_m01", "prop_139_hd.png")
+
+
+def _wood_strip(wood: Image.Image, w: int, h: int, vertical: bool) -> Image.Image:
+    """A plank cut from the texture with the grain along the strip."""
+    src = wood.rotate(90, expand=True) if not vertical else wood
+    src = src.resize((max(w, 1) * 2, max(h, src.height)))
+    return src.crop((0, 0, w, h))
+
+
+def _bevel(im: Image.Image, light: float, dark: float, width: int) -> Image.Image:
+    a = np.asarray(im).astype(np.float32)
+    h, w = a.shape[:2]
+    yy, xx = np.mgrid[0:h, 0:w]
+    edge_tl = np.clip(1 - np.minimum(xx, yy) / width, 0, 1)
+    edge_br = np.clip(1 - np.minimum(w - 1 - xx, h - 1 - yy) / width, 0, 1)
+    a[..., :3] *= (1 + light * edge_tl - dark * edge_br)[..., None]
+    return Image.fromarray(np.clip(a, 0, 255).astype(np.uint8))
+
+
+def _rivet(d: ImageDraw.ImageDraw, x: float, y: float, r: float) -> None:
+    d.ellipse((x - r - 1, y - r + 1, x + r + 1, y + r + 3), fill=(0, 0, 0, 150))
+    d.ellipse((x - r, y - r, x + r, y + r), fill=(58, 54, 50, 255), outline=(18, 16, 14, 255))
+    d.ellipse((x - r * 0.55, y - r * 0.6, x + r * 0.1, y - r * 0.05), fill=(150, 140, 128, 255))
+
+
+def _iron_corner(size: int) -> Image.Image:
+    """L-shaped forged bracket for the top-left corner (mirrored for the others)."""
+    im = Image.new("RGBA", (size, size), (0, 0, 0, 0))
+    d = ImageDraw.Draw(im)
+    arm = int(size * 0.42)
+    poly = [(2, 2), (size - 4, 2), (size - 4, arm * 0.62), (arm, arm), (arm * 0.62, size - 4), (2, size - 4)]
+    d.polygon([(x + 2, y + 3) for x, y in poly], fill=(0, 0, 0, 140))
+    d.polygon(poly, fill=(46, 43, 40, 255), outline=(12, 11, 10, 255))
+    # Hammered look: noise and a highlight along the outer edges.
+    a = np.asarray(im).astype(np.float32)
+    rng = np.random.default_rng(7)
+    noise = rng.normal(0, 9, a.shape[:2])
+    mask = a[..., 3] > 0
+    for c in range(3):
+        a[..., c][mask] += noise[mask]
+    im = Image.fromarray(np.clip(a, 0, 255).astype(np.uint8))
+    d = ImageDraw.Draw(im)
+    d.line([(4, size - 6), (4, 4), (size - 6, 4)], fill=(120, 112, 102, 255), width=2)
+    for x, y in ((size * 0.22, size * 0.2), (size * 0.72, size * 0.17), (size * 0.18, size * 0.72)):
+        _rivet(d, x, y, size * 0.075)
+    return im
+
+
+def build(levels: str, out: str) -> str:
+    path = os.path.join(levels, *WOOD)
+    if not os.path.exists(path):
+        path = path.replace("_hd.png", ".png")
+    wood = Image.open(path).convert("RGB")
+    # Darken and warm it: old, oiled wood under torchlight.
+    wa = np.asarray(wood).astype(np.float32) * np.array([0.78, 0.66, 0.55])
+    wood = Image.fromarray(np.clip(wa, 0, 255).astype(np.uint8))
+
+    im = Image.new("RGBA", (SIZE, SIZE), (0, 0, 0, 0))
+    o = MARGIN - BORDER  # outer inset: room for the shadow
+    inner = (o + BORDER, o + BORDER, SIZE - o - BORDER, SIZE - o - BORDER)
+    # Sunken well: near black, warmer toward the middle, with an inner shadow.
+    well = Image.new("RGBA", (SIZE, SIZE), (0, 0, 0, 0))
+    wd = ImageDraw.Draw(well)
+    wd.rectangle(inner, fill=(16, 10, 7, 235))
+    im.alpha_composite(well)
+    # Four planks, mitred at the corners.
+    side = SIZE - 2 * o
+    planks = {
+        "top": (_wood_strip(wood, side, BORDER, False), (o, o)),
+        "bottom": (_wood_strip(wood.transpose(Image.FLIP_TOP_BOTTOM), side, BORDER, False), (o, SIZE - o - BORDER)),
+        "left": (_wood_strip(wood, BORDER, side, True), (o, o)),
+        "right": (_wood_strip(wood.transpose(Image.FLIP_LEFT_RIGHT), BORDER, side, True), (SIZE - o - BORDER, o)),
+    }
+    for name, (strip, pos) in planks.items():
+        strip = _bevel(strip.convert("RGBA"), 0.35, 0.45, 6)
+        mask = Image.new("L", strip.size, 0)
+        md = ImageDraw.Draw(mask)
+        w, h = strip.size
+        if name == "top":
+            md.polygon([(0, 0), (w, 0), (w - BORDER, h), (BORDER, h)], fill=255)
+        elif name == "bottom":
+            md.polygon([(BORDER, 0), (w - BORDER, 0), (w, h), (0, h)], fill=255)
+        elif name == "left":
+            md.polygon([(0, 0), (w, BORDER), (w, h - BORDER), (0, h)], fill=255)
+        else:
+            md.polygon([(0, BORDER), (w, 0), (w, h), (0, h - BORDER)], fill=255)
+        layer = Image.new("RGBA", (SIZE, SIZE), (0, 0, 0, 0))
+        layer.paste(strip, pos, mask)
+        im.alpha_composite(layer)
+    d = ImageDraw.Draw(im)
+    # Dark seams: outer edge, inner lip and the mitre joints.
+    d.rectangle((o, o, SIZE - o - 1, SIZE - o - 1), outline=(10, 6, 4, 255), width=2)
+    d.rectangle((inner[0] - 1, inner[1] - 1, inner[2], inner[3]), outline=(6, 4, 3, 255), width=3)
+    for (x0, y0), (x1, y1) in (((o, o), inner[:2]), ((SIZE - o, o), (inner[2], inner[1])),
+                               ((o, SIZE - o), (inner[0], inner[3])), ((SIZE - o, SIZE - o), inner[2:])):
+        d.line([(x0, y0), (x1, y1)], fill=(14, 9, 6, 255), width=2)
+    # Inner shadow on the well.
+    sh = Image.new("RGBA", (SIZE, SIZE), (0, 0, 0, 0))
+    sd = ImageDraw.Draw(sh)
+    sd.rectangle((inner[0], inner[1], inner[2], inner[1] + 8), fill=(0, 0, 0, 140))
+    sd.rectangle((inner[0], inner[1], inner[0] + 8, inner[3]), fill=(0, 0, 0, 110))
+    im.alpha_composite(sh.filter(ImageFilter.GaussianBlur(4)))
+    # Iron corner brackets.
+    corner = _iron_corner(MARGIN + 6)
+    for flip_x, flip_y in ((False, False), (True, False), (False, True), (True, True)):
+        c = corner
+        if flip_x:
+            c = c.transpose(Image.FLIP_LEFT_RIGHT)
+        if flip_y:
+            c = c.transpose(Image.FLIP_TOP_BOTTOM)
+        x = SIZE - c.width - o + 3 if flip_x else o - 3
+        y = SIZE - c.height - o + 3 if flip_y else o - 3
+        im.alpha_composite(c, (int(x), int(y)))
+    # Soft drop shadow around everything.
+    alpha = im.getchannel("A")
+    shadow = Image.new("RGBA", im.size, (0, 0, 0, 0))
+    shadow.putalpha(alpha.point(lambda v: int(v * 0.55)).filter(ImageFilter.GaussianBlur(5)))
+    final = Image.new("RGBA", im.size, (0, 0, 0, 0))
+    final.alpha_composite(shadow, (2, 4))
+    final.alpha_composite(im)
+    os.makedirs(out, exist_ok=True)
+    dst = os.path.join(out, "wood_frame.png")
+    final.save(dst)
+    return dst
+
+
+if __name__ == "__main__":
+    if len(sys.argv) != 3:
+        sys.exit(__doc__)
+    print(build(sys.argv[1], sys.argv[2]))

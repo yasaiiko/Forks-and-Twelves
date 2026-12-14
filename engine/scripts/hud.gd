@@ -78,6 +78,7 @@ func _ready() -> void:
 	panel.offset_left = 24
 	panel.offset_top = -196
 	panel.offset_bottom = -24
+	panel.grow_vertical = Control.GROW_DIRECTION_BEGIN  # grows upwards, never off the bottom of the screen
 	panel.add_theme_stylebox_override("panel", _frame())
 	_root.add_child(panel)
 	var box := VBoxContainer.new()
@@ -153,7 +154,8 @@ func _ready() -> void:
 	if _ds.has_art():
 		for c in [_health_label, _health_bar, _energy_bar, _wand_bar]:
 			c.visible = false
-		_vitals.offset_top = -100  # only the weapon / spell and counters lines remain
+		_vitals.offset_top = -150  # only the weapon / spell and counters lines remain (+ the wood frame)
+		_vitals.offset_bottom = -12
 
 	_rune_lock = RuneLock.new()
 	_rune_lock.title_font = title_font
@@ -261,7 +263,25 @@ func _label(text: String, font: Font, size: int) -> Label:
 	return l
 
 
-func _frame() -> StyleBoxFlat:
+var _wood: Texture2D = null
+
+
+## Panels share the wood-and-iron frame of the wand box (gamedata/ui/wood_frame.png, 9-slice, 44 px margins).
+func _frame() -> StyleBox:
+	if _wood == null:
+		var path := ProjectSettings.globalize_path("res://").path_join("../gamedata/ui/wood_frame.png").simplify_path()
+		if FileAccess.file_exists(path):
+			_wood = ImageTexture.create_from_image(Image.load_from_file(path))
+	if _wood:
+		var t := StyleBoxTexture.new()
+		t.texture = _wood
+		t.set_texture_margin_all(44)
+		t.set_content_margin_all(34)
+		return t
+	return _flat_frame()
+
+
+func _flat_frame() -> StyleBoxFlat:
 	var s := StyleBoxFlat.new()
 	s.bg_color = Color(0.06, 0.045, 0.03, 0.82)
 	s.border_color = BRONZE

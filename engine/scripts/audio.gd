@@ -43,8 +43,15 @@ func _setup_buses() -> void:
 			var i := AudioServer.bus_count - 1
 			AudioServer.set_bus_name(i, bus_name)
 			AudioServer.set_bus_send(i, "Master")
-	AudioServer.set_bus_volume_db(AudioServer.get_bus_index("Music"), -4.0)
-	AudioServer.set_bus_volume_db(AudioServer.get_bus_index("Ambient"), -8.0)
+	AudioServer.set_bus_volume_db(AudioServer.get_bus_index("Music"), -6.0)
+	AudioServer.set_bus_volume_db(AudioServer.get_bus_index("Ambient"), -10.0)
+	AudioServer.set_bus_volume_db(AudioServer.get_bus_index("SFX"), -4.0)
+	# The DS samples are mastered at full scale; several at once must not clip the output.
+	if AudioServer.get_bus_effect_count(0) == 0:
+		var limiter := AudioEffectHardLimiter.new()
+		limiter.ceiling_db = -1.0
+		limiter.pre_gain_db = -2.0
+		AudioServer.add_bus_effect(0, limiter)
 	if remaster:
 		var sfx := AudioServer.get_bus_index("SFX")
 		if AudioServer.get_bus_effect_count(sfx) == 0:
@@ -119,7 +126,10 @@ func _spawn(s: AudioStream, at, db: float, pitch: float) -> void:
 		p.bus = "SFX"
 		p.volume_db = db
 		p.pitch_scale = pitch
-		p.unit_size = 4.0
+		# Never louder than the 2D sound: at 1 tile it plays at full level, then fades with distance. (A larger
+		# unit size boosted adjacent sounds by up to +12 dB and the mix clipped: the crackling.)
+		p.unit_size = 1.2
+		p.max_db = 0.0
 		p.max_distance = 40.0
 		p.attenuation_filter_cutoff_hz = 6000.0
 		p.position = at

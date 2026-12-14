@@ -74,7 +74,7 @@ def denoise(x, fs=TARGET_RATE):
     f, t, Zxx = signal.stft(x, fs=fs, nperseg=2048)
     M = np.abs(Zxx)
     noise_floor = np.percentile(M, 10, axis=1)[:, np.newaxis]  # per frequency bin
-    gain = np.clip((M - 1.5 * noise_floor) / (M + 1e-9), 0.25, 1.0)
+    gain = np.clip((M - 1.2 * noise_floor) / (M + 1e-9), 0.4, 1.0)  # gentle: hard gating warbles
     gain = ndimage.uniform_filter1d(gain, size=5, axis=1)
     _, x_denoised = signal.istft(Zxx * gain, fs=fs, nperseg=2048)
     out = np.zeros(len(x))
@@ -95,6 +95,8 @@ def loudness(x, kind):
     if rms < 1e-6:
         return x
     scale = 10**(target / 20) / rms
+    peak = np.max(np.abs(x))
+    scale = min(scale, 0.8 / peak)  # never drive the limiter: saturation on transients sounds like crackling
     x_scaled = x * scale
     
     y = 0.891 * np.tanh(x_scaled / 0.891)
@@ -143,7 +145,6 @@ def sweeten(x, category, seed=0):
         f0 = rng.uniform(55, 70)
         punch = np.sin(2 * np.pi * (f0 * t - 30 * t * t)) * np.exp(-t * 16)
         layer[start:] = punch * 0.6 * peak
-        x = np.tanh(1.4 * x / peak) * peak / np.tanh(1.4)
     elif category == 'swing':
         dur = min(n - start, int(0.32 * TARGET_RATE))
         noise = rng.standard_normal(dur)
@@ -220,7 +221,7 @@ def remaster_one(entry, sounds_dir, category=None):
     x = resample(x, rate)
     
     if entry['kind'] == 'sfx':
-        amount = 0.18
+        amount = 0.0  # exciting 11 kHz effects mostly amplified ADPCM grain (a sandy sound)
     elif entry['kind'] == 'music':
         amount = 0.12
     else:

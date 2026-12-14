@@ -64,6 +64,7 @@ python tools/sounds.py gamedata/data/sounds gamedata/sounds   # extract the 292 
 python tools/sound_map.py gamedata                            # which sound the original plays for what
 python tools/audio_remaster.py gamedata/sounds                # 48 kHz remastered, sweetened audio
 python tools/foley.py gamedata/sounds/foley                   # effects the DS never had (shield block, stone)
+python tools/ui_frame.py gamedata/levels gamedata/ui          # HUD wood-and-iron frame from the game's planks
 python tools/strings.py gamedata/data gamedata/strings.json   # texts in the 6 original languages
 ```
 
