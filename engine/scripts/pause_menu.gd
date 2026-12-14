@@ -39,7 +39,7 @@ func _ready() -> void:
 	var title := Label.new()
 	_title = title
 	title.text = UiText.t("paused")
-	title.add_theme_font_override("font", load("res://fonts/Cinzel.ttf"))
+	title.add_theme_font_override("font", load("res://fonts/fell_title.tres"))
 	title.add_theme_font_size_override("font_size", 44)
 	title.add_theme_color_override("font_color", Color(0.98, 0.82, 0.45))
 	title.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
@@ -59,7 +59,7 @@ func _add(text: String, cb: Callable) -> void:
 	var b := Button.new()
 	b.text = text
 	b.custom_minimum_size = Vector2(380, 48)
-	b.add_theme_font_override("font", load("res://fonts/AlegreyaSans-Bold.ttf"))
+	b.add_theme_font_override("font", load("res://fonts/fell_bold.tres"))
 	b.add_theme_font_size_override("font_size", 24)
 	# Words on the wood, like the main menu: no grey Godot buttons. Gold when hovered or focused.
 	var none := StyleBoxEmpty.new()

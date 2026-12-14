@@ -1,14 +1,15 @@
 class_name Hud
 extends CanvasLayer
 ## Single-screen HUD: bronze-framed vitals, compass, fading combat log and banners.
-## Fonts: Cinzel (titles) and Alegreya Sans (text), both SIL Open Font License (engine/fonts).
+## Font: IM Fell English (SIL Open Font License, engine/fonts), the Fell types of 17th-century Oxford printing,
+## for every text: fell_title.tres (spaced, heavier ink) for titles, fell_bold.tres for emphasis.
 
 const BRONZE := Color(0.72, 0.55, 0.28)
 const PARCHMENT := Color(0.96, 0.9, 0.76)
 
-var title_font: FontFile
-var text_font: FontFile
-var bold_font: FontFile
+var title_font: Font
+var text_font: Font
+var bold_font: Font
 
 var _root: Control
 var _health_bar: ProgressBar
@@ -33,7 +34,7 @@ var _ds: DsHud
 var _vitals: PanelContainer
 ## "Level N · XP a/b", set by Game before update_stats.
 var progress_text := ""
-var dialog_font: FontFile
+var dialog_font: Font
 ## Returns {"name", "ratio"} for the monster in front, or {} (set by main to Game.target_info).
 var target_provider: Callable
 var _dialog_text: RichTextLabel
@@ -44,9 +45,9 @@ var _inventory_text: Label
 
 
 func _ready() -> void:
-	title_font = load("res://fonts/Cinzel.ttf")
-	text_font = load("res://fonts/AlegreyaSans-Regular.ttf")
-	bold_font = load("res://fonts/AlegreyaSans-Bold.ttf")
+	title_font = load("res://fonts/fell_title.tres")
+	text_font = load("res://fonts/IMFellEnglish-Regular.ttf")
+	bold_font = load("res://fonts/fell_bold.tres")
 	# Menus and labels use the dialog font (IM Fell English), as the story text does.
 	dialog_font = load("res://fonts/IMFellEnglish-Regular.ttf")
 	text_font = dialog_font
@@ -57,7 +58,7 @@ func _ready() -> void:
 	theme.default_font = text_font
 	theme.default_font_size = 20
 	theme.set_color("font_color", "Label", PARCHMENT)
-	theme.set_color("font_shadow_color", "Label", Color(0, 0, 0, 0.85))
+	theme.set_color("font_shadow_color", "Label", Color(0.1, 0.05, 0.02, 0.85))
 	theme.set_constant("shadow_offset_x", "Label", 2)
 	theme.set_constant("shadow_offset_y", "Label", 2)
 	_root.theme = theme

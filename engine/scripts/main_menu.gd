@@ -24,8 +24,8 @@ var _page_box: PanelContainer
 var _page_text: RichTextLabel
 var _labels: Array[Label] = []
 var _heading: Array[Control] = []  # title and subtitle, hidden behind text pages
-var _title_font: Font = load("res://fonts/Cinzel.ttf")
-var _menu_font: Font = load("res://fonts/AlegreyaSans-Bold.ttf")
+var _title_font: Font = load("res://fonts/fell_title.tres")
+var _menu_font: Font = load("res://fonts/fell_bold.tres")
 var _text_font: Font = load("res://fonts/IMFellEnglish-Regular.ttf")
 
 
@@ -247,7 +247,7 @@ func _make_label(text: String, font: Font, size: int, color: Color) -> Label:
 	l.add_theme_font_override("font", font)
 	l.add_theme_font_size_override("font_size", size)
 	l.add_theme_color_override("font_color", color)
-	l.add_theme_color_override("font_shadow_color", Color(0, 0, 0, 0.85))
+	l.add_theme_color_override("font_shadow_color", Color(0.1, 0.05, 0.02, 0.9))
 	l.add_theme_constant_override("shadow_offset_x", 3)
 	l.add_theme_constant_override("shadow_offset_y", 3)
 	l.mouse_filter = Control.MOUSE_FILTER_IGNORE

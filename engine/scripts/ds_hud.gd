@@ -60,7 +60,7 @@ func _process(delta: float) -> void:
 
 func _text(font: Font, pos: Vector2, text: String, size: int, color: Color, width: float = -1.0,
 		align := HORIZONTAL_ALIGNMENT_CENTER) -> void:
-	draw_string_outline(font, pos, text, align, width, size, 6, Color(0, 0, 0, 0.9))
+	draw_string_outline(font, pos, text, align, width, size, 6, Color(0.1, 0.05, 0.02, 0.9))  # brown ink, not black
 	draw_string(font, pos, text, align, width, size, color)
 
 

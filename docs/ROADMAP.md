@@ -125,7 +125,7 @@ All numbers come from the ARM9 code / entity data, not from guesses.
 | 7.1 | Single-screen HUD | Bronze-framed vitals, compass, fading log, banners, vignette ✅; quick slots ⏳ | Playable at 16:9 and 21:9 without overlap | 🚧 |
 | 7.2 | Menus | Main menu (`map_menu` 3D background), pause, options, inventory, stats | Every menu reachable with keyboard, mouse and gamepad | ⏳ |
 | 7.3 | Touch-screen replacements | Mouse look-to-select, click-to-attack, minimap | All touch-only actions possible with pad | ⏳ |
-| 7.4 | Localization + typography | Cinzel / Alegreya Sans (OFL) ✅; game texts in 6 languages, OS language by default, pause-menu switch, HUD/title/pause labels from the game's own tables ✅ | Screens fit in German (longest strings) | 🚧 |
+| 7.4 | Localization + typography | IM Fell English everywhere (OFL, old-print look) ✅; game texts in 6 languages, OS language by default, pause-menu switch, HUD/title/pause labels from the game's own tables ✅ | Screens fit in German (longest strings) | 🚧 |
 
 ## Phase 8 — Remaster options ⏳
 

@@ -1019,7 +1019,7 @@ func gain_xp(amount: int) -> void:
 func _damage_number(at: Vector3, amount: int, color := Color(1.0, 0.85, 0.3)) -> void:
 	var l := Label3D.new()
 	l.text = str(amount)
-	l.font = load("res://fonts/Cinzel.ttf")
+	l.font = load("res://fonts/fell_title.tres")
 	l.font_size = 64
 	l.outline_size = 12
 	l.modulate = color
