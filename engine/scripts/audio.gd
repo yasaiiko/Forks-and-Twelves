@@ -57,10 +57,11 @@ func _setup_buses() -> void:
 		var sfx := AudioServer.get_bus_index("SFX")
 		if AudioServer.get_bus_effect_count(sfx) == 0:
 			var reverb := AudioEffectReverb.new()
-			reverb.room_size = 0.65
-			reverb.damping = 0.55
-			reverb.wet = 0.22
-			reverb.dry = 0.9
+			# A hint of stone, not an echo (the playtest found 0.65 room / 22 % wet too much).
+			reverb.room_size = 0.4
+			reverb.damping = 0.7
+			reverb.wet = 0.09
+			reverb.dry = 1.0
 			AudioServer.add_bus_effect(sfx, reverb)
 
 
