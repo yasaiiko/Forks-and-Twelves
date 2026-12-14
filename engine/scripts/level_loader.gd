@@ -72,6 +72,7 @@ func load_level(levels_dir: String, map_name: String) -> Node3D:
 	mi.mesh = mesh
 	root.add_child(mi)
 	root.add_child(_build_things(dir, scale))
+	_soften_clusters()
 	root.add_child(_build_doors(dir, scale))
 	return root
 
@@ -175,6 +176,19 @@ func _prop_mesh(dir: String, m: Dictionary, scale: float) -> ArrayMesh:
 	return mesh
 
 
+## Torches set close together (three round Gaya's nest) add up until the walls burn white: each light loses
+## energy for every other light within a few tiles.
+func _soften_clusters() -> void:
+	for l in lights:
+		var near := 0
+		for o in lights:
+			if o != l and o.position.distance_to(l.position) < 2.5:
+				near += 1
+		if near > 0:
+			l.light_energy /= 1.0 + 0.45 * near
+			l.set_meta("base_energy", l.light_energy)
+
+
 func _build_things(dir: String, scale: float) -> Node3D:
 	var layer := Node3D.new()
 	layer.name = "Things"
@@ -194,6 +208,10 @@ func _build_things(dir: String, scale: float) -> Node3D:
 		var base_pos := Vector3(float(t["x"]) * scale, g.floor_at(cell0), float(t["y"]) * scale)
 		# Decorations carry a height (wall and ceiling mounted things).
 		var lift := float(t.get("z", 0)) * scale
+		# Loot and breakables (coins, bags, chests) carry an absolute height where 64 is the base floor: they rest
+		# on the floor or on a pile, never a tile up in the air. Hung and wall-mounted decorations keep z as a lift.
+		if t.has("z") and str(t.get("kind", "")) in ["item", "breakable"]:
+			lift = max(0.0, (float(t["z"]) - 64.0) * scale - g.floor_at(cell0))
 		if remaster and LIGHTS.has(str(t.get("name", ""))):
 			var spec: Array = LIGHTS[str(t["name"])]
 			var light := OmniLight3D.new()
@@ -293,7 +311,12 @@ func _build_things(dir: String, scale: float) -> Node3D:
 					else BaseMaterial3D.TEXTURE_FILTER_NEAREST
 		sp.name = "%s_%d" % [str(t.get("name", "thing")).replace(" ", "_"), sprite_count]
 		var cell := Vector2i(int(t["y"]) / 64, int(t["x"]) / 64)
-		sp.position = Vector3(float(t["x"]) * scale, g.floor_at(cell) + lift, float(t["y"]) * scale)
+		# A sprite's z is an absolute height where 64 is the base floor (a chest at z 0 stands on a floor at -64;
+		# a chest at z 64 on a floor at 0 stands on it). Never below the floor it stands on.
+		var y: float = g.floor_at(cell)
+		if t.has("z"):
+			y = max(y, (float(t["z"]) - 64.0) * scale)
+		sp.position = Vector3(float(t["x"]) * scale, y, float(t["y"]) * scale)
 		sp.set_meta("kind", t.get("kind", ""))
 		sp.set_meta("idle_frames", 2 if t.get("kind", "") in ["monster", "npc"] else int(info["frames"]))
 		layer.add_child(sp)

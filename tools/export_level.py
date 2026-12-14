@@ -2,6 +2,7 @@
 
 Usage:  python tools/export_level.py <gamedata/data> <map_name> <out_dir>
         python tools/export_level.py gamedata/data all gamedata/levels
+        python tools/export_level.py --composites gamedata/data gamedata/levels/map_hub   (rebuild Gaya only)
 
 Writes <out_dir>/<map_name>/:
     level.json   materials, mesh surfaces and the 32x32 tile grid
@@ -317,6 +318,79 @@ def export_sprites(bank, tile_ids, out):
     return info
 
 
+# Gaya, the dragon of the hub, is not one picture: her shader (185) draws its frames as separate pieces (tail,
+# two wings, body) plus the head of shader 186 (front, profile, roaring), each with its own offset and a slow
+# sway (ARM9 0x0204338C loads 184/186/232 with her). The bytecode offsets are not fully decoded, so the pieces
+# are laid out here by eye: (shader, frame, x right, y up, mirrored), bottom-centered on the body.
+GAYA_PARTS = [(185, 1, -44, 48, False), (185, 2, 50, 50, True), (185, 0, -92, 0, False), (185, 3, 0, 0, False),
+              (186, 0, 16, 70, False)]
+GAYA_SWAY = [(0, 0), (4, 1)]  # per idle frame: wings lift, head bobs (pixels)
+
+
+def composite_sprites(bank, out, info):
+    """Replaces sprite_185.png by the whole dragon, two breathing frames. Updates info[185]."""
+    from PIL import Image, ImageOps
+
+    if 185 not in info or 186 not in bank.shaders:
+        return
+    def frames(t):
+        return [bank.image(f.texture, f.palette, True, pad=False).convert("RGBA")
+                for f in sorted(bank.shaders[t], key=lambda f: f.frame)]
+    pieces = {185: frames(185), 186: frames(186)}
+    W, H = 400, 300
+    shots = []
+    for wing, head in GAYA_SWAY:
+        c = Image.new("RGBA", (W, H), (0, 0, 0, 0))
+        for t, k, x, y, flip in GAYA_PARTS:
+            im = pieces[t][k]
+            if flip:
+                im = ImageOps.mirror(im)
+            dy = wing if k in (1, 2) and t == 185 else head if t == 186 else 0
+            c.alpha_composite(im, (W // 2 + x - im.width // 2, H - (y + dy) - im.height))
+        shots.append(c)
+    box = None
+    for c in shots:
+        b = c.getbbox()
+        box = b if box is None else (min(box[0], b[0]), min(box[1], b[1]), max(box[2], b[2]), max(box[3], b[3]))
+    half = max(W // 2 - box[0], box[2] - W // 2)  # symmetric about the body, so it stands where Gaya stands
+    crop = (W // 2 - half, box[1], W // 2 + half, H)
+    shots = [c.crop(crop) for c in shots]
+    fw, fh = shots[0].size
+    strip = Image.new("RGBA", (fw * len(shots), fh), (0, 0, 0, 0))
+    for i, c in enumerate(shots):
+        strip.paste(c, (i * fw, 0))
+    strip.save(os.path.join(out, "sprite_185.png"))
+    info[185] = {"texture": "sprite_185.png", "frames": len(shots), "frame_w": fw, "frame_h": fh}
+    # Her three heads (front, profile, roaring) for the store's portrait: gamedata/ui/gaya_head.png (+ _hd).
+    ui = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(out))), "ui")
+    if os.path.isdir(ui):
+        heads = Image.new("RGBA", (96 * 3, 96), (0, 0, 0, 0))
+        for i, im in enumerate(pieces[186]):
+            heads.paste(im, (i * 96 + (96 - im.width) // 2, 96 - im.height))
+        heads.save(os.path.join(ui, "gaya_head.png"))
+        try:
+            import viewmodels
+            hd = viewmodels.upscale_hd(heads, ui, "gaya_head")
+            if hd is not None:
+                hd.save(os.path.join(ui, "gaya_head_hd.png"))
+        except Exception as e:  # the HD copy is optional (needs realesrgan)
+            print("gaya_head HD skipped:", e)
+
+
+def recomposite(data_root, level_dir):
+    """Rebuilds the composite sprites of an exported level and updates its level.json."""
+    bank = textures.TextureBank(data_root)
+    path = os.path.join(level_dir, "level.json")
+    level = json.load(open(path, encoding="utf-8"))
+    info = {int(t["type"]): t["sprite"] for t in level["things"] if t.get("sprite")}
+    composite_sprites(bank, level_dir, info)
+    for t in level["things"]:
+        if t.get("sprite") and int(t["type"]) in info:
+            t["sprite"] = info[int(t["type"])]
+    with open(path, "w", encoding="utf-8") as f:
+        json.dump(level, f, separators=(",", ":"))
+
+
 def prop_parts(bank, tile_id):
     """Model parts of a non-sprite thing, from its shader bytecode: 0x16 <a> 00 <alpha> <alpha> 00 sets the
     polygon alpha (0x1F opaque; glass uses 0x10), 0x17 <u16 shader> selects the texture, 0x1C <model> draws a
@@ -508,6 +582,7 @@ def export(data_root, name, out_root, bank=None, entities=None):
 
     things = read_things(bsp)
     sprites = export_sprites(bank, {t["type"] for t in things}, out)
+    composite_sprites(bank, out, sprites)
     for t in things:
         t.update(entities.get(t["type"], {}))
         t["sprite"] = sprites.get(t["type"])
@@ -570,6 +645,9 @@ def export(data_root, name, out_root, bank=None, entities=None):
 
 
 def main():
+    if len(sys.argv) == 4 and sys.argv[1] == "--composites":
+        recomposite(sys.argv[2], sys.argv[3])
+        return
     if len(sys.argv) == 4 and sys.argv[1] == "--panels":
         add_panels(sys.argv[2], sys.argv[3])
         return

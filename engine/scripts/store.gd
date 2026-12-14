@@ -3,7 +3,9 @@ extends Control
 ## Gaya's store (EV_OPENSTORE): barter as in the original menus ("Asking: N", "Offer: N", "# = Make Offer",
 ## "* = Clear/Cancel", "Your offer was accepted! / rejected."). Gaya's mood (0-255, EV_SETDRAGONMOOD) sets her
 ## asking price and how low she will go; a generous offer pleases her, a stingy one angers her.
-## Up/down: item · left/right: offer -/+ 1 (hold Shift: 10) · Enter: make offer · Esc / Backspace: leave.
+## Drawn like the tool belt: a wooden board with Gaya's head in a medallion (it turns, pleased, or roars at a
+## stingy offer), her mood and your purse on the left, the wares on a parchment page and the haggling sheet on
+## the right. Mouse (click, wheel), keyboard (arrows, Shift x10, Enter, Esc) and gamepad (d-pad, A, B).
 ## Goods and prices are provisional: the original list is not located yet.
 
 signal closed
@@ -12,6 +14,15 @@ signal closed
 const GOODS := [["Crossbow Bolts", 30, 10], ["Gaya's Breath", 60, 5], ["Health Potion", 40, 1],
 	["Lg. Health Potion", 75, 1], ["Armor Kit", 60, 1], ["Dwarven Ale", 25, 1], ["Potion of Strength", 50, 1],
 	["Potion of Defense", 50, 1], ["Potion of Remedy", 45, 1], ["Potion of Avoidance", 70, 1]]
+const ICONS := {"Crossbow Bolts": "icon_crossbow", "Gaya's Breath": "spell_fire", "Health Potion": "icon_potion",
+	"Lg. Health Potion": "icon_large_potion", "Armor Kit": "shield"}
+const INK := Color(0.17, 0.1, 0.05)
+const RUBRIC := Color(0.5, 0.1, 0.05)
+const GOLD := Color(0.98, 0.82, 0.45)
+const PALE := Color(0.93, 0.87, 0.74)
+const FACE_FRONT := 0
+const FACE_PLEASED := 1  # profile: she turns her head, satisfied
+const FACE_ROAR := 2
 
 var title_font: Font
 var text_font: Font
@@ -19,12 +30,18 @@ var row := 0
 var offer := 0
 var _game
 var _note := ""
-var _gold := Color(0.95, 0.8, 0.45)
+var _face := FACE_FRONT
+var _face_time := 0.0
+var _hover_row := -1
+var _hover := ""  # "less", "more", "offer"
+var _tex := {}
+var _styles := {}
 
 
 func _ready() -> void:
 	visible = false
 	mouse_filter = Control.MOUSE_FILTER_STOP
+	set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 
 
 func open(game) -> void:
@@ -32,7 +49,8 @@ func open(game) -> void:
 	row = 0
 	visible = true
 	_note = UiText.msg("store_hint")
-	offer = asking()
+	_face = FACE_FRONT
+	offer = min(asking(), _game.gold)
 	queue_redraw()
 
 
@@ -41,9 +59,17 @@ func close() -> void:
 	closed.emit()
 
 
-## Gaya's asking price for the selected item: up to 50 % dearer when she is cross.
-func asking() -> int:
-	var base: int = int(GOODS[row][1])
+func _process(delta: float) -> void:
+	if visible and _face_time > 0.0:
+		_face_time -= delta
+		if _face_time <= 0.0:
+			_face = FACE_FRONT
+			queue_redraw()
+
+
+## Gaya's asking price for an item: up to 50 % dearer when she is cross.
+func asking(i: int = -1) -> int:
+	var base: int = int(GOODS[row if i < 0 else i][1])
 	var mood: float = float(_game.dragon_mood) / 255.0 if _game else 0.5
 	return int(round(base * (1.5 - 0.5 * mood)))
 
@@ -54,9 +80,14 @@ func lowest() -> int:
 	return int(round(asking() * (0.95 - 0.25 * mood)))
 
 
+## Menu strings from the ROM carry line breaks, some written as a literal backslash-n.
+static func _flat(text: String) -> String:
+	return text.replace("\\n", " ").replace("\n", " ").strip_edges()
+
+
 func _make_offer() -> void:
 	if offer > _game.gold:
-		_note = UiText.menu(133).replace("\n", " ")
+		_note = _flat(UiText.menu(133))
 		return
 	var ask := asking()
 	if offer >= lowest():
@@ -64,91 +95,343 @@ func _make_offer() -> void:
 		_game.gold -= offer
 		_game.buy(str(item[0]), int(item[2]))
 		_game.dragon_mood = clampi(_game.dragon_mood + int(40.0 * (offer - lowest()) / max(1, ask)) + 4, 0, 255)
-		_note = "%s %s" % [UiText.menu(134).replace("\n", " ").strip_edges(), UiText.menu(135)]
+		_note = "%s %s" % [_flat(UiText.menu(134)), _flat(UiText.menu(135))]
+		_set_face(FACE_PLEASED)
+		_ui("buy")
 	else:
 		_game.dragon_mood = clampi(_game.dragon_mood - 25, 0, 255)
-		_note = "%s %s" % [UiText.menu(134).replace("\n", " ").strip_edges(), UiText.menu(136)]
+		_note = "%s %s" % [_flat(UiText.menu(134)), _flat(UiText.menu(136))]
+		_set_face(FACE_ROAR)
+		_ui("refuse")
 	offer = min(asking(), _game.gold)
+
+
+func _set_face(face: int) -> void:
+	_face = face
+	_face_time = 2.5
+
+
+func _ui(role: String) -> void:
+	var audio = get_tree().current_scene.get_node_or_null("Audio") if get_tree() and get_tree().current_scene else null
+	if audio and audio.has_method("play"):
+		audio.play({"buy": "gold", "refuse": "dialog_npc", "move": "ui_move"}.get(role, "ui_move"))
+
+
+func _select(i: int) -> void:
+	row = posmod(i, GOODS.size())
+	offer = min(asking(), _game.gold)
+	_ui("move")
+
+
+func _change_offer(by: int) -> void:
+	offer = clampi(offer + by, 0, _game.gold)
 
 
 func _input(event: InputEvent) -> void:
 	if not visible:
 		return
 	get_viewport().set_input_as_handled()
-	if not (event is InputEventKey and event.pressed and not event.echo) and not (event is InputEventMouseButton and event.pressed):
+	if event is InputEventMouseMotion:
+		_hover_mouse(event.position)
 		return
-	if event is InputEventMouseButton:
-		if event.button_index == MOUSE_BUTTON_WHEEL_UP:
-			offer = min(offer + 1, _game.gold)
-		elif event.button_index == MOUSE_BUTTON_WHEEL_DOWN:
-			offer = max(0, offer - 1)
+	if event is InputEventMouseButton and event.pressed:
+		match event.button_index:
+			MOUSE_BUTTON_WHEEL_UP:
+				_change_offer(1)
+			MOUSE_BUTTON_WHEEL_DOWN:
+				_change_offer(-1)
+			MOUSE_BUTTON_LEFT:
+				_click(event.position)
+			MOUSE_BUTTON_RIGHT:
+				close()
 		queue_redraw()
+		return
+	if event is InputEventJoypadButton and event.pressed:
+		match event.button_index:
+			JOY_BUTTON_DPAD_UP:
+				_select(row - 1)
+			JOY_BUTTON_DPAD_DOWN:
+				_select(row + 1)
+			JOY_BUTTON_DPAD_LEFT:
+				_change_offer(-1)
+			JOY_BUTTON_DPAD_RIGHT:
+				_change_offer(1)
+			JOY_BUTTON_LEFT_SHOULDER:
+				_change_offer(-10)
+			JOY_BUTTON_RIGHT_SHOULDER:
+				_change_offer(10)
+			JOY_BUTTON_A:
+				_make_offer()
+			JOY_BUTTON_B, JOY_BUTTON_START:
+				close()
+		queue_redraw()
+		return
+	if not (event is InputEventKey and event.pressed and not event.echo):
 		return
 	var step := 10 if event.shift_pressed else 1
 	match event.keycode:
 		KEY_ESCAPE, KEY_BACKSPACE, KEY_I, KEY_TAB:
 			close()
 		KEY_UP, KEY_W:
-			row = (row + GOODS.size() - 1) % GOODS.size()
-			offer = min(asking(), _game.gold)
+			_select(row - 1)
 		KEY_DOWN, KEY_S:
-			row = (row + 1) % GOODS.size()
-			offer = min(asking(), _game.gold)
+			_select(row + 1)
 		KEY_LEFT, KEY_A:
-			offer = max(0, offer - step)
+			_change_offer(-step)
 		KEY_RIGHT, KEY_D:
-			offer = min(offer + step, _game.gold)
+			_change_offer(step)
 		KEY_ENTER, KEY_KP_ENTER, KEY_SPACE:
 			_make_offer()
 	queue_redraw()
 
 
+func _hover_mouse(pos: Vector2) -> void:
+	var was := [_hover_row, _hover]
+	_hover_row = -1
+	_hover = ""
+	for i in GOODS.size():
+		if _row_rect(i).has_point(pos):
+			_hover_row = i
+	for k in ["less", "more", "offer"]:
+		if _button(k).has_point(pos):
+			_hover = k
+	if was != [_hover_row, _hover]:
+		queue_redraw()
+
+
+func _click(pos: Vector2) -> void:
+	for i in GOODS.size():
+		if _row_rect(i).has_point(pos):
+			_select(i)
+			return
+	if _button("less").has_point(pos):
+		_change_offer(-10 if Input.is_key_pressed(KEY_SHIFT) else -1)
+	elif _button("more").has_point(pos):
+		_change_offer(10 if Input.is_key_pressed(KEY_SHIFT) else 1)
+	elif _button("offer").has_point(pos):
+		_make_offer()
+
+
+# --- layout -------------------------------------------------------------------------------------------------
+
+func _u() -> float:
+	return get_viewport_rect().size.y / 720.0
+
+
+func _board() -> Rect2:
+	var s := Vector2(1040, 600) * _u()
+	return Rect2((get_viewport_rect().size - s) / 2.0, s)
+
+
+func _list_page() -> Rect2:
+	return Rect2(_board().position + Vector2(270, 84) * _u(), Vector2(380, 440) * _u())
+
+
+func _row_rect(i: int) -> Rect2:
+	var p := _list_page()
+	var u := _u()
+	return Rect2(p.position + Vector2(30, 58 + i * 36) * u, Vector2(p.size.x - 60 * u, 34 * u))
+
+
+func _sheet_page() -> Rect2:
+	return Rect2(_board().position + Vector2(662, 84) * _u(), Vector2(336, 440) * _u())
+
+
+func _button(which: String) -> Rect2:
+	var p := _sheet_page()
+	var u := _u()
+	match which:
+		"less":
+			return Rect2(Vector2(p.position.x + 40 * u, p.end.y - 150 * u), Vector2(52, 44) * u)
+		"more":
+			return Rect2(Vector2(p.end.x - 92 * u, p.end.y - 150 * u), Vector2(52, 44) * u)
+		_:
+			return Rect2(Vector2(p.get_center().x - 100 * u, p.end.y - 92 * u), Vector2(200, 52) * u)
+
+
+# --- art ----------------------------------------------------------------------------------------------------
+
+func _t(name: String) -> Texture2D:
+	if _tex.has(name):
+		return _tex[name]
+	var dir := ProjectSettings.globalize_path("res://").path_join("../gamedata/ui").simplify_path()
+	var tex: Texture2D = null
+	for file in [name + "_hd.png", name + ".png"]:
+		var path: String = dir.path_join(file)
+		if FileAccess.file_exists(path):
+			var img := Image.load_from_file(path)
+			img.generate_mipmaps()
+			tex = ImageTexture.create_from_image(img)
+			break
+	_tex[name] = tex
+	return tex
+
+
+## 9-slice frames from tools/ui_frame.py; `tile` repeats the middle instead of stretching it.
+func _style(file: String, margin: Vector4, tile: bool) -> StyleBox:
+	if _styles.has(file):
+		return _styles[file]
+	var tex := _t(file)
+	var sb: StyleBox
+	if tex == null:
+		var f := StyleBoxFlat.new()
+		f.bg_color = Color(0.1, 0.07, 0.05, 0.95)
+		sb = f
+	else:
+		var t := StyleBoxTexture.new()
+		t.texture = tex
+		t.texture_margin_left = margin.x
+		t.texture_margin_top = margin.y
+		t.texture_margin_right = margin.z
+		t.texture_margin_bottom = margin.w
+		if tile:
+			t.axis_stretch_horizontal = StyleBoxTexture.AXIS_STRETCH_MODE_TILE_FIT
+			t.axis_stretch_vertical = StyleBoxTexture.AXIS_STRETCH_MODE_TILE_FIT
+		sb = t
+	_styles[file] = sb
+	return sb
+
+
+func _wood() -> StyleBox:
+	return _style("wood_bar", Vector4(28, 16, 28, 16), true)
+
+
+func _parchment() -> StyleBox:
+	return _style("parchment", Vector4(48, 48, 48, 48), true)
+
+
+func _draw_icon(item: String, box: Rect2) -> void:
+	var tex := _t(ICONS.get(item, "icon_potion"))
+	if tex == null:
+		return
+	var tint: Color = ToolBelt.TINTS.get(item, Color.WHITE)
+	var s := minf(box.size.x / tex.get_width(), box.size.y / tex.get_height())
+	var size := Vector2(tex.get_width(), tex.get_height()) * s
+	draw_texture_rect(tex, Rect2(box.get_center() - size / 2.0, size), false, tint)
+
+
+## Gaya's head in the medallion: front, profile (pleased) or roaring; she roars too when very cross.
+func _draw_head(center: Vector2, radius: float) -> void:
+	var tex := _t("gaya_head")
+	if tex == null:
+		return
+	var face := _face
+	if face == FACE_FRONT and _game.dragon_mood < 50:
+		face = FACE_ROAR
+	var fw := tex.get_width() / 3.0
+	var src := Rect2(face * fw, 0, fw, tex.get_height())
+	var size := Vector2(radius, radius) * 1.85
+	var breathe := sin(Time.get_ticks_msec() / 600.0) * radius * 0.015
+	draw_texture_rect_region(tex, Rect2(center - size / 2.0 + Vector2(0, breathe), size), src)
+
+
+func _ink_text(font: Font, r: Rect2, text: String, size: int, color: Color, centred: bool) -> void:
+	var y := r.position.y + (r.size.y + size * 0.7) / 2.0
+	var align := HORIZONTAL_ALIGNMENT_CENTER if centred else HORIZONTAL_ALIGNMENT_LEFT
+	if color.v > 0.5:
+		draw_string_outline(font, Vector2(r.position.x, y), text, align, r.size.x, size, 4, Color(0.08, 0.04, 0.02, 0.9))
+	draw_string(font, Vector2(r.position.x, y), text, align, r.size.x, size, color)
+
+
 func _draw() -> void:
 	if not visible or _game == null:
 		return
-	var u := get_viewport_rect().size.y / 720.0
+	var u := _u()
+	var view := get_viewport_rect().size
 	var tf: Font = title_font if title_font else ThemeDB.fallback_font
-	var f: Font = text_font if text_font else ThemeDB.fallback_font
-	draw_rect(Rect2(Vector2.ZERO, get_viewport_rect().size), Color(0, 0, 0, 0.5))
-	var s := Vector2(820, 560) * u
-	var p := Rect2((get_viewport_rect().size - s) / 2.0, s)
-	for i in 20:
-		var t := float(i) / 20.0
-		draw_rect(Rect2(p.position + Vector2(0, p.size.y * t), Vector2(p.size.x, p.size.y / 20.0 + 1)),
-				Color(0.24, 0.15, 0.08).lerp(Color(0.12, 0.07, 0.04), t))
-	draw_rect(p, Color(0.55, 0.4, 0.2), false, 3.0 * u)
-	draw_rect(p.grow(-10 * u), Color(0.82, 0.68, 0.42, 0.5), false, 1.5 * u)
-	draw_string(tf, p.position + Vector2(0, 44 * u), "Gaya", HORIZONTAL_ALIGNMENT_CENTER, p.size.x, int(28 * u), _gold)
-	var mood_text: String = UiText.code(163, "Mood: ").strip_edges()
-	var m: int = _game.dragon_mood
-	var mood_color := Color(0.5, 1.0, 0.5).lerp(Color(1.0, 0.35, 0.3), 1.0 - m / 255.0)
-	draw_string(f, p.position + Vector2(30, 44) * u, "%s %d%%" % [mood_text, int(m * 100 / 255)], HORIZONTAL_ALIGNMENT_LEFT,
-			-1, int(17 * u), mood_color)
-	draw_string(f, p.position + Vector2(p.size.x - 240 * u, 44 * u), UiText.menu(231).replace("%1", str(_game.gold)),
-			HORIZONTAL_ALIGNMENT_RIGHT, 210 * u, int(17 * u), _gold)
+	var f: Font = text_font if text_font else tf
+	draw_rect(Rect2(Vector2.ZERO, view), Color(0, 0, 0, 0.62))
+	var b := _board()
+	draw_style_box(_style("wood_frame", Vector4(44, 44, 44, 44), false), b)
+	var title_r := Rect2(Vector2(b.get_center().x - 170 * u, b.position.y + 18 * u), Vector2(340, 52) * u)
+	draw_style_box(_wood(), title_r)
+	_ink_text(tf, title_r, UiText.msg("store_title"), int(26 * u), GOLD, true)
+
+	# Left: Gaya in a medallion, her mood, your purse.
+	var c := b.position + Vector2(158, 196) * u
+	var radius := 92.0 * u
+	draw_circle(c, radius + 8 * u, Color(0.3, 0.2, 0.1))
+	draw_circle(c, radius, Color(0.12, 0.05, 0.03))
+	draw_circle(c, radius * 0.8, Color(0.35, 0.08, 0.03, 0.35))
+	_draw_head(c, radius)
+	draw_arc(c, radius + 4 * u, 0, TAU, 64, Color(0.75, 0.58, 0.28), 4 * u)
+	draw_arc(c, radius + 9 * u, 0, TAU, 64, Color(0.2, 0.12, 0.06), 2 * u)
+	var m: float = float(_game.dragon_mood) / 255.0
+	var mood_r := Rect2(b.position + Vector2(48, 316) * u, Vector2(220, 18) * u)
+	_ink_text(tf, Rect2(mood_r.position - Vector2(0, 34 * u), Vector2(mood_r.size.x, 28 * u)),
+			"%s %s" % [_flat(UiText.code(163, "Mood:")), UiText.msg("mood_%d" % clampi(int(m * 4.0), 0, 3))],
+			int(18 * u), PALE, true)
+	draw_rect(mood_r.grow(3 * u), Color(0.08, 0.05, 0.03))
+	for k in 24:
+		var t := float(k) / 23.0
+		draw_rect(Rect2(mood_r.position + Vector2(mood_r.size.x * k / 24.0, 0), Vector2(mood_r.size.x / 24.0 + 1, mood_r.size.y)),
+				Color(0.75, 0.15, 0.08).lerp(Color(0.85, 0.65, 0.2), t))
+	var mx := mood_r.position.x + mood_r.size.x * m
+	draw_colored_polygon(PackedVector2Array([Vector2(mx, mood_r.end.y + 2 * u), Vector2(mx - 8 * u, mood_r.end.y + 14 * u),
+			Vector2(mx + 8 * u, mood_r.end.y + 14 * u)]), GOLD)
+	draw_rect(mood_r.grow(3 * u), Color(0.6, 0.45, 0.22), false, 2 * u)
+	var purse := Rect2(b.position + Vector2(44, 380) * u, Vector2(228, 60) * u)
+	draw_style_box(_wood(), purse)
+	var coin := purse.position + Vector2(40, 30) * u
+	draw_circle(coin, 16 * u, Color(0.85, 0.65, 0.2))
+	draw_circle(coin, 11 * u, Color(0.95, 0.8, 0.35))
+	draw_arc(coin, 16 * u, 0, TAU, 32, Color(0.45, 0.3, 0.08), 2 * u)
+	_ink_text(tf, Rect2(purse.position + Vector2(66, 0) * u, Vector2(purse.size.x - 76 * u, purse.size.y)),
+			str(_game.gold), int(26 * u), GOLD, false)
+
+	# Middle: the wares, written on parchment with her asking price.
+	var lp := _list_page()
+	draw_style_box(_parchment(), lp)
+	_ink_text(tf, Rect2(lp.position + Vector2(0, 20) * u, Vector2(lp.size.x, 34 * u)), UiText.msg("store_wares"),
+			int(22 * u), RUBRIC, true)
 	for i in GOODS.size():
 		var g: Array = GOODS[i]
-		var r := Rect2(p.position + Vector2(30, 70 + i * 36) * u, Vector2(430, 32) * u)
+		var r := _row_rect(i)
 		if i == row:
-			draw_rect(r, Color(_gold, 0.2))
-			draw_rect(r, Color(_gold, 0.7), false, 1.5 * u)
-		var label := UiText.item(str(g[0])) + (" x%d" % int(g[2]) if int(g[2]) > 1 else "")
-		draw_string(f, r.position + Vector2(10, 23) * u, label, HORIZONTAL_ALIGNMENT_LEFT, 330 * u, int(18 * u),
-				Color(1, 0.95, 0.85) if i == row else Color(0.85, 0.78, 0.68))
-	var box := Rect2(p.position + Vector2(490, 70) * u, Vector2(300, 250) * u)
-	draw_rect(box, Color(0.08, 0.05, 0.03, 0.55))
-	draw_rect(box, Color(_gold, 0.4), false, 1.0)
+			draw_rect(r, Color(0.45, 0.25, 0.1, 0.22))
+			draw_rect(Rect2(r.position, Vector2(4 * u, r.size.y)), RUBRIC)
+		elif i == _hover_row:
+			draw_rect(r, Color(0.45, 0.25, 0.1, 0.1))
+		_draw_icon(str(g[0]), Rect2(r.position + Vector2(10, 2) * u, Vector2(30, 30) * u))
+		var label := UiText.item(str(g[0])) + (" ×%d" % int(g[2]) if int(g[2]) > 1 else "")
+		draw_string(f, r.position + Vector2(50, 24) * u, label, HORIZONTAL_ALIGNMENT_LEFT, r.size.x - 120 * u,
+				int(18 * u), INK)
+		var price := asking(i)
+		draw_string(f, r.position + Vector2(r.size.x - 70 * u, 24 * u), str(price), HORIZONTAL_ALIGNMENT_RIGHT,
+				62 * u, int(17 * u), RUBRIC if price <= _game.gold else Color(INK, 0.45))
+
+	# Right: the chosen item and the haggling.
+	var sp := _sheet_page()
+	draw_style_box(_parchment(), sp)
 	var name: String = GOODS[row][0]
-	draw_string(tf, box.position + Vector2(12, 30) * u, UiText.item(name), HORIZONTAL_ALIGNMENT_LEFT, box.size.x - 24 * u,
-			int(19 * u), _gold)
-	draw_multiline_string(f, box.position + Vector2(12, 58) * u, UiText.item_desc(name), HORIZONTAL_ALIGNMENT_LEFT,
-			box.size.x - 24 * u, int(15 * u), 7, Color(0.9, 0.85, 0.76))
-	var y := box.end.y + 36 * u
-	draw_string(tf, Vector2(box.position.x, y), UiText.menu(129).replace("%1", str(asking())), HORIZONTAL_ALIGNMENT_LEFT,
-			-1, int(21 * u), Color(0.95, 0.9, 0.8))
-	draw_string(tf, Vector2(box.position.x, y + 34 * u), UiText.menu(130).replace("%1", str(offer)), HORIZONTAL_ALIGNMENT_LEFT,
-			-1, int(21 * u), _gold)
-	draw_multiline_string(f, Vector2(box.position.x, y + 66 * u), UiText.msg("store_keys"), HORIZONTAL_ALIGNMENT_LEFT,
-			box.size.x, int(14 * u), 3, Color(0.82, 0.75, 0.62))
-	draw_string(f, Vector2(p.position.x, p.end.y - 24 * u), _note, HORIZONTAL_ALIGNMENT_CENTER, p.size.x, int(18 * u),
-			Color(1.0, 0.92, 0.7))
+	var disc := Vector2(sp.get_center().x, sp.position.y + 74 * u)
+	draw_circle(disc, 38 * u, Color(0.25, 0.14, 0.07, 0.9))
+	draw_arc(disc, 38 * u, 0, TAU, 48, Color(0.6, 0.45, 0.2), 2.5 * u)
+	_draw_icon(name, Rect2(disc - Vector2(28, 28) * u, Vector2(56, 56) * u))
+	_ink_text(tf, Rect2(Vector2(sp.position.x, disc.y + 42 * u), Vector2(sp.size.x, 30 * u)), UiText.item(name),
+			int(21 * u), RUBRIC, true)
+	draw_multiline_string(f, Vector2(sp.position.x + 36 * u, disc.y + 96 * u), UiText.item_desc(name),
+			HORIZONTAL_ALIGNMENT_LEFT, sp.size.x - 72 * u, int(16 * u), 3, INK)
+	_ink_text(tf, Rect2(Vector2(sp.position.x, sp.end.y - 204 * u), Vector2(sp.size.x, 30 * u)),
+			_flat(UiText.menu(129)).replace("%1", str(asking())), int(19 * u), INK, true)
+	for k in ["less", "more"]:
+		var br := _button(k)
+		draw_style_box(_wood(), br)
+		if _hover == k:
+			draw_rect(br.grow(-6 * u), Color(GOLD, 0.18))
+		_ink_text(tf, br, "◄" if k == "less" else "►", int(20 * u), GOLD, true)
+	var offer_r := Rect2(Vector2(_button("less").end.x, _button("less").position.y),
+			Vector2(_button("more").position.x - _button("less").end.x, 44 * u))
+	_ink_text(tf, offer_r, _flat(UiText.menu(130)).replace("%1", str(offer)), int(22 * u),
+			RUBRIC if offer >= lowest() else INK, true)
+	var ob := _button("offer")
+	draw_style_box(_wood(), ob)
+	if _hover == "offer":
+		draw_rect(ob.grow(-6 * u), Color(GOLD, 0.18))
+	_ink_text(tf, ob, UiText.msg("store_offer"), int(21 * u), GOLD, true)
+
+	# Her answer and the controls.
+	_ink_text(tf, Rect2(Vector2(b.position.x, b.end.y - 70 * u), Vector2(b.size.x, 30 * u)), _note, int(19 * u),
+			PALE, true)
+	draw_string(f, Vector2(b.position.x, b.end.y - 30 * u), UiText.msg("store_keys"), HORIZONTAL_ALIGNMENT_CENTER,
+			b.size.x, int(15 * u), Color(PALE, 0.75))
