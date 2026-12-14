@@ -23,7 +23,7 @@ var _pulse := 0.0
 var _tex := {}
 
 const PIECES := ["heart_fill", "heart_outline", "shield", "wand_frame", "enemy_bar", "name_plate", "wand_box",
-		"wood_frame"]
+		"wood_frame", "ui_wand_box", "ui_enemy_box"]
 
 
 func _ready() -> void:
@@ -130,7 +130,9 @@ func _draw() -> void:
 	# Ellon, the golden wand, in a box of old dark wood with forged iron corners (tools/ui_frame.py); it glows
 	# and sways while it speaks. The energy gauge hangs below in an iron rail.
 	var frame := Rect2(Vector2(16 * u, view.y * 0.5 - 8 * u), Vector2(120, 120) * u)
-	if _tex.has("wood_frame"):
+	if _tex.has("ui_wand_box"):
+		draw_texture_rect(_tex["ui_wand_box"], frame, false)
+	elif _tex.has("wood_frame"):
 		draw_texture_rect(_tex["wood_frame"], frame, false)
 	else:
 		draw_texture_rect(_tex["wand_frame"], frame, false)
@@ -164,7 +166,10 @@ func _draw() -> void:
 	if target_name != "":
 		var w := 300.0 * u
 		var h := 12.0 * u
-		var top := 128.0 * u  # below the compass and the level name
+		var top := 150.0 * u  # below the compass and the level name
+		if _tex.has("ui_enemy_box"):
+			# The iron plate with its skull holds the name and the rail.
+			draw_texture_rect(_tex["ui_enemy_box"], Rect2(Vector2(view.x * 0.5 - 170 * u, top - 60 * u), Vector2(340, 118) * u), false)
 		_text(tf, Vector2(view.x * 0.5 - w, top), target_name, int(24 * u), Color(0.96, 0.88, 0.7), w * 2.0)
 		var bar := Rect2(Vector2(view.x * 0.5 - w * 0.5, top + 10 * u), Vector2(w, h))
 		_iron_rail(bar, clampf(target_ratio, 0.0, 1.0), u)

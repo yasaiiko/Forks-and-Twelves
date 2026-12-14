@@ -86,7 +86,7 @@ func _ready() -> void:
 	_heading.append(sub)
 
 	_panel = PanelContainer.new()
-	_panel.add_theme_stylebox_override("panel", _style("wood_frame.png", 44, Vector4(52, 40, 52, 40)))
+	_panel.add_theme_stylebox_override("panel", _style("wood_frame.png", 44, Vector4(52, 40, 52, 40), true))
 	_panel.set_anchors_preset(Control.PRESET_CENTER)
 	_panel.grow_horizontal = Control.GROW_DIRECTION_BOTH
 	_panel.grow_vertical = Control.GROW_DIRECTION_BOTH

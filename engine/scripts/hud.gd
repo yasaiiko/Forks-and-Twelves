@@ -304,6 +304,8 @@ func _frame() -> StyleBox:
 		var t := StyleBoxTexture.new()
 		t.texture = _wood
 		t.set_texture_margin_all(44)
+		t.axis_stretch_horizontal = StyleBoxTexture.AXIS_STRETCH_MODE_TILE_FIT
+		t.axis_stretch_vertical = StyleBoxTexture.AXIS_STRETCH_MODE_TILE_FIT
 		# Text clears the wood and the iron corners: wider on the sides, where the brackets are.
 		t.content_margin_left = 46
 		t.content_margin_right = 46

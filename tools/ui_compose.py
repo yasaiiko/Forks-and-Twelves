@@ -1,0 +1,76 @@
+"""Builds the framed UI pieces from the painted kit (tools/icon_sheet.py) and the background texture.
+
+The frames from the sheet are hollow; here they get the dark granular background inside, so they can be used as
+9-slice panels (wood_frame.png, wood_bar.png keep their old names: every menu and the HUD pick them up) and as
+the wand window and enemy name plate of the HUD.
+
+Usage: python tools/ui_compose.py [gamedata/ui]
+Needs: panel_bg_source.jpg (any dark texture), ui_frame.png, ui_plate_3.png, ui_wand_frame.png, ui_enemy_plate.png
+"""
+import os
+import sys
+
+import numpy as np
+from PIL import Image, ImageEnhance
+
+TILE = 256
+
+
+def seamless(src: Image.Image, size: int = TILE) -> Image.Image:
+    """A tileable square: the centre crop, blended with itself shifted by half, weighted towards the middle."""
+    w, h = src.size
+    s = min(w, h) // 2
+    im = src.crop(((w - s) // 2, (h - s) // 2, (w + s) // 2, (h + s) // 2)).convert("RGB").resize((size, size), Image.LANCZOS)
+    a = np.asarray(im).astype(np.float32)
+    b = np.roll(np.roll(a, size // 2, 0), size // 2, 1)
+    t = np.abs(np.linspace(-1, 1, size))
+    edge = np.maximum(t[None, :], t[:, None])          # 0 in the middle, 1 at the borders
+    wgt = np.clip((edge - 0.5) / 0.5, 0, 1)[..., None]  # use the shifted copy near the borders
+    out = a * (1 - wgt) + b * wgt
+    img = Image.fromarray(np.clip(out, 0, 255).astype(np.uint8))
+    return ImageEnhance.Contrast(ImageEnhance.Brightness(img).enhance(1.25)).enhance(1.5)
+
+
+def tiled(bg: Image.Image, size) -> Image.Image:
+    out = Image.new("RGBA", size)
+    for y in range(0, size[1], bg.height):
+        for x in range(0, size[0], bg.width):
+            out.paste(bg, (x, y))
+    return out
+
+
+def framed(frame: Image.Image, bg: Image.Image, size) -> Image.Image:
+    """The background inside, then the hollow frame scaled to `size` on top."""
+    f = frame.resize(size, Image.LANCZOS)
+    out = tiled(bg, size)
+    a = np.asarray(f.getchannel("A"))
+    # Fill only inside the frame's outline: rows/columns between its first and last opaque pixels.
+    mask = np.zeros(a.shape, np.uint8)
+    cols = np.nonzero(a.max(0) > 128)[0]
+    side = a[:, cols[0] + max(3, (cols[-1] - cols[0]) // 40)]  # a column through the left border (not ornaments)
+    rows = np.nonzero(side > 128)[0]
+    mask[rows[0] + 4:rows[-1] - 3, cols[0] + 4:cols[-1] - 3] = 255
+    out.putalpha(Image.fromarray(mask))
+    out.alpha_composite(f)
+    return out
+
+
+def main() -> None:
+    ui = sys.argv[1] if len(sys.argv) > 1 else os.path.join("gamedata", "ui")
+    bg = seamless(Image.open(os.path.join(ui, "panel_bg_source.jpg")))
+    bg.save(os.path.join(ui, "panel_bg.png"))
+    load = lambda n: Image.open(os.path.join(ui, n + ".png")).convert("RGBA")
+    framed(load("ui_frame"), bg, (256, 256)).save(os.path.join(ui, "wood_frame.png"))
+    framed(load("ui_plate_3"), bg, (270, 100)).save(os.path.join(ui, "wood_bar.png"))
+    framed(load("ui_wand_frame"), bg, (196, 196)).save(os.path.join(ui, "ui_wand_box.png"))
+    framed(load("ui_enemy_plate"), bg, (314, 134)).save(os.path.join(ui, "ui_enemy_box.png"))
+    # The old HD versions would win over the new pieces (loaders prefer <name>_hd.png).
+    for n in ("wood_frame", "wood_bar"):
+        hd = os.path.join(ui, n + "_hd.png")
+        if os.path.exists(hd):
+            os.replace(hd, os.path.join(ui, n + "_hd_old.png"))
+    print("panel_bg, wood_frame, wood_bar, ui_wand_box, ui_enemy_box ->", ui)
+
+
+if __name__ == "__main__":
+    main()

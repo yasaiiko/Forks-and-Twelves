@@ -343,7 +343,7 @@ func _draw() -> void:
 	var f: Font = text_font if text_font else tf
 	draw_rect(Rect2(Vector2.ZERO, view), Color(0, 0, 0, 0.62))
 	var b := _board()
-	draw_style_box(_style("wood_frame", Vector4(44, 44, 44, 44), false), b)
+	draw_style_box(_style("wood_frame", Vector4(44, 44, 44, 44), true), b)
 	var title_r := Rect2(Vector2(b.get_center().x - 150 * u, b.position.y + 14 * u), Vector2(300, 66) * u)
 	if _t("ui_title_plank"):
 		draw_texture_rect(_t("ui_title_plank"), title_r, false)

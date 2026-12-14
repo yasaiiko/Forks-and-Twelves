@@ -273,6 +273,8 @@ static func _wood_style() -> StyleBox:
 	var t := StyleBoxTexture.new()
 	t.texture = ImageTexture.create_from_image(Image.load_from_file(path))
 	t.set_texture_margin_all(44)
+	t.axis_stretch_horizontal = StyleBoxTexture.AXIS_STRETCH_MODE_TILE_FIT  # the grain repeats, never smears
+	t.axis_stretch_vertical = StyleBoxTexture.AXIS_STRETCH_MODE_TILE_FIT
 	t.content_margin_left = 56
 	t.content_margin_right = 56
 	t.content_margin_top = 42
