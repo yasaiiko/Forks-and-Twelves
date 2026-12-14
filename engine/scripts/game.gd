@@ -797,10 +797,10 @@ func set_line_locked(line: int, value: bool) -> void:
 		locked.erase(door_lines[line])
 
 
-## Opcode 15 (EV_*LINE) opens a door from a script; a locked door stays shut (rune doors are unlocked by their
-## puzzle first). Doors opened this way make no "locked" complaint.
+## Opcode 15 (EV_*LINE) opens a door from a script; a locked door stays as it is (rune doors are unlocked by their
+## puzzle first). Using a door that is already open does nothing.
 func open_line(line: int) -> void:
-	if not door_lines.has(line):
+	if not door_lines.has(line) or not grid.closed_doors.has(door_lines[line]):
 		return
 	if locked.has(door_lines[line]):
 		_say(UiText.msg("locked"))
@@ -808,12 +808,13 @@ func open_line(line: int) -> void:
 	open_door(door_lines[line])
 
 
-## Opcode 16 closes a door again (doors shut behind the player), unless something stands in the doorway.
+## Opcode 16 closes a door again (doors shut behind the player), unless something stands in the doorway. A locked
+## door keeps its state: a rune puzzle opens its door and LOCKs it open, so walking past must not shut it again.
 func close_line(line: int) -> void:
 	if not door_lines.has(line):
 		return
 	var cell: Vector2i = door_lines[line]
-	if grid.closed_doors.has(cell) or (player and player.cell == cell) or is_occupied(cell):
+	if locked.has(cell) or grid.closed_doors.has(cell) or (player and player.cell == cell) or is_occupied(cell):
 		return
 	grid.closed_doors[cell] = true
 	var node: Node3D = doors.get(cell)

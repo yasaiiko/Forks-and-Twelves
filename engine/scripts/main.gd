@@ -679,6 +679,8 @@ func _autoplay(keys: String) -> void:
 		elif k == "k" and game_hud:
 			game.gold += 120
 			game_hud.open_store(game)
+		elif k == "r" and game_hud and game_hud._rune_lock.visible:
+			game_hud._rune_lock._close(true)  # solves an open rune lock (testing doors behind puzzles)
 		elif k == "m" and automap:
 			automap.visible = true
 			automap.queue_redraw()
