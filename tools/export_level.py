@@ -376,7 +376,8 @@ def composite_sprites(bank, out, info):
     info[185] = {"texture": "sprite_185.png", "frames": len(shots), "frame_w": fw, "frame_h": fh}
     # Her three heads (front, profile, roaring) for the store's portrait: gamedata/ui/gaya_head.png (+ _hd).
     ui = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(out))), "ui")
-    if os.path.isdir(ui):
+    # Painted heads (gaya_heads_sheet.jpg, made for the project) are kept when present.
+    if os.path.isdir(ui) and not os.path.isfile(os.path.join(ui, "gaya_heads_sheet.jpg")):
         heads = Image.new("RGBA", (96 * 3, 96), (0, 0, 0, 0))
         for i, im in enumerate(pieces[186]):
             heads.paste(im, (i * 96 + (96 - im.width) // 2, 96 - im.height))
