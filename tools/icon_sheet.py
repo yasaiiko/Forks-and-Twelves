@@ -4,7 +4,10 @@ The sheet is art the user made for the project (generated with Gemini, kept in g
 the magenta is keyed out with a soft edge, pink fringes are pulled back to the neighbouring colours, and each
 icon is trimmed, centred and scaled into a 256 x 256 square with a small margin.
 
-Usage: python tools/icon_sheet.py gamedata/ui/item_icon_sheet.jpg [gamedata/ui]
+Usage: python tools/icon_sheet.py gamedata/ui/item_icon_sheet.jpg [gamedata/ui] [--pixel 40]
+
+--pixel N turns each icon into true low-resolution pixel art, like the DS / 90s PC inventories: reduced to N
+pixels on its long side, hard-edged transparency, a 24-colour palette, then enlarged without smoothing.
 Order of the cells, row by row: SHEET_ORDER.
 """
 import os
@@ -40,7 +43,17 @@ def key_magenta(rgb: np.ndarray) -> np.ndarray:
     return np.dstack([out, alpha])
 
 
-def cut(sheet_path: str, out_dir: str) -> None:
+def pixelate(icon: Image.Image, n: int) -> Image.Image:
+    s = n / max(icon.width, icon.height)
+    small = icon.resize((max(1, round(icon.width * s)), max(1, round(icon.height * s))), Image.BOX)
+    a = small.getchannel("A").point(lambda v: 255 if v > 110 else 0)
+    rgb = small.convert("RGB").quantize(24, method=Image.Quantize.MEDIANCUT, dither=Image.Dither.NONE).convert("RGB")
+    rgb.putalpha(a)
+    k = max(1, int(OUT * (1 - 2 * MARGIN)) // n)
+    return rgb.resize((rgb.width * k, rgb.height * k), Image.NEAREST)
+
+
+def cut(sheet_path: str, out_dir: str, pixel: int = 0) -> None:
     im = Image.open(sheet_path).convert("RGB")
     w, h = im.size
     cw, ch = w / 4, h / 4
@@ -55,9 +68,12 @@ def cut(sheet_path: str, out_dir: str) -> None:
             continue
         cell = cell[ys.min():ys.max() + 1, xs.min():xs.max() + 1]
         icon = Image.fromarray((cell * 255).astype(np.uint8), "RGBA")
-        side = int(OUT * (1 - 2 * MARGIN))
-        s = side / max(icon.width, icon.height)
-        icon = icon.resize((max(1, round(icon.width * s)), max(1, round(icon.height * s))), Image.LANCZOS)
+        if pixel:
+            icon = pixelate(icon, pixel)
+        else:
+            side = int(OUT * (1 - 2 * MARGIN))
+            s = side / max(icon.width, icon.height)
+            icon = icon.resize((max(1, round(icon.width * s)), max(1, round(icon.height * s))), Image.LANCZOS)
         canvas = Image.new("RGBA", (OUT, OUT), (0, 0, 0, 0))
         canvas.alpha_composite(icon, ((OUT - icon.width) // 2, (OUT - icon.height) // 2))
         canvas.save(os.path.join(out_dir, slug(name) + ".png"))
@@ -65,6 +81,12 @@ def cut(sheet_path: str, out_dir: str) -> None:
 
 
 if __name__ == "__main__":
-    if len(sys.argv) < 2:
+    args = sys.argv[1:]
+    px = 0
+    if "--pixel" in args:
+        i = args.index("--pixel")
+        px = int(args[i + 1])
+        del args[i:i + 2]
+    if not args:
         sys.exit(__doc__)
-    cut(sys.argv[1], sys.argv[2] if len(sys.argv) > 2 else os.path.dirname(sys.argv[1]))
+    cut(args[0], args[1] if len(args) > 1 else os.path.dirname(args[0]), px)
