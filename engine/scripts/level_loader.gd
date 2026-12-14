@@ -132,7 +132,12 @@ func _build_doors(dir: String, scale: float) -> Node3D:
 
 
 func grid() -> Grid:
-	return Grid.new(data.get("tiles", []), int(data.get("grid", 32)), data.get("floor", []), data.get("move_block", []))
+	var g := Grid.new(data.get("tiles", []), int(data.get("grid", 32)), data.get("floor", []), data.get("move_block", []))
+	for key in data.get("stand", {}):
+		var rc: PackedStringArray = str(key).split(",")
+		var o: Array = data["stand"][key]
+		g.stand[Vector2i(int(rc[0]), int(rc[1]))] = Vector2(float(o[0]), float(o[1])) / 64.0
+	return g
 
 
 ## Spawn tile and facing from the level header, or null when the level has none.

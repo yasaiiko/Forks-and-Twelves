@@ -22,6 +22,17 @@ var floor_height: PackedFloat32Array
 var move_block := PackedByteArray()
 
 
+## Where the player stands in tiles with a wall close to the centre (tools/collision.py stand_offsets): tile ->
+## world offset, so the camera never presses into a chamfered corner.
+var stand := {}
+
+
+func stand_point(cell: Vector2i, height: float) -> Vector3:
+	var p := Grid.cell_to_world(cell, height)
+	var o: Vector2 = stand.get(cell, Vector2.ZERO)
+	return p + Vector3(o.x, 0, o.y)
+
+
 func _init(values: Array = [], grid_size: int = 32, floors: Array = [], blocks: Array = []) -> void:
 	size = grid_size
 	tiles = PackedByteArray()

@@ -299,6 +299,65 @@ def tiles_inside_walls(surfaces, tiles, floors, grid: int = 32, tile: int = 64, 
     return out
 
 
+STAND_CLEAR = 31.0  # where the camera stands, walls should be this far (a normal wall stands at 32)
+STAND_MAX = 12.0    # never move the stand point more than this from the tile centre
+
+
+def stand_offsets(surfaces, tiles, floors, grid: int = 32, tile: int = 64) -> dict:
+    """Tiles that must stay walkable but have a wall close to their centre (a chamfered corner, a protruding block):
+    the player stands a little away from it so the camera does not press into the stone. "row,col" -> [dx, dy]
+    in game units."""
+    near = {}
+    for surf in surfaces:
+        pos = surf["pos"]
+        for i in range(0, len(pos) - 8, 9):
+            tri = [pos[i:i + 3], pos[i + 3:i + 6], pos[i + 6:i + 9]]
+            ux, uy, uz = (tri[1][k] - tri[0][k] for k in range(3))
+            vx, vy, vz = (tri[2][k] - tri[0][k] for k in range(3))
+            nx, ny, nz = uy * vz - uz * vy, uz * vx - ux * vz, ux * vy - uy * vx
+            norm = math.sqrt(nx * nx + ny * ny + nz * nz)
+            if norm == 0 or abs(nz) / norm > 0.2:
+                continue
+            pts = [(t[0], t[1]) for t in tri]
+            zs = [t[2] for t in tri]
+            cx, cy = sum(p[0] for p in pts) / 3, sum(p[1] for p in pts) / 3
+            for r in range(int(cy // tile) - 1, int(cy // tile) + 2):
+                for c in range(int(cx // tile) - 1, int(cx // tile) + 2):
+                    if not (0 <= r < grid and 0 <= c < grid) or tiles[r * grid + c] & 4:
+                        continue
+                    f = floors[r * grid + c]
+                    if min(zs) > f + BODY_LOW or max(zs) < f + BODY_HIGH:
+                        continue
+                    ox, oy = (c + 0.5) * tile, (r + 0.5) * tile
+                    for m in range(3):
+                        a, b = pts[m], pts[(m + 1) % 3]
+                        dx, dy = b[0] - a[0], b[1] - a[1]
+                        ll = dx * dx + dy * dy
+                        if ll < 1:
+                            continue
+                        t = max(0.0, min(1.0, ((ox - a[0]) * dx + (oy - a[1]) * dy) / ll))
+                        px, py = a[0] + t * dx, a[1] + t * dy
+                        d = math.hypot(ox - px, oy - py)
+                        if 0.5 < d < STAND_CLEAR:
+                            near.setdefault((r, c), []).append((ox - px, oy - py, d))
+    out = {}
+    for (r, c), pushes in near.items():
+        # One push per face (a face is split in triangles: keep the strongest per direction), summed.
+        best = {}
+        for px, py, d in pushes:
+            key = (round(px / d, 2), round(py / d, 2))
+            best[key] = max(best.get(key, 0.0), STAND_CLEAR - d)
+        sx = sum(k[0] * v for k, v in best.items())
+        sy = sum(k[1] * v for k, v in best.items())
+        k = math.hypot(sx, sy)
+        if k < 2.0:
+            continue
+        if k > STAND_MAX:
+            sx, sy = sx / k * STAND_MAX, sy / k * STAND_MAX
+        out[f"{r},{c}"] = [round(sx, 1), round(sy, 1)]
+    return out
+
+
 def _covers_body(tri, a, b, floor) -> bool:
     """Does vertical triangle `tri` stand across segment a-b between BODY_LOW and BODY_HIGH above `floor`?"""
     # Horizontal footprint: the two vertices farthest apart in the plane.
@@ -354,6 +413,26 @@ def close_tiles(mask, cells, grid: int = 32) -> None:
                 mask[r2 * grid + c2] |= 1 << f
 
 
+def walk_event_cells(events, commands) -> frozenset:
+    """Tiles whose events fire by entering or leaving them: the player must be able to stand there. Events that only
+    fire on "use" (rune panels, levers, notes on a wall) are used from the next tile and do not count."""
+    out = set()
+    for e in events:
+        for i in range(e["start"], e["start"] + e["count"]):
+            if i < len(commands) and int(commands[i]["args"][4]) != 0:
+                out.add((e["row"], e["col"]))
+                break
+    return frozenset(out)
+
+
+def _cuts_off(mask, tiles, cell, start, allowed, grid: int = 32) -> bool:
+    """Would closing `cell` leave unreachable any tile that matters (anything not in `allowed`)?"""
+    test = list(mask)
+    close_tiles(test, [cell], grid)
+    lost = _reachable(mask, tiles, start, grid) - _reachable(test, tiles, start, grid) - {cell}
+    return bool(lost - allowed)
+
+
 def event_cells(events) -> frozenset:
     """Tiles holding script events (exits, triggers, NPCs): never closed by the diagonal rule."""
     return frozenset((e["row"], e["col"]) for e in events)
@@ -381,8 +460,12 @@ def main():
         protect = event_cells(events) | {spawn_cell(bsp)} | item_cells(level.get("things", []))
         pillars = mesh_pillars(level.get("surfaces", []), level["tiles"], protect=protect)
         close_tiles(mask, pillars)
-        inside = tiles_inside_walls(level.get("surfaces", []), level["tiles"], level["floor"], protect=protect)
-        inside -= {cell for cell in inside if _only_route(mask, level["tiles"], cell, spawn_cell(bsp))}
+        # Inside walls: only tiles you must stand on are kept (enter/leave events, pick-ups, the spawn); a tile may go
+        # if all it cuts off is other such tiles or tiles whose events are used from outside.
+        walk_protect = walk_event_cells(events, level["commands"]) | {spawn_cell(bsp)} | item_cells(level.get("things", []))
+        inside = tiles_inside_walls(level.get("surfaces", []), level["tiles"], level["floor"], protect=walk_protect)
+        use_only = event_cells(events) - walk_protect
+        inside -= {cell for cell in inside if _cuts_off(mask, level["tiles"], cell, spawn_cell(bsp), inside | use_only)}
         close_tiles(mask, inside)
         if inside:
             print(f"{name}: tiles inside walls closed at {sorted(inside)}")
@@ -393,6 +476,7 @@ def main():
         before = list(mask)
         walls = mesh_wall_blocks(level.get("surfaces", []), level["tiles"], level["floor"], mask, protect=protect)
         level["move_block"] = mask
+        level["stand"] = stand_offsets(level.get("surfaces", []), level["tiles"], level["floor"])
         if walls:
             changed = [(i // 32, i % 32, before[i] ^ mask[i]) for i in range(len(mask)) if before[i] != mask[i]]
             print(f"{name}: {walls} moves through mesh walls closed {changed[:40]}")

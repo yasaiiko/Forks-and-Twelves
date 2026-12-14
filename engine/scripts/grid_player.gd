@@ -43,7 +43,7 @@ func setup(level_grid: Grid, start: Vector2i, start_facing: int) -> void:
 	grid = level_grid
 	cell = start
 	facing = start_facing
-	position = Grid.cell_to_world(cell, grid.floor_at(cell) + EYE_HEIGHT)
+	position = grid.stand_point(cell, grid.floor_at(cell) + EYE_HEIGHT)
 	rotation.y = Grid.facing_to_yaw(facing)
 	camera = Camera3D.new()
 	camera.fov = 70.0
@@ -98,7 +98,7 @@ func teleport(to: Vector2i, new_facing: int) -> void:
 	last_cell = cell
 	cell = to
 	facing = new_facing
-	position = Grid.cell_to_world(cell, grid.floor_at(cell) + EYE_HEIGHT)
+	position = grid.stand_point(cell, grid.floor_at(cell) + EYE_HEIGHT)
 	rotation.y = Grid.facing_to_yaw(facing)
 	camera.rotation.x = 0.0
 
@@ -119,7 +119,7 @@ func _move(relative: int) -> void:
 	cell = dest
 	if viewmodel:
 		viewmodel.step()
-	_animate("position", Grid.cell_to_world(cell, grid.floor_at(cell) + EYE_HEIGHT), STEP_TIME)
+	_animate("position", grid.stand_point(cell, grid.floor_at(cell) + EYE_HEIGHT), STEP_TIME)
 	acted.emit()
 
 
@@ -170,7 +170,7 @@ func bounce_back() -> void:
 	if _tween and _tween.is_valid():
 		_tween.kill()
 	cell = last_cell
-	_animate("position", Grid.cell_to_world(cell, grid.floor_at(cell) + EYE_HEIGHT), STEP_TIME)
+	_animate("position", grid.stand_point(cell, grid.floor_at(cell) + EYE_HEIGHT), STEP_TIME)
 
 
 func _animate(prop: String, value, time: float) -> void:
