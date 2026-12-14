@@ -2,7 +2,10 @@
 its own liquid colour and flask, ale tankards and the armor kit. Drawn 4x supersampled, then reduced, so edges are
 smooth at any size. Old-book style: dark ink outline, warm highlights.
 
-Usage: python tools/item_icons.py [gamedata/ui]     writes icon_item_<name>.png (256 x 256)
+Usage: python tools/item_icons.py [gamedata/ui] [--force]     writes icon_item_<name>.png (256 x 256)
+
+Fallback art: the painted icons cut by tools/icon_sheet.py take precedence; existing files are kept unless
+--force is given.
 """
 import math
 import os
@@ -224,16 +227,21 @@ def finish(im: Image.Image) -> Image.Image:
 
 
 def main() -> None:
-    out = sys.argv[1] if len(sys.argv) > 1 else os.path.join("gamedata", "ui")
+    args = [a for a in sys.argv[1:] if a != "--force"]
+    force = "--force" in sys.argv
+    out = args[0] if args else os.path.join("gamedata", "ui")
     os.makedirs(out, exist_ok=True)
     made = []
     for name, (shape, col, glow) in POTIONS.items():
-        finish(potion(shape, col, glow)).save(os.path.join(out, slug(name) + ".png"))
+        if force or not os.path.exists(os.path.join(out, slug(name) + ".png")):
+            finish(potion(shape, col, glow)).save(os.path.join(out, slug(name) + ".png"))
         made.append(name)
     for name, col in ALES.items():
-        finish(tankard(col)).save(os.path.join(out, slug(name) + ".png"))
+        if force or not os.path.exists(os.path.join(out, slug(name) + ".png")):
+            finish(tankard(col)).save(os.path.join(out, slug(name) + ".png"))
         made.append(name)
-    finish(armor_kit()).save(os.path.join(out, slug("Armor Kit") + ".png"))
+    if force or not os.path.exists(os.path.join(out, slug("Armor Kit") + ".png")):
+        finish(armor_kit()).save(os.path.join(out, slug("Armor Kit") + ".png"))
     made.append("Armor Kit")
     print(f"{len(made)} item icons -> {out}")
 
