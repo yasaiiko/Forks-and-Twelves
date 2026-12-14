@@ -1688,7 +1688,7 @@ func _in_water(cell: Vector2i) -> bool:
 
 
 func _heal(amount: int, what: String) -> void:
-	_sfx("potion")
+	_sfx("eat" if "Meat" in what else "potion")
 	var before := health
 	health = min(max_health, health + amount)
 	_say(UiText.msg("healed", [UiText.item(what), health - before]))

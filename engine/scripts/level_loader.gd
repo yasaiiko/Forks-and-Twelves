@@ -288,6 +288,17 @@ func _build_things(dir: String, scale: float) -> Node3D:
 				mi.mesh = prop_cache[part]
 				if holder:
 					holder.add_child(mi)
+				elif str(t.get("name", "")) == "Roasting Meat":
+					# The roast turns on its spit over the fire: spin it about its long axis, through its middle.
+					var box: AABB = mi.mesh.get_aabb()
+					var spit := Node3D.new()
+					spit.position = base_pos + Vector3(0, lift, 0) + box.get_center()
+					layer.add_child(spit)
+					mi.position = -box.get_center()
+					spit.add_child(mi)
+					record["nodes"].append(spit)
+					var axis := "rotation:z" if box.size.z >= box.size.x else "rotation:x"
+					spit.create_tween().set_loops().tween_property(spit, axis, TAU, 7.0).from(0.0)
 				else:
 					mi.position = base_pos + Vector3(0, lift, 0)
 					layer.add_child(mi)

@@ -48,6 +48,7 @@ ROLES = {
     "pickup_special": [160],   # item 0x12
     "pickup_weapon": [176],
     "gold": [48],
+    "eat": [161],              # chewing then a gulp: food eaten (pickup code, 0x02025088)
     "potion": [244],           # use item (0x0203D5A0): items 0..11
     "ale": [12],               # item 12
     "food": [243],             # items 0x10..0x12
