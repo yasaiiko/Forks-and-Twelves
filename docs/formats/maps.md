@@ -159,7 +159,14 @@ map_m02 (27, 26)) or it holds a script event; closing repeats until stable so no
 also lets the player out of any tile with no allowed step (teleports, arrivals, old saves). Some columns have no BSP
 lines at all, only level geometry (map_m01 (6, 8) and (9, 8), map_m03 (16, 4), several in the hub, lava and m08): a
 walkable tile whose centre is surrounded in all 8 compass sectors by vertical faces at least 48 units tall, within
-20 units of the centre, is closed (never the spawn tile or a tile with a script event). `tools/collision.py` writes
+20 units of the centre, is closed (never the spawn tile or a tile with a script event).
+
+The level mesh adds three more rules (`tools/collision.py`), none of which may cut off part of the level, close a
+tile with a script event, the spawn tile or a tile holding a pick-up: a tile whose centre stands within 12 units of
+a wall rising more than a tile above its floor is inside that wall (closed); a step between two tiles is blocked
+when the line between their centres crosses a vertical face covering body height (16-44 units above the floor);
+and floors more than 40 units apart cannot be walked between (map_m01 (10, 3) is the top of a brick block, not a
+step). The lava caverns keep their steps: their floors move by script. `tools/collision.py` writes
 `move_block` per tile (bit i = engine direction i: 0 N, 1 E, 2 S, 3 W); a test checks that every campaign exit the
 plain grid reaches stays reachable.
 

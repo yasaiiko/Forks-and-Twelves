@@ -11,9 +11,11 @@ const SPRITE_PIXEL_SIZE := 0.5 / 64.0
 const HD_SCALE := 4.0
 
 ## Light emitted by placed things in remaster mode: name -> [color, energy, range in tiles].
+const BAKED_LIGHT_LIFT := 0.65  # 0 = DS baked lighting as is, 1 = ignore it
+const SHADOW_BUDGET := 3  # torches casting shadows at once: the nearest to the player (see main.gd)
 const LIGHTS := {
-	"Torchiere": [Color(1.0, 0.62, 0.3), 2.2, 4.5],
-	"Sconce": [Color(1.0, 0.6, 0.28), 1.8, 4.0],
+	"Torchiere": [Color(1.0, 0.64, 0.34), 3.0, 5.0],
+	"Sconce": [Color(1.0, 0.62, 0.32), 2.5, 4.5],
 	"Fire": [Color(1.0, 0.5, 0.2), 2.5, 5.0],
 	"Oven": [Color(1.0, 0.45, 0.15), 2.5, 4.5],
 	"Lava": [Color(1.0, 0.35, 0.08), 2.0, 4.0],
@@ -28,6 +30,7 @@ const POTIONS := ["Health", "Lg. Health", "Strength", "Accuracy", "Defense", "Ha
 const FLAMES := {"Torchiere": [1.0, 0.72], "Sconce": [0.8, 0.7], "Fire": [2.6, 0.08], "Oven": [2.0, 0.3]}
 
 ## Remaster mode: per-pixel lighting, normal maps, light sources. Classic mode keeps the DS look.
+var no_shadows := false  # benchmark switch
 var remaster := true
 ## 0 low, 1 medium, 2 high, 3 ultra (see main.gd).
 var quality := 2
@@ -172,7 +175,7 @@ func _build_things(dir: String, scale: float) -> Node3D:
 			light.light_energy = spec[1]
 			light.omni_range = spec[2]
 			light.omni_attenuation = 1.4
-			light.shadow_enabled = quality >= 1
+			light.shadow_enabled = false  # main.gd gives shadows to the SHADOW_BUDGET nearest lights
 			# Distant lights drop their shadows first, then fade out: busy levels (the Forge) stay fast.
 			light.distance_fade_enabled = true
 			light.distance_fade_begin = 7.0 if quality < 3 else 10.0
@@ -379,7 +382,12 @@ func _surface_arrays(pos: Array, uv: Array, col: Array, scale: float) -> Array:
 	for t in range(0, n - 2, 3):
 		for i in [t, t + 2, t + 1]:
 			st.set_uv(Vector2(uv[i * 2], 1.0 - uv[i * 2 + 1]))
-			st.set_color(Color(col[i * 3], col[i * 3 + 1], col[i * 3 + 2]))
+			var c := Color(col[i * 3], col[i * 3 + 1], col[i * 3 + 2])
+			if remaster:
+				# The DS baked its (flat, dark) lighting into vertex colours. Under real lights only a trace of it is
+				# kept, so torches decide what is bright and what is dark instead of one muddy palette everywhere.
+				c = c.lerp(Color.WHITE, BAKED_LIGHT_LIFT)
+			st.set_color(c)
 			st.add_vertex(Vector3(pos[i * 3], pos[i * 3 + 2], pos[i * 3 + 1]) * scale)
 	st.generate_normals()
 	st.generate_tangents()
@@ -410,7 +418,7 @@ func _material(dir: String, m: Dictionary) -> StandardMaterial3D:
 			if nimg:
 				nimg.generate_mipmaps()
 				mat.normal_enabled = true
-				mat.normal_scale = 1.0
+				mat.normal_scale = 0.55  # derived from the colour: kept soft, or every stain becomes a bump
 				mat.normal_texture = ImageTexture.create_from_image(nimg)
 		var h_path := (hd if use_hd else tex_path).get_basename() + "_h.png"
 		if remaster and use_hd and FileAccess.file_exists(h_path):
@@ -419,8 +427,8 @@ func _material(dir: String, m: Dictionary) -> StandardMaterial3D:
 				# Parallax occlusion: mortar and cracks sink into the surface.
 				mat.heightmap_enabled = true
 				mat.heightmap_texture = ImageTexture.create_from_image(himg)
-				mat.heightmap_scale = 2.2
-				mat.heightmap_deep_parallax = quality >= 2
+				mat.heightmap_scale = 1.3
+				mat.heightmap_deep_parallax = quality >= 3  # steep parallax is the costliest pass on integrated GPUs
 				mat.heightmap_min_layers = 8
 				mat.heightmap_max_layers = 24 if quality >= 3 else 16
 				mat.roughness = 1.0

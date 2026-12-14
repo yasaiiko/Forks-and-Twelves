@@ -66,6 +66,7 @@ func _ready() -> void:
 		quality = 2
 	loader.remaster = remaster
 	loader.quality = quality
+	loader.no_shadows = options.has("no-shadows")
 	var level := loader.load_level(levels.simplify_path(), map_name)
 	if level == null:
 		_fatal(loader.error)
@@ -124,6 +125,7 @@ func _ready() -> void:
 	add_child(audio)
 	audio.setup(levels.simplify_path().get_base_dir().path_join("sounds"), map_name, remaster)
 	game.audio = audio
+	audio.voices_enabled = options.has("voices")
 	audio.voice_source = game.voice_source
 	audio.voice_clear = game.voice_clear
 	PauseMenu.apply_audio(cfg)
@@ -263,6 +265,7 @@ func _unhandled_input(event: InputEvent) -> void:
 func _process(delta: float) -> void:
 	if title_mode and player and not _title_path.is_empty():
 		_title_fly(delta)
+	_update_shadow_budget(delta)
 	# Torch flicker (remaster).
 	_flicker_time += delta
 	for i in torch_lights.size():
@@ -289,6 +292,29 @@ func _process(delta: float) -> void:
 			options.get("map", "map_m01"), player.cell, "NESW"[player.facing], Engine.get_frames_per_second()]
 
 
+## Shadows are the costliest part of the lighting: only the SHADOW_BUDGET torches nearest the camera cast them
+## (the ones you can tell); the rest still light the room. Re-chosen a few times a second.
+var _shadow_timer := 0.0
+
+
+func _update_shadow_budget(delta: float) -> void:
+	_shadow_timer -= delta
+	if _shadow_timer > 0.0 or torch_lights.is_empty() or quality < 1 or options.has("no-shadows"):
+		return
+	_shadow_timer = 0.25
+	var cam := get_viewport().get_camera_3d()
+	if cam == null:
+		return
+	var at := cam.global_position
+	var order := torch_lights.duplicate()
+	order.sort_custom(func(a, b): return a.global_position.distance_squared_to(at) < b.global_position.distance_squared_to(at))
+	for i in order.size():
+		var l: OmniLight3D = order[i]
+		var want := i < LevelLoader.SHADOW_BUDGET and l.global_position.distance_to(at) < l.omni_range + 3.0
+		if l.shadow_enabled != want:
+			l.shadow_enabled = want
+
+
 func _setup_environment() -> void:
 	var env := Environment.new()
 	env.background_mode = Environment.BG_COLOR
@@ -301,9 +327,10 @@ func _setup_environment() -> void:
 	if remaster:
 		env.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR
 		env.ambient_light_color = Color(0.55, 0.5, 0.48)
-		env.ambient_light_energy = 0.45
-		env.tonemap_mode = Environment.TONE_MAPPER_ACES
-		env.tonemap_exposure = 1.0
+		# Low ambient, bright torches, AgX tone mapping: lit stone reads clean and warm, unlit corners stay dark.
+		env.ambient_light_energy = 0.22
+		env.tonemap_mode = Environment.TONE_MAPPER_AGX
+		env.tonemap_exposure = 1.25
 		env.ssao_enabled = quality >= 1
 		env.ssao_radius = 0.6
 		env.ssao_intensity = 2.0
@@ -312,17 +339,19 @@ func _setup_environment() -> void:
 		env.glow_bloom = 0.08
 		env.glow_hdr_threshold = 0.9
 		env.adjustment_enabled = true
-		env.adjustment_saturation = 1.1
-		env.adjustment_contrast = 1.08
+		env.adjustment_saturation = 1.05
+		env.adjustment_contrast = 1.1
 		env.fog_depth_begin = 5.0
 		env.fog_depth_end = 16.0
 		env.fog_light_color = Color(0.03, 0.025, 0.02)
-		if quality >= 2:
+		if options.has("no-ssao"):
+			env.ssao_enabled = false
+		if quality >= 2 and not options.has("no-vfog"):
 			# Volumetric fog catches the torch light: visible halos and light shafts in the dust.
 			env.volumetric_fog_enabled = true
 			env.volumetric_fog_density = 0.035
 			env.volumetric_fog_albedo = Color(0.85, 0.8, 0.72)
-			env.volumetric_fog_length = 14.0
+			env.volumetric_fog_length = 10.0
 			env.volumetric_fog_detail_spread = 2.0
 			env.volumetric_fog_ambient_inject = 0.15
 		if quality >= 3:
@@ -332,6 +361,12 @@ func _setup_environment() -> void:
 	var we := WorldEnvironment.new()
 	we.environment = env
 	add_child(we)
+	# Integrated GPUs: half-resolution ambient occlusion and a coarser fog grid look the same at a fraction of the cost.
+	RenderingServer.environment_set_ssao_quality(RenderingServer.ENV_SSAO_QUALITY_LOW, true, 0.5, 2, 50.0, 300.0)
+	RenderingServer.environment_set_volumetric_fog_volume_size(48, 48)
+	if options.has("scale"):
+		get_viewport().scaling_3d_mode = Viewport.SCALING_3D_MODE_FSR2
+		get_viewport().scaling_3d_scale = float(options["scale"])
 
 
 func _setup_input() -> void:
@@ -607,6 +642,7 @@ func _benchmark() -> void:
 	for v in samples:
 		avg += v
 	print("Benchmark quality=%d: avg %.1f fps, min %.1f" % [quality, avg / samples.size(), samples.min()])
+	print("  samples: ", samples)
 	get_tree().quit()
 
 

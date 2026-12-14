@@ -338,9 +338,13 @@ func _ensure_voice_bus() -> void:
 ## where they stand (3D) and are muffled through walls and closed doors; the narrator and Ellon are not positioned.
 ## Starting a line cuts the previous one; the music ducks while someone speaks. Returns the line's length in
 ## seconds (0 = no recording).
+## Off by default since the level 1 playtest (the AI voices did not convince); --voices turns them back on.
+var voices_enabled := false
+
+
 func play_voice(text: String, language: String) -> float:
 	stop_voice()
-	if sounds_dir == "":
+	if sounds_dir == "" or not voices_enabled:
 		return 0.0
 	var key := text.strip_edges().md5_text()
 	var path := sounds_dir.get_base_dir().path_join("voices").path_join(language).path_join(key + ".wav")

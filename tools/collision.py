@@ -174,6 +174,170 @@ def mesh_pillars(surfaces, tiles, grid: int = 32, tile: int = 64, protect=frozen
             if len(secs) == 8 and height >= PILLAR_MIN_HEIGHT and cell not in protect}
 
 
+BODY_LOW, BODY_HIGH = 16.0, 44.0  # game units above the floor that a wall must cover to stop you
+
+
+def item_cells(things) -> frozenset:
+    """Tiles holding pick-ups (items, food): they must stay reachable, even on an altar or a ledge."""
+    return frozenset((int(t["y"]) // 64, int(t["x"]) // 64) for t in things if t.get("kind") in ("item", "food"))
+
+
+def mesh_wall_blocks(surfaces, tiles, floors, mask, grid: int = 32, tile: int = 64, protect=frozenset()) -> int:
+    """Walls that exist only in the level mesh (brick blocks, half-tile pillars): a step between two walkable tiles is
+    blocked when the line joining their centres crosses a vertical face that covers body height there. Steps,
+    lintels and hanging decorations do not cover that band, so they never block. Returns the moves closed."""
+    buckets = {}
+    for surf in surfaces:
+        pos = surf["pos"]
+        for i in range(0, len(pos) - 8, 9):
+            tri = [pos[i:i + 3], pos[i + 3:i + 6], pos[i + 6:i + 9]]
+            ux, uy, uz = (tri[1][k] - tri[0][k] for k in range(3))
+            vx, vy, vz = (tri[2][k] - tri[0][k] for k in range(3))
+            nx, ny, nz = uy * vz - uz * vy, uz * vx - ux * vz, ux * vy - uy * vx
+            norm = math.sqrt(nx * nx + ny * ny + nz * nz)
+            if norm == 0 or abs(nz) / norm > 0.2:
+                continue
+            xs, ys = [p[0] for p in tri], [p[1] for p in tri]
+            for r in range(int(min(ys) // tile) - 1, int(max(ys) // tile) + 2):
+                for c in range(int(min(xs) // tile) - 1, int(max(xs) // tile) + 2):
+                    buckets.setdefault((r, c), []).append(tri)
+    closed = 0
+    for r in range(grid):
+        for c in range(grid):
+            if tiles[r * grid + c] & 4:
+                continue
+            a = ((c + 0.5) * tile, (r + 0.5) * tile)
+            for f, (dr, dc) in enumerate(DIRS):
+                r2, c2 = r + dr, c + dc
+                if not (0 <= r2 < grid and 0 <= c2 < grid) or tiles[r2 * grid + c2] & 4 or mask[r * grid + c] >> f & 1:
+                    continue
+                if (r, c) in protect or (r2, c2) in protect:
+                    continue
+                b = ((c2 + 0.5) * tile, (r2 + 0.5) * tile)
+                floor = max(floors[r * grid + c], floors[r2 * grid + c2])
+                seen = set()
+                for tri in buckets.get((r, c), []) + buckets.get((r2, c2), []):
+                    if id(tri) in seen:
+                        continue
+                    seen.add(id(tri))
+                    if _covers_body(tri, a, b, floor):
+                        mask[r * grid + c] |= 1 << f
+                        closed += 1
+                        break
+    return closed
+
+
+WALL_INSIDE = 12.0  # a tile whose centre is this close to a wall is inside the wall
+WALL_TOP = 80.0     # a wall rises at least this far above the floor (more than a whole tile)
+DYNAMIC_FLOORS = {"map_lava"}
+MAX_STEP = 40.0     # tallest floor difference you can walk up or down (DS stairs rise 8-16 per tile)
+
+
+def step_blocks(tiles, floors, mask, start, protect=frozenset(), grid: int = 32) -> list:
+    """No climbing onto blocks or dropping off ledges: moves between tiles whose floors differ by more than MAX_STEP
+    are closed, except where that would cut off part of the level (some lifts and slopes are the way on)."""
+    closed = []
+    for r in range(grid):
+        for c in range(grid):
+            if tiles[r * grid + c] & 4:
+                continue
+            for f, (dr, dc) in enumerate(DIRS):
+                r2, c2 = r + dr, c + dc
+                if not (0 <= r2 < grid and 0 <= c2 < grid) or tiles[r2 * grid + c2] & 4 or mask[r * grid + c] >> f & 1:
+                    continue
+                if abs(floors[r * grid + c] - floors[r2 * grid + c2]) <= MAX_STEP:
+                    continue
+                if (r, c) in protect or (r2, c2) in protect:
+                    continue
+                reach = len(_reachable(mask, tiles, start, grid))
+                mask[r * grid + c] |= 1 << f
+                if len(_reachable(mask, tiles, start, grid)) < reach:
+                    mask[r * grid + c] &= ~(1 << f)  # the only way on: keep it
+                else:
+                    closed.append(((r, c), (r2, c2)))
+    return closed
+
+
+def tiles_inside_walls(surfaces, tiles, floors, grid: int = 32, tile: int = 64, protect=frozenset()) -> set:
+    """Walkable tiles whose centre (where the camera stands) is on a wall of the mesh: standing there puts you inside
+    the bricks."""
+    out = set()
+    for surf in surfaces:
+        pos = surf["pos"]
+        for i in range(0, len(pos) - 8, 9):
+            tri = [pos[i:i + 3], pos[i + 3:i + 6], pos[i + 6:i + 9]]
+            ux, uy, uz = (tri[1][k] - tri[0][k] for k in range(3))
+            vx, vy, vz = (tri[2][k] - tri[0][k] for k in range(3))
+            nx, ny, nz = uy * vz - uz * vy, uz * vx - ux * vz, ux * vy - uy * vx
+            norm = math.sqrt(nx * nx + ny * ny + nz * nz)
+            if norm == 0 or abs(nz) / norm > 0.2:
+                continue
+            pts = [(t[0], t[1]) for t in tri]
+            best, ends = -1.0, (pts[0], pts[1])
+            for m in range(3):
+                for n in range(m + 1, 3):
+                    d = (pts[m][0] - pts[n][0]) ** 2 + (pts[m][1] - pts[n][1]) ** 2
+                    if d > best:
+                        best, ends = d, (pts[m], pts[n])
+            zs = [t[2] for t in tri]
+            cx, cy = sum(p[0] for p in pts) / 3, sum(p[1] for p in pts) / 3
+            for r in range(int(cy // tile) - 1, int(cy // tile) + 2):
+                for c in range(int(cx // tile) - 1, int(cx // tile) + 2):
+                    if not (0 <= r < grid and 0 <= c < grid) or tiles[r * grid + c] & 4 or (r, c) in protect:
+                        continue
+                    f = floors[r * grid + c]
+                    if min(zs) > f + BODY_LOW or max(zs) < f + WALL_TOP:
+                        continue  # only a face rising above the head is a wall (the side of a drop is not)
+                    if _seg_dist((c + 0.5) * tile, (r + 0.5) * tile, ends[0], ends[1]) < WALL_INSIDE:
+                        out.add((r, c))
+    return out
+
+
+def _covers_body(tri, a, b, floor) -> bool:
+    """Does vertical triangle `tri` stand across segment a-b between BODY_LOW and BODY_HIGH above `floor`?"""
+    # Horizontal footprint: the two vertices farthest apart in the plane.
+    pts = [(t[0], t[1]) for t in tri]
+    best, ends = -1.0, (pts[0], pts[1])
+    for i in range(3):
+        for j in range(i + 1, 3):
+            d = (pts[i][0] - pts[j][0]) ** 2 + (pts[i][1] - pts[j][1]) ** 2
+            if d > best:
+                best, ends = d, (pts[i], pts[j])
+    if best < 4.0 or not segments_cross(a, b, ends[0], ends[1]):
+        return False
+    # Crossing point along the move, then the triangle's height span on the vertical line there.
+    (x1, y1), (x2, y2) = a, b
+    (x3, y3), (x4, y4) = ends
+    den = (x1 - x2) * (y3 - y4) - (y1 - y2) * (x3 - x4)
+    if den == 0:
+        return False
+    t = ((x1 - x3) * (y3 - y4) - (y1 - y3) * (x3 - x4)) / den
+    px, py = x1 + t * (x2 - x1), y1 + t * (y2 - y1)
+    dx, dy = x4 - x3, y4 - y3
+    length = math.hypot(dx, dy)
+    ux, uy = dx / length, dy / length
+    s_p = (px - x3) * ux + (py - y3) * uy
+    zs = []
+    for i in range(3):
+        p, q = tri[i], tri[(i + 1) % 3]
+        sp, sq = (p[0] - x3) * ux + (p[1] - y3) * uy, (q[0] - x3) * ux + (q[1] - y3) * uy
+        if (sp - s_p) * (sq - s_p) <= 0 and sp != sq:
+            k = (s_p - sp) / (sq - sp)
+            zs.append(p[2] + k * (q[2] - p[2]))
+        elif sp == sq == s_p:
+            zs += [p[2], q[2]]
+    if len(zs) < 2:
+        return False
+    return min(zs) <= floor + BODY_LOW and max(zs) >= floor + BODY_HIGH
+
+
+def _only_route(mask, tiles, cell, start, grid: int = 32) -> bool:
+    """Would closing `cell` cut off tiles that are reachable now?"""
+    test = list(mask)
+    close_tiles(test, [cell], grid)
+    return len(_reachable(test, tiles, start, grid)) < len(_reachable(mask, tiles, start, grid)) - 1
+
+
 def close_tiles(mask, cells, grid: int = 32) -> None:
     """No move may enter (or leave) the given tiles."""
     for r, c in cells:
@@ -208,10 +372,24 @@ def main():
         with open(os.path.join(data_root, "maps", name + ".bsp"), "rb") as f:
             bsp = f.read()
         events, _ = export_level.read_scripts(bsp)
-        protect = event_cells(events) | {spawn_cell(bsp)}
+        protect = event_cells(events) | {spawn_cell(bsp)} | item_cells(level.get("things", []))
         pillars = mesh_pillars(level.get("surfaces", []), level["tiles"], protect=protect)
         close_tiles(mask, pillars)
+        inside = tiles_inside_walls(level.get("surfaces", []), level["tiles"], level["floor"], protect=protect)
+        inside -= {cell for cell in inside if _only_route(mask, level["tiles"], cell, spawn_cell(bsp))}
+        close_tiles(mask, inside)
+        if inside:
+            print(f"{name}: tiles inside walls closed at {sorted(inside)}")
+        # The lava caverns raise and lower their floors by script (EV_LERPFLAT): their steps are not fixed.
+        steps = [] if name in DYNAMIC_FLOORS else step_blocks(level["tiles"], level["floor"], mask, spawn_cell(bsp), protect)
+        if steps:
+            print(f"{name}: {len(steps)} too-tall steps closed {steps[:12]}")
+        before = list(mask)
+        walls = mesh_wall_blocks(level.get("surfaces", []), level["tiles"], level["floor"], mask, protect=protect)
         level["move_block"] = mask
+        if walls:
+            changed = [(i // 32, i % 32, before[i] ^ mask[i]) for i in range(len(mask)) if before[i] != mask[i]]
+            print(f"{name}: {walls} moves through mesh walls closed {changed[:40]}")
         if pillars:
             print(f"{name}: mesh columns closed at {sorted(pillars)}")
         with open(path, "w", encoding="utf-8") as f:
