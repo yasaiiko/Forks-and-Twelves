@@ -360,8 +360,9 @@ func play_voice(text: String, language: String) -> float:
 			_voice3d = AudioStreamPlayer3D.new()
 			_voice3d.bus = _world_voice_bus()
 			_voice3d.unit_size = 3.0
-			_voice3d.max_db = 3.0
+			_voice3d.max_db = 14.0  # room for the make-up gain of muffled voices
 			_voice3d.max_distance = 30.0
+			_voice3d.attenuation_filter_cutoff_hz = 20500.0  # off: muffling is the VoiceWorld bus filter
 			_voice3d.finished.connect(_unduck)
 			get_tree().current_scene.add_child(_voice3d)
 		_voice3d.position = voice_source.call(cell)
@@ -399,6 +400,7 @@ func _world_voice_bus() -> String:
 		_muffle.cutoff_hz = CLEAR_HZ
 		_muffle.db = AudioEffectFilter.FILTER_24DB
 		AudioServer.add_bus_effect(i, _muffle)
+		AudioServer.set_bus_volume_db(i, 6.0)  # characters stand a few tiles away: level them with the narrator
 	return "VoiceWorld"
 
 
@@ -409,7 +411,7 @@ func _update_occlusion(instant := false) -> void:
 	var gain := 0.0
 	if voice_clear.is_valid() and not voice_clear.call(_voice3d.position):
 		target = MUFFLED_HZ
-		gain = -6.0
+		gain = 9.0  # make-up: the low-pass takes the voice's presence away, the words must still carry
 	else:
 		var listener := get_viewport().get_camera_3d()
 		if listener:
