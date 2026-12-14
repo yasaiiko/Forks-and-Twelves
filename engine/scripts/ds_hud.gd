@@ -23,7 +23,7 @@ var _pulse := 0.0
 var _tex := {}
 
 const PIECES := ["heart_fill", "heart_outline", "shield", "wand_frame", "enemy_bar", "name_plate", "wand_box",
-		"wood_frame", "ui_wand_box", "ui_enemy_box", "ui_gauge"]
+		"wood_frame", "ui_wand_box", "ui_enemy_box", "ui_gauge", "ui_heart_full", "ui_heart_empty", "ui_shield"]
 
 
 func _ready() -> void:
@@ -122,20 +122,30 @@ func _draw() -> void:
 	var beat := 1.0 + (0.06 * sin(_pulse * 9.0) if low else 0.0)
 	var hr := Rect2(heart.get_center() - heart.size * beat / 2.0, heart.size * beat)
 	# The heart empties like a vessel: black inside, the red level drops from the top as health falls.
-	draw_texture_rect(_tex["heart_fill"], hr, false, Color(0.04, 0.02, 0.02))
 	var level := clampf(float(health) / max(1, max_health), 0.0, 1.0)
-	if level > 0.0:
+	if _tex.has("ui_heart_full") and _tex.has("ui_heart_empty"):
+		# Painted pair (tools/icon_sheet.py --hud): the empty vessel, then the full one cut at the level.
+		draw_texture_rect(_tex["ui_heart_empty"], hr, false)
+		var full: Texture2D = _tex["ui_heart_full"]
+		if level > 0.0:
+			var fh := full.get_height() * level
+			draw_texture_rect_region(full, Rect2(hr.position.x, hr.end.y - hr.size.y * level, hr.size.x, hr.size.y * level),
+					Rect2(0, full.get_height() - fh, full.get_width(), fh))
+	else:
+		draw_texture_rect(_tex["heart_fill"], hr, false, Color(0.04, 0.02, 0.02))
+	if level > 0.0 and not _tex.has("ui_heart_full"):
 		var tex: Texture2D = _tex["heart_fill"]
 		var src_h := tex.get_height() * level
 		var src := Rect2(0, tex.get_height() - src_h, tex.get_width(), src_h)
 		var dst := Rect2(hr.position.x, hr.end.y - hr.size.y * level, hr.size.x, hr.size.y * level)
 		draw_texture_rect_region(tex, dst, src, Color(0.86, 0.1, 0.08))
-	if _tex.has("heart_outline"):
+	if _tex.has("heart_outline") and not _tex.has("ui_heart_full"):
 		draw_texture_rect(_tex["heart_outline"], hr, false)
 	_text(nf, Vector2(hr.position.x, hr.get_center().y + 11 * u), str(health), int(34 * u), Color.WHITE, hr.size.x)
 	var shield := Rect2(Vector2(view.x - 106 * u, heart.end.y + 6 * u), Vector2(72, 80) * u)
 	var worn := armor > 0
-	draw_texture_rect(_tex["shield"], shield, false, Color.WHITE if worn else Color(0.45, 0.45, 0.45))
+	draw_texture_rect(_tex["ui_shield"] if _tex.has("ui_shield") else _tex["shield"], shield, false,
+			Color.WHITE if worn else Color(0.45, 0.45, 0.45))
 	_text(nf, Vector2(shield.position.x, shield.get_center().y + 10 * u), str(armor), int(28 * u),
 			Color.WHITE if armor > 10 or armor_max == 0 else Color(1.0, 0.45, 0.35), shield.size.x)
 	# Stamina (PC addition): a thin green bar under the shield.

@@ -7,6 +7,7 @@ icon is trimmed, centred and scaled into a 256 x 256 square with a small margin.
 Usage: python tools/icon_sheet.py gamedata/ui/item_icon_sheet.jpg [gamedata/ui] [--pixel 40]
        python tools/icon_sheet.py --buttons gamedata/ui/button_sheet.jpg [gamedata/ui]
        python tools/icon_sheet.py --logo gamedata/ui/logo_sheet.jpg docs/logo.png       (title logo)
+       python tools/icon_sheet.py --hud gamedata/ui/hud_sheet.jpg     (heart full / empty, shield; 3 x 1)
        python tools/icon_sheet.py --kit gamedata/ui/ui_kit_sheet.jpg [gamedata/ui]      (dark 3 x 3 UI kit)
 
 --pixel N turns each icon into true low-resolution pixel art, like the DS / 90s PC inventories: reduced to N
@@ -133,6 +134,10 @@ if __name__ == "__main__":
     args = sys.argv[1:]
     if args and args[0] == "--logo":
         key_image(args[1], args[2])
+        sys.exit(0)
+    if args and args[0] == "--hud":
+        cut_grid(args[1], args[2] if len(args) > 2 else os.path.dirname(args[1]),
+                 ["ui_heart_full", "ui_heart_empty", "ui_shield"], 3, 1)
         sys.exit(0)
     if args and args[0] == "--kit":
         cut_grid(args[1], args[2] if len(args) > 2 else os.path.dirname(args[1]), KIT, 3, 3)
