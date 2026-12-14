@@ -156,7 +156,10 @@ flag byte 1, 8/16/32/64, names the tile edge). Doors are handled by the door log
 stands) is within 30 units of a diagonal wall (a 45-degree corner chamfer sits at 22.6, deeper cuts at 28.3) cannot be
 entered either, unless closing one would cut off part of the level (some corridor bends are the only way through,
 map_m02 (27, 26)) or it holds a script event; closing repeats until stable so no dead end is left. The engine
-also lets the player out of any tile with no allowed step (teleports, arrivals, old saves). `tools/collision.py` writes
+also lets the player out of any tile with no allowed step (teleports, arrivals, old saves). Some columns have no BSP
+lines at all, only level geometry (map_m01 (6, 8) and (9, 8), map_m03 (16, 4), several in the hub, lava and m08): a
+walkable tile whose centre is surrounded in all 8 compass sectors by vertical faces at least 48 units tall, within
+20 units of the centre, is closed (never the spawn tile or a tile with a script event). `tools/collision.py` writes
 `move_block` per tile (bit i = engine direction i: 0 N, 1 E, 2 S, 3 W); a test checks that every campaign exit the
 plain grid reaches stays reachable.
 

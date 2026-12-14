@@ -154,7 +154,7 @@ func _ready() -> void:
 	if _ds.has_art():
 		for c in [_health_label, _health_bar, _energy_bar, _wand_bar]:
 			c.visible = false
-		_vitals.offset_top = -150  # only the weapon / spell and counters lines remain (+ the wood frame)
+		_vitals.offset_top = -152  # only the weapon / spell and counters lines remain (+ the wood frame)
 		_vitals.offset_bottom = -12
 
 	_rune_lock = RuneLock.new()
@@ -276,7 +276,11 @@ func _frame() -> StyleBox:
 		var t := StyleBoxTexture.new()
 		t.texture = _wood
 		t.set_texture_margin_all(44)
-		t.set_content_margin_all(34)
+		# Text clears the wood and the iron corners: wider on the sides, where the brackets are.
+		t.content_margin_left = 46
+		t.content_margin_right = 46
+		t.content_margin_top = 34
+		t.content_margin_bottom = 34
 		return t
 	return _flat_frame()
 
@@ -339,6 +343,16 @@ func update_stats(health: int, max_health: int, gold: int, potions: int, large: 
 			UiText.t("potions", "Potions"), potions, large, UiText.t("kills"), kills, UiText.t("foes"), alive]
 	if progress_text != "":
 		_stats.text = progress_text + "   ·   " + _stats.text
+	_fit_vitals.call_deferred()
+
+
+## The vitals panel follows its text: wider when the line grows, narrower when it shrinks, so the words always
+## sit inside the wood frame (a Control only grows on its own, and only after layout).
+func _fit_vitals() -> void:
+	if _vitals == null:
+		return
+	var w := _vitals.get_combined_minimum_size().x
+	_vitals.offset_right = _vitals.offset_left + w
 
 
 ## Second bar: stamina (green). The wand energy bar arrives with spells.
@@ -370,6 +384,7 @@ func set_weapon(weapon_name: String, ammo: int) -> void:
 		return
 	_weapon.text = UiText.item(weapon_name) + (("  (%d)" % ammo) if ammo >= 0 else "") + \
 			(("   ·   Ellon: %s" % _wand_spell) if _wand_spell != "" else "")
+	_fit_vitals.call_deferred()
 
 
 func set_facing(facing: int) -> void:

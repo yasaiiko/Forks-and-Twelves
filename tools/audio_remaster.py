@@ -4,7 +4,7 @@ Usage: python tools/audio_remaster.py <sounds_dir> [--force] [--only 90,91,...]
 
 Besides the generic chain (declip, resample, exciter, denoise, loudness), effects are sweetened by what they are,
 using the roles in engine/data/sounds.json (tools/sound_map.py): footsteps get a low body thump, weapon impacts a
-sub-bass punch and a little saturation, weapon misses an air whoosh. The original sound stays on top: the layers
+sub-bass punch and a little saturation, weapon misses a soft arm thump; a gentle low-pass removes ADPCM grain. The original sound stays on top: the layers
 only restore weight that 11 kHz ADPCM could not carry.
 """
 import os
@@ -28,7 +28,7 @@ def load_wav(path):
         rate = wav.getframerate()
     return x, rate
 
-def declip(x, threshold=0.985):
+def declip(x, threshold=0.95):
     """Rebuild clipped peaks: each run of >= 2 clipped samples becomes a cubic spline through 4 good samples
     on each side."""
     x = x.copy()
@@ -68,6 +68,14 @@ def excite(x, source_rate, amount):
     harmonics = signal.sosfilt(band_pass_sos, harmonics)
     
     return x + amount * harmonics
+
+def smooth_grain(x, source_rate):
+    """Gentle low-pass just under the source Nyquist: removes the ADPCM quantization grain (heard as crackle and
+    sand on headphones) without dulling the sound."""
+    cutoff = min(0.82 * source_rate / 2, 9000)
+    sos = signal.butter(2, cutoff, btype='low', fs=TARGET_RATE, output='sos')
+    return signal.sosfiltfilt(sos, x)
+
 
 def denoise(x, fs=TARGET_RATE):
     """Denoise audio using STFT."""
@@ -146,16 +154,9 @@ def sweeten(x, category, seed=0):
         punch = np.sin(2 * np.pi * (f0 * t - 30 * t * t)) * np.exp(-t * 16)
         layer[start:] = punch * 0.6 * peak
     elif category == 'swing':
-        dur = min(n - start, int(0.32 * TARGET_RATE))
-        noise = rng.standard_normal(dur)
-        bell = np.sin(np.pi * np.linspace(0, 1, dur)) ** 2
-        # A band that sweeps upwards, like a blade passing close to the ear.
-        lo, hi = signal.sosfilt(signal.butter(2, [400, 1600], btype='band', fs=TARGET_RATE, output='sos'), noise), \
-            signal.sosfilt(signal.butter(2, [1600, 5000], btype='band', fs=TARGET_RATE, output='sos'), noise)
-        ramp = np.linspace(0, 1, dur)
-        whoosh = (lo * (1 - ramp) + hi * ramp) * bell
-        whoosh /= np.max(np.abs(whoosh)) or 1.0
-        layer[start:start + dur] = whoosh * 0.45 * peak
+        # Air: a soft low thump of the arm, no noise (noise layers sounded sandy on top of ADPCM grain).
+        f0 = rng.uniform(90, 120)
+        layer[start:] = np.sin(2 * np.pi * f0 * t) * np.exp(-t * 28) * 0.25 * peak
     else:
         return x
     sos = signal.butter(2, 30, btype='high', fs=TARGET_RATE, output='sos')  # keep DC and rumble out
@@ -228,6 +229,8 @@ def remaster_one(entry, sounds_dir, category=None):
         amount = 0.10
     
     x = excite(x, rate, amount)
+    if entry['kind'] == 'sfx':
+        x = smooth_grain(x, rate)
     x = denoise(x)
     if category:
         x = sweeten(x, category, entry['index'])

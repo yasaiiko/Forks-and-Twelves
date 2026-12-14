@@ -3,7 +3,9 @@
 The original does not stop at the tile grid: BSP lines inside walkable tiles (octagonal pillars, chamfered
 corners, diagonal walls, counters around NPCs and riddle doors) also block. A move between two tiles is blocked
 when a line crosses the segment joining the tile centres, and tiles with a diagonal wall next to their centre
-cannot be entered (unless they are the only way through or hold a script event). Lines with bit 3 of flag byte 2 do not block: they are
+cannot be entered (unless they are the only way through or hold a script event). Some columns exist only in the
+3D geometry (no BSP line): a walkable tile whose centre is enclosed on all sides by tall vertical faces is closed
+too (mesh_pillars). Lines with bit 3 of flag byte 2 do not block: they are
 the frames of exits and doorways. Doors are left to the door logic.
 
 Output per tile: 4-bit mask of blocked directions, bit i = engine direction i (0 N, 1 E, 2 S, 3 W).
@@ -139,6 +141,49 @@ def level_move_blocks(data_root: str, name: str, commands) -> list:
                        start=spawn_cell(bsp), protect=event_cells(events))
 
 
+PILLAR_MIN_HEIGHT = 48   # game units (a tile is 64): taller than a step or a table
+PILLAR_REACH = 20        # face centres within this distance of the tile centre (x and y)
+
+
+def mesh_pillars(surfaces, tiles, grid: int = 32, tile: int = 64, protect=frozenset()) -> set:
+    """Tiles holding a column drawn only in the level mesh: tall vertical faces near the centre that surround it
+    in all 8 compass sectors."""
+    sectors = {}
+    for surf in surfaces:
+        pos = surf["pos"]
+        for i in range(0, len(pos) - 8, 9):
+            tri = [pos[i:i + 3], pos[i + 3:i + 6], pos[i + 6:i + 9]]
+            ux, uy, uz = (tri[1][k] - tri[0][k] for k in range(3))
+            vx, vy, vz = (tri[2][k] - tri[0][k] for k in range(3))
+            nx, ny, nz = uy * vz - uz * vy, uz * vx - ux * vz, ux * vy - uy * vx
+            norm = math.sqrt(nx * nx + ny * ny + nz * nz)
+            zs = [p[2] for p in tri]
+            if norm == 0 or abs(nz) / norm > 0.3 or max(zs) - min(zs) < PILLAR_MIN_HEIGHT * 0.5:
+                continue
+            cx, cy = sum(p[0] for p in tri) / 3, sum(p[1] for p in tri) / 3
+            c, r = int(cx // tile), int(cy // tile)
+            if not (0 <= r < grid and 0 <= c < grid) or tiles[r * grid + c] & 4:
+                continue
+            dx, dy = cx - (c + 0.5) * tile, cy - (r + 0.5) * tile
+            if abs(dx) >= PILLAR_REACH or abs(dy) >= PILLAR_REACH:
+                continue
+            entry = sectors.setdefault((r, c), [set(), 0.0])
+            entry[0].add(int((math.degrees(math.atan2(dy, dx)) + 360) % 360 // 45))
+            entry[1] = max(entry[1], max(zs) - min(zs))
+    return {cell for cell, (secs, height) in sectors.items()
+            if len(secs) == 8 and height >= PILLAR_MIN_HEIGHT and cell not in protect}
+
+
+def close_tiles(mask, cells, grid: int = 32) -> None:
+    """No move may enter (or leave) the given tiles."""
+    for r, c in cells:
+        mask[r * grid + c] = 15
+        for f, (dr, dc) in enumerate(DIRS):
+            r2, c2 = r - dr, c - dc  # the neighbour that steps in direction f into (r, c)
+            if 0 <= r2 < grid and 0 <= c2 < grid:
+                mask[r2 * grid + c2] |= 1 << f
+
+
 def event_cells(events) -> frozenset:
     """Tiles holding script events (exits, triggers, NPCs): never closed by the diagonal rule."""
     return frozenset((e["row"], e["col"]) for e in events)
@@ -159,7 +204,16 @@ def main():
             continue
         with open(path, encoding="utf-8") as f:
             level = json.load(f)
-        level["move_block"] = level_move_blocks(data_root, name, level["commands"])
+        mask = level_move_blocks(data_root, name, level["commands"])
+        with open(os.path.join(data_root, "maps", name + ".bsp"), "rb") as f:
+            bsp = f.read()
+        events, _ = export_level.read_scripts(bsp)
+        protect = event_cells(events) | {spawn_cell(bsp)}
+        pillars = mesh_pillars(level.get("surfaces", []), level["tiles"], protect=protect)
+        close_tiles(mask, pillars)
+        level["move_block"] = mask
+        if pillars:
+            print(f"{name}: mesh columns closed at {sorted(pillars)}")
         with open(path, "w", encoding="utf-8") as f:
             json.dump(level, f, separators=(",", ":"))
         print(f"{name}: {sum(bin(m).count('1') for m in level['move_block'])} blocked moves")

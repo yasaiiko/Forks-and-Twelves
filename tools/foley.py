@@ -44,22 +44,23 @@ def block(seed: int) -> np.ndarray:
     ring *= _env(n, 0.001, 1.0)
     clack = _band(noise, 2500, 7000) * _env(n, 0.0002, 120) * 0.35
     x = body + knock + ring * 0.55 + clack
-    return np.tanh(1.6 * x)
+    return signal.sosfilt(signal.butter(2, 7000, fs=RATE, output="sos"), np.tanh(1.2 * x))
 
 
 def stone_grind(seed: int) -> np.ndarray:
+    """Slab dragging over stone: a smooth low scrape and rumble. No impulses: they read as crackling."""
     rng = np.random.default_rng(seed)
     n = int(RATE * rng.uniform(0.8, 1.0))
     t = np.arange(n) / RATE
     noise = rng.standard_normal(n)
-    # Rough, irregular scraping: band noise modulated by a jittery envelope.
-    jitter = np.abs(signal.sosfilt(signal.butter(2, 18, fs=RATE, output="sos"), rng.standard_normal(n))) * 9
-    scrape = _band(noise, 300, 2600) * (0.4 + jitter)
-    rumble = signal.sosfilt(signal.butter(4, 140, fs=RATE, output="sos"), noise) * 3.0
-    shape = np.sin(np.pi * np.clip(t / t[-1], 0, 1)) ** 0.6
-    grit = _band(noise, 3000, 8000) * (rng.random(n) < 0.004) * 4.0
-    x = (scrape * 0.5 + rumble + grit * 0.3) * shape
-    return np.tanh(1.2 * x)
+    # Slow, smooth irregularity in the scrape level (low-passed, so it never clicks).
+    wobble = signal.sosfilt(signal.butter(2, 9, fs=RATE, output="sos"), rng.standard_normal(n))
+    wobble = 0.6 + 0.4 * wobble / (np.max(np.abs(wobble)) + 1e-9)
+    scrape = signal.sosfilt(signal.butter(4, [180, 1400], btype="band", fs=RATE, output="sos"), noise) * wobble
+    rumble = signal.sosfilt(signal.butter(4, 120, fs=RATE, output="sos"), noise) * 3.0
+    shape = np.sin(np.pi * np.clip(t / t[-1], 0, 1)) ** 0.8
+    x = (scrape * 0.6 + rumble) * shape
+    return signal.sosfilt(signal.butter(2, 3000, fs=RATE, output="sos"), x)
 
 
 SOUNDS = {"block": block, "stone_grind": stone_grind}
