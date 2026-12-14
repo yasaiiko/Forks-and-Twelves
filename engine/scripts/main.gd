@@ -124,6 +124,8 @@ func _ready() -> void:
 	add_child(audio)
 	audio.setup(levels.simplify_path().get_base_dir().path_join("sounds"), map_name, remaster)
 	game.audio = audio
+	audio.voice_source = game.voice_source
+	audio.voice_clear = game.voice_clear
 	PauseMenu.apply_audio(cfg)
 	GridPlayer.mouse_scale = float(cfg.get_value("input", "mouse", 0.35))
 	pause_menu = PauseMenu.new()
@@ -146,6 +148,13 @@ func _ready() -> void:
 	game.level_cleared.connect(_on_level_cleared)
 	var vm := ScriptVM.new()
 	vm.setup(loader.data, game)
+	if options.has("dump-lines"):
+		var f := FileAccess.open(str(options["dump-lines"]), FileAccess.WRITE)
+		f.store_string(JSON.stringify({"map": map_name, "language": UiText.language, "lines": vm.voice_lines()}, " "))
+		f.close()
+		print("Voice lines written: ", options["dump-lines"])
+		get_tree().quit()
+		return
 	vm.previous_map = Session.previous_map
 	if not options.has("map"):
 		vm.fired = Session.fired_for(map_name)
@@ -563,7 +572,7 @@ const LANG_BY_LOCALE := {"es": "Spanish", "de": "German", "fr": "French", "it": 
 
 
 func _apply_language(level: Dictionary, map_name: String, cfg: ConfigFile) -> void:
-	var lang := str(cfg.get_value("game", "language", LANG_BY_LOCALE.get(OS.get_locale_language(), "English")))
+	var lang := str(options.get("lang", cfg.get_value("game", "language", LANG_BY_LOCALE.get(OS.get_locale_language(), "English"))))
 	UiText.load_language(lang)
 	var path := ProjectSettings.globalize_path("res://").path_join("../gamedata/strings.json").simplify_path()
 	if lang == "English" or not FileAccess.file_exists(path):

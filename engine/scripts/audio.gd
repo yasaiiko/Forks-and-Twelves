@@ -13,8 +13,9 @@ var _ambient: AudioStreamPlayer
 var _rng := RandomNumberGenerator.new()
 
 
-func setup(dir: String, map_name: String, hd: bool) -> void:
+func setup(dir: String, level_name: String, hd: bool) -> void:
 	sounds_dir = dir
+	map_name = level_name
 	remaster = hd
 	var idx = JSON.parse_string(FileAccess.get_file_as_string(dir.path_join("index.json")))
 	if typeof(idx) != TYPE_ARRAY:
@@ -29,10 +30,10 @@ func setup(dir: String, map_name: String, hd: bool) -> void:
 	_ambient = AudioStreamPlayer.new()
 	_ambient.bus = "Ambient"
 	add_child(_ambient)
-	var music_id = table["music"].get(map_name)
+	var music_id = table["music"].get(level_name)
 	if music_id != null:
 		_play_loop(_music, int(music_id))
-	var amb = table["ambient"].get(map_name, table["ambient"]["default"])
+	var amb = table["ambient"].get(level_name, table["ambient"]["default"])
 	_play_loop(_ambient, int(amb))
 
 
@@ -300,3 +301,117 @@ func footstep(surface := "") -> void:
 	add_child(p)
 	p.finished.connect(p.queue_free)
 	p.play()
+
+
+var _voice: AudioStreamPlayer
+var _voice3d: AudioStreamPlayer3D
+var _voice_meta := {}
+var _voice_meta_lang := ""
+var map_name := ""
+## Set by main: tile -> world position of whoever speaks there, and "can the listener hear this point directly?".
+var voice_source: Callable
+var voice_clear: Callable
+const UNPOSITIONED := ["narrator", "ellon"]  # the narrator and the wand in your hand speak "in your head"
+
+
+func _load_voice_meta(language: String) -> void:
+	if _voice_meta_lang == language:
+		return
+	_voice_meta_lang = language
+	_voice_meta = {}
+	var path := sounds_dir.get_base_dir().path_join("voices").path_join(language).path_join(map_name + "_voices.json")
+	if FileAccess.file_exists(path):
+		var d = JSON.parse_string(FileAccess.get_file_as_string(path))
+		if typeof(d) == TYPE_DICTIONARY:
+			_voice_meta = d
+
+
+func _ensure_voice_bus() -> void:
+	if AudioServer.get_bus_index("Voice") == -1:
+		AudioServer.add_bus()
+		var i := AudioServer.bus_count - 1
+		AudioServer.set_bus_name(i, "Voice")
+		AudioServer.set_bus_send(i, "Master")
+
+
+## Spoken dialog line (tools/voices.py): gamedata/voices/<language>/<md5 of the text>.wav. Characters sound from
+## where they stand (3D) and are muffled through walls and closed doors; the narrator and Ellon are not positioned.
+## Starting a line cuts the previous one; the music ducks while someone speaks. Returns the line's length in
+## seconds (0 = no recording).
+func play_voice(text: String, language: String) -> float:
+	stop_voice()
+	if sounds_dir == "":
+		return 0.0
+	var key := text.strip_edges().md5_text()
+	var path := sounds_dir.get_base_dir().path_join("voices").path_join(language).path_join(key + ".wav")
+	if not FileAccess.file_exists(path):
+		return 0.0
+	var s := AudioStreamWAV.load_from_file(path)
+	if s == null:
+		return 0.0
+	_ensure_voice_bus()
+	_load_voice_meta(language)
+	var meta: Dictionary = _voice_meta.get(key, {})
+	var role := str(meta.get("role", "narrator"))
+	var cell_a: Array = meta.get("cell", [-1, -1])
+	var cell := Vector2i(int(cell_a[0]), int(cell_a[1]))
+	if role not in UNPOSITIONED and cell.x >= 0 and voice_source.is_valid() and get_tree().current_scene:
+		if _voice3d == null:
+			_voice3d = AudioStreamPlayer3D.new()
+			_voice3d.bus = "Voice"
+			_voice3d.unit_size = 3.0
+			_voice3d.max_db = 3.0
+			_voice3d.max_distance = 30.0
+			_voice3d.finished.connect(_unduck)
+			get_tree().current_scene.add_child(_voice3d)
+		_voice3d.position = voice_source.call(cell)
+		_voice3d.stream = s
+		_update_occlusion(true)
+		_voice3d.play()
+	else:
+		if _voice == null:
+			_voice = AudioStreamPlayer.new()
+			_voice.bus = "Voice"
+			add_child(_voice)
+			_voice.finished.connect(_unduck)
+		_voice.stream = s
+		_voice.play()
+	var m := AudioServer.get_bus_index("Music")
+	if m >= 0:
+		AudioServer.set_bus_volume_db(m, -14.0)
+	return s.get_length()
+
+
+## Muffling follows the listener: through a wall or a closed door the voice loses its highs and some level.
+func _update_occlusion(instant := false) -> void:
+	if _voice3d == null or not voice_clear.is_valid():
+		return
+	var clear: bool = voice_clear.call(_voice3d.position)
+	var cutoff := 20500.0 if clear else 650.0
+	var db := 0.0 if clear else -5.0
+	if instant:
+		_voice3d.attenuation_filter_cutoff_hz = cutoff
+		_voice3d.volume_db = db
+	else:
+		_voice3d.attenuation_filter_cutoff_hz = lerpf(_voice3d.attenuation_filter_cutoff_hz, cutoff, 0.15)
+		_voice3d.volume_db = lerpf(_voice3d.volume_db, db, 0.15)
+	_voice3d.attenuation_filter_db = -24.0
+
+
+func _process(_delta: float) -> void:
+	if _voice3d and _voice3d.playing:
+		_update_occlusion()
+
+
+func stop_voice() -> void:
+	if _voice and _voice.playing:
+		_voice.stop()
+	if _voice3d and _voice3d.playing:
+		_voice3d.stop()
+	_unduck()
+
+
+func _unduck() -> void:
+	var m := AudioServer.get_bus_index("Music")
+	if m >= 0:
+		AudioServer.set_bus_volume_db(m, -6.0)

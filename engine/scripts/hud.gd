@@ -243,6 +243,7 @@ func _set_dialog_text(text: String) -> void:
 	var runes := ["\u16a0", "\u16a2", "\u16a6", "\u16a8"]
 	var tex := RuneLock.rune_textures()
 	_dialog_text.clear()
+	_dialog_text.push_customfx(_fade_fx, {})
 	var chunk := ""
 	for ch in text:
 		var r := runes.find(ch)
@@ -253,6 +254,7 @@ func _set_dialog_text(text: String) -> void:
 		else:
 			chunk += ch
 	_dialog_text.add_text(chunk)
+	_dialog_text.pop()
 
 
 func _label(text: String, font: Font, size: int) -> Label:
@@ -497,16 +499,33 @@ func open_rune_lock(code: String, done: Callable) -> void:
 	done.call(ok)
 
 
+const FadeInFx := preload("res://scripts/fade_in_fx.gd")
+var _fade_fx := FadeInFx.new()
+var _reveal_tween: Tween
+
+
+## First press while the words are still appearing shows them all; the next one moves on.
 func advance_dialog() -> void:
+	if _reveal_tween and _reveal_tween.is_running():
+		_reveal_tween.kill()
+		_fade_fx.reveal = 1.0e9
+		return
 	_next_dialog()
 
 
 func _next_dialog() -> void:
 	if _dialog_queue.is_empty():
 		_dialog.visible = false
+		var a = get_tree().current_scene.get_node_or_null("Audio") if get_tree().current_scene else null
+		if a:
+			a.stop_voice()
 		return
 	var more := _dialog_queue.size() > 1
 	var text: String = str(_dialog_queue.pop_front()).strip_edges()
+	var audio = get_tree().current_scene.get_node_or_null("Audio") if get_tree().current_scene else null
+	var spoken := 0.0
+	if audio:
+		spoken = audio.play_voice(text, UiText.language)
 	# A first line in capitals is a heading (INTRODUCTION, MAGIC MAP...): shown as a gold title.
 	var first := text.get_slice("\n", 0)
 	if text.contains("\n") and first.length() < 48 and first == first.to_upper():
@@ -519,6 +538,14 @@ func _next_dialog() -> void:
 	_dialog.visible = true
 	_dialog.modulate.a = 0.0
 	create_tween().tween_property(_dialog, "modulate:a", 1.0, 0.25)
+	# The words surface with the voice (its length paces them); unvoiced lines at a calm reading pace.
+	var total := float(text.length()) + _fade_fx.soft
+	var seconds := spoken * 0.92 if spoken > 0.0 else clampf(text.length() * 0.022, 0.5, 3.5)
+	if _reveal_tween:
+		_reveal_tween.kill()
+	_fade_fx.reveal = 0.0
+	_reveal_tween = create_tween()
+	_reveal_tween.tween_property(_fade_fx, "reveal", total, seconds)
 
 
 func hide_dialog() -> void:

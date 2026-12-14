@@ -1120,6 +1120,54 @@ func _collect(cell: Vector2i) -> void:
 	pickups.erase(cell)
 
 
+## Where the speaker of a line triggered at `cell` stands: the nearest character (NPC) within a few tiles; else,
+## next to a door, the far side of it (the dwarf who answers through the closed gate); else the tile itself.
+func voice_source(cell: Vector2i) -> Vector3:
+	var best: Node3D = null
+	var best_d := 6.5
+	for e in entity_list:
+		if str(e["thing"].get("kind", "")) != "npc" or e["sprite"] == null or not e["sprite"].visible:
+			continue
+		var d := Vector2(e["cell"] - cell).length()
+		if d < best_d:
+			best_d = d
+			best = e["sprite"]
+	if best:
+		return best.position + Vector3(0, 0.6, 0)
+	var door := Vector2i(-1, -1)
+	var door_d := 3.5
+	for dc in doors:
+		var d := Vector2(dc - cell).length()
+		if d < door_d:
+			door_d = d
+			door = dc
+	if door.x >= 0:
+		var away := Vector2(door - cell).normalized()
+		var behind := Vector2i(roundi(door.x + away.x), roundi(door.y + away.y))
+		return Grid.cell_to_world(behind, grid.floor_at(door) + 0.6)
+	return Grid.cell_to_world(cell, grid.floor_at(cell) + 0.6)
+
+
+## True when nothing solid stands between the listener (camera) and `at`: walls and closed doors muffle voices.
+func voice_clear(at: Vector3) -> bool:
+	if player == null or grid == null:
+		return true
+	var from := player.global_position
+	var a := Vector2(from.x, from.z)
+	var b := Vector2(at.x, at.z)
+	var src := Vector2i(int(floor(b.y)), int(floor(b.x)))
+	var lis := Vector2i(int(floor(a.y)), int(floor(a.x)))
+	var steps := int(a.distance_to(b) / 0.2)
+	for k in range(1, steps):
+		var p := a.lerp(b, float(k) / steps)
+		var c := Vector2i(int(floor(p.y)), int(floor(p.x)))
+		if c == src or c == lis:
+			continue
+		if not grid.is_walkable(c):
+			return false
+	return true
+
+
 func _sfx(role: String, at = null) -> void:
 	if audio:
 		audio.play(role, at)

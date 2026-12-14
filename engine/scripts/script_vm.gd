@@ -74,6 +74,38 @@ func text(index: int) -> String:
 	return clean(strings[index]) if index >= 0 and index < strings.size() else ""
 
 
+## Every line this level can put in the dialog box, exactly as shown (for tools/voices.py). The voice file of a
+## line is named after the MD5 of its stripped text, so any change of wording simply has no voice yet.
+func voice_lines() -> Array:
+	var cell_of := {}
+	for cell in events:
+		for e in events[cell]:
+			for i in range(int(e["start"]), int(e["start"]) + int(e["count"])):
+				cell_of[i] = [cell.x, cell.y]
+	var out: Array = []
+	for i in commands.size():
+		var c: Dictionary = commands[i]
+		var a: Array = c["args"]
+		var t := ""
+		var idx := -1
+		match str(c["name"]):
+			"EV_MESSAGE", "EV_FORCEMESSAGE", "EV_NOTE":
+				idx = int(a[0])
+				t = text(idx)
+			"EV_DIALOG":
+				idx = int(a[2])
+				t = text(idx)
+			"EV_WANDCHAT":
+				if int(a[0]) < wand_chats.size():
+					t = "Ellon: " + clean(wand_chats[int(a[0])])
+		t = t.strip_edges()
+		if t == "":
+			continue
+		out.append({"key": t.md5_text(), "text": t, "kind": str(c["name"]), "type": int(a[0]),
+				"string": idx, "cell": cell_of.get(i, [-1, -1]), "command": i})
+	return out
+
+
 ## Per-command trigger masks (byte 5 / byte 6 of each command), one bit per direction:
 ## byte5 >> 4 = entering the tile, byte5 & 15 = leaving it, byte6 >> 4 = using it (facing it).
 ## Bits by movement / facing direction, verified on every single-direction enter command (255 of 255).
