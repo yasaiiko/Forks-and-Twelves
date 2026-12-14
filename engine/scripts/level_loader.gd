@@ -240,8 +240,15 @@ func _build_things(dir: String, scale: float) -> Node3D:
 			# The DS portal burns: a ring of fire over its spiked rim, lighting the cave orange.
 			var pf := Fx.portal()
 			pf.position = base_pos + Vector3(0, 0.04, 0)
+			pf.set_meta("portal_lit", true)
 			layer.add_child(pf)
 			record["nodes"].append(pf)
+			var pe := Fx.portal_embers()  # dormant look (Game.light_portals picks one)
+			pe.position = pf.position
+			pe.set_meta("portal_lit", false)
+			pe.visible = false
+			layer.add_child(pe)
+			record["nodes"].append(pe)
 			var pl := OmniLight3D.new()
 			pl.light_color = Color(1.0, 0.5, 0.18)
 			pl.light_energy = 2.2
@@ -253,6 +260,8 @@ func _build_things(dir: String, scale: float) -> Node3D:
 			pl.distance_fade_length = 3.0
 			pl.position = base_pos + Vector3(0, 0.5, 0)
 			pl.set_meta("base_energy", pl.light_energy)
+			pl.set_meta("portal_light", true)
+			record["nodes"].append(pl)
 			layer.add_child(pl)
 			lights.append(pl)
 		if props.has(key):

@@ -150,6 +150,7 @@ func _ready() -> void:
 	game.level_cleared.connect(_on_level_cleared)
 	var vm := ScriptVM.new()
 	vm.setup(loader.data, game)
+	game.light_portals(vm)
 	if options.has("dump-lines"):
 		var f := FileAccess.open(str(options["dump-lines"]), FileAccess.WRITE)
 		f.store_string(JSON.stringify({"map": map_name, "language": UiText.language, "lines": vm.voice_lines()}, " "))

@@ -333,6 +333,19 @@ const PORTAL_LEVELS := {0: "map_m01", 1: "map_m02", 2: "map_m03", 5: "map_m04", 
 		8: "map_m06", 9: "map_m07", 10: "map_m08", 11: "map_hub"}
 
 
+## Whether the Fire Portal on `cell` leads somewhere the player may go: 1 lit, 0 dormant, -1 no portal there.
+func portal_state(cell: Vector2i) -> int:
+	for e in events.get(cell, []):
+		for i in range(int(e["start"]), int(e["start"]) + int(e["count"])):
+			if i < commands.size() and int(commands[i]["op"]) == 59:
+				var target: String = PORTAL_LEVELS.get(int(commands[i]["args"][0]), "")
+				if target == "":
+					continue
+				var session = (Engine.get_main_loop() as SceneTree).root.get_node_or_null("Session")
+				return 1 if target == "map_hub" or session == null or session.fired.has(target) else 0
+	return -1
+
+
 func _fire_portal(a: Array) -> bool:
 	var target: String = PORTAL_LEVELS.get(int(a[0]), "")
 	if target == "":

@@ -732,6 +732,24 @@ func _wand_react(kind: int, always := false) -> void:
 	hud.wand_quip(ScriptVM.clean(parts[rng.randi_range(1, parts.size() - 1)].replace("\u007f", "...")).strip_edges())
 
 
+## Fire Portals burn when they lead to a level already reached and only smoulder (embers) when dormant, as on
+## the DS, where the hub's portals light up as the levels are completed. level_loader builds both looks.
+func light_portals(vm) -> void:
+	for e in entity_list:
+		if str(e["thing"].get("name", "")) != "Fire Portal":
+			continue
+		var lit: bool = vm.portal_state(e["cell"]) != 0
+		for n in e["nodes"]:
+			if not is_instance_valid(n):
+				continue
+			if n.has_meta("portal_lit"):
+				n.visible = bool(n.get_meta("portal_lit")) == lit
+			if n is OmniLight3D and n.has_meta("portal_light"):
+				n.light_color = Color(1.0, 0.5, 0.18) if lit else Color(1.0, 0.22, 0.06)
+				n.light_energy = float(n.get_meta("base_energy")) * (1.0 if lit else 0.35)
+				n.set_meta("base_energy", n.light_energy)
+
+
 func award_secret() -> void:
 	secrets += 1
 	_sfx("secret")
