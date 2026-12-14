@@ -22,8 +22,9 @@ func _initialize() -> void:
 	test_effects()
 	test_xp_curve()
 	test_audio_map()
+	test_m01_doors_and_hints()
 	# A script error aborts a test silently, so also require every check to have run.
-	var expected := 42 + (0 if skipped_levels else 10)
+	var expected := 42 + (0 if skipped_levels else 3) + (0 if skipped_levels else 10)
 	if passed + failures != expected:
 		failures += 1
 		printerr("FAIL: %d of %d checks ran (script error?)" % [passed + failures - 1, expected])
@@ -190,6 +191,13 @@ class FakeGame:
 		lock_results.append(ok)
 	var potions := 0
 	var large_potions := 0
+	var line_ops: Array = []
+	func open_line(line: int) -> void:
+		line_ops.append(["open", line])
+	func close_line(line: int) -> void:
+		line_ops.append(["close", line])
+	func set_line_locked(line: int, value: bool) -> void:
+		line_ops.append(["lock" if value else "unlock", line])
 	func lerp_flat(flat: int, height: float, _ms: int) -> void:
 		flats[flat] = height
 
@@ -297,3 +305,30 @@ func test_audio_map() -> void:
 		a.index.append({"volume": 32 if i == 90 else 128})
 	check(absf(a.record_db(90) + 12.04) < 0.1 and a.record_db(5) == 0.0, "header volume 32 is -12 dB")
 	a.free()
+
+
+## Level 1 scripts: tiles beside the rune door (line 152) close it behind the player (op 16), they never open it;
+## only the puzzle does (UNLOCK, op 15, LOCK). The magic map hint (leave event) shows once.
+func test_m01_doors_and_hints() -> void:
+	if skipped_levels:
+		return
+	var path := ProjectSettings.globalize_path("res://").path_join("../gamedata/levels/map_m01/level.json")
+	var level = JSON.parse_string(FileAccess.get_file_as_string(path))
+	var g := FakeGame.new()
+	var vm := ScriptVM.new()
+	vm.setup(level, g)
+	vm.on_enter(Vector2i(14, 19), 1)
+	vm.on_enter(Vector2i(14, 21), 3)
+	var opened := g.line_ops.filter(func(o): return o[0] == "open" and int(o[1]) == 152)
+	var closed := g.line_ops.filter(func(o): return o[0] == "close" and int(o[1]) == 152)
+	check(opened.is_empty() and not closed.is_empty(), "walking past the rune door closes it, never opens it: %s" % [g.line_ops])
+	g.hud.said.clear()
+	for k in 3:
+		vm.on_leave(Vector2i(9, 16), 1)
+		vm.on_leave(Vector2i(9, 16), 3)
+	check(g.hud.said.size() == 1, "magic map hint shows once (%d)" % g.hud.said.size())
+	g.line_ops.clear()
+	g.hud.answer = vm.text(0x26).strip_edges()
+	vm.on_use(Vector2i(13, 20), 1)
+	var seq := g.line_ops.map(func(o): return o[0])
+	check(seq.slice(0, 3) == ["unlock", "open", "lock"], "the right runes unlock, open and re-lock: %s" % [seq])

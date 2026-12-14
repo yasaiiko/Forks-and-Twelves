@@ -546,10 +546,25 @@ func flash_hurt() -> void:
 	create_tween().tween_property(_hurt, "color:a", 0.0, 0.4)
 
 
-func show_banner(title: String, subtitle: String) -> void:
+var _banner_tween: Tween
+
+
+## Big centred message. With `seconds` > 0 it fades away by itself (level up, level cleared); 0 keeps it (death).
+func show_banner(title: String, subtitle: String, seconds := 0.0) -> void:
 	_banner.text = title
 	_sub.text = subtitle
 	_banner.visible = true
 	_sub.visible = true
 	_banner.modulate.a = 0.0
-	create_tween().tween_property(_banner, "modulate:a", 1.0, 0.8)
+	_sub.modulate.a = 1.0
+	if _banner_tween:
+		_banner_tween.kill()
+	_banner_tween = create_tween()
+	_banner_tween.tween_property(_banner, "modulate:a", 1.0, 0.8)
+	if seconds > 0.0:
+		_banner_tween.tween_interval(seconds)
+		_banner_tween.tween_property(_banner, "modulate:a", 0.0, 1.0)
+		_banner_tween.parallel().tween_property(_sub, "modulate:a", 0.0, 1.0)
+		_banner_tween.tween_callback(func():
+			_banner.visible = false
+			_sub.visible = false)

@@ -724,11 +724,29 @@ func set_line_locked(line: int, value: bool) -> void:
 		locked.erase(door_lines[line])
 
 
-## Opcode 16 (an EV_*LINE variant) opens a door from a script: levers, mechanisms, cutscenes.
+## Opcode 15 (EV_*LINE) opens a door from a script; a locked door stays shut (rune doors are unlocked by their
+## puzzle first). Doors opened this way make no "locked" complaint.
 func open_line(line: int) -> void:
-	if door_lines.has(line):
-		locked.erase(door_lines[line])
-		open_door(door_lines[line])
+	if not door_lines.has(line):
+		return
+	if locked.has(door_lines[line]):
+		_say(UiText.msg("locked"))
+		return
+	open_door(door_lines[line])
+
+
+## Opcode 16 closes a door again (doors shut behind the player), unless something stands in the doorway.
+func close_line(line: int) -> void:
+	if not door_lines.has(line):
+		return
+	var cell: Vector2i = door_lines[line]
+	if grid.closed_doors.has(cell) or (player and player.cell == cell) or is_occupied(cell):
+		return
+	grid.closed_doors[cell] = true
+	var node: Node3D = doors.get(cell)
+	if node:
+		node.create_tween().set_trans(Tween.TRANS_SINE).tween_property(node, "position:y", node.position.y - 0.95, 0.6)
+		_sfx("stone_grind", node.position)
 
 
 func open_door(cell: Vector2i) -> void:
@@ -993,7 +1011,7 @@ func _kill(m: Dictionary) -> void:
 	if monsters_alive() == 0:
 		cleared = true
 		if hud:
-			hud.show_banner(UiText.msg("level_cleared"), UiText.msg("all_defeated", [_monster_total]))
+			hud.show_banner(UiText.msg("level_cleared"), UiText.msg("all_defeated", [_monster_total]), 5.0)
 		level_cleared.emit()
 		gain_xp(GameRules.CLEAR_BONUS_XP)
 
@@ -1011,7 +1029,8 @@ func gain_xp(amount: int) -> void:
 		level_acc += GameRules.LEVEL_UP_STAT
 		_sfx("secret")
 		if hud:
-			hud.show_banner(UiText.code(188, "LEVEL UP!"), "%s +%d" % [UiText.menu(151).trim_suffix(":"), GameRules.LEVEL_UP_HEALTH])
+			hud.show_banner(UiText.code(188, "LEVEL UP! Level: %1").replace("%1", str(level)),
+					"%s +%d" % [UiText.menu(151).trim_suffix(":"), GameRules.LEVEL_UP_HEALTH], 3.5)
 	_refresh_hud()
 
 

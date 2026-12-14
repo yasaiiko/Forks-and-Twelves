@@ -129,13 +129,30 @@ func on_use(cell: Vector2i, dir: int) -> void:
 			return
 
 
+## Leaving `cell` moving in `dir`. Like entering, an event runs once (messages, notes, tutorials) unless its tile
+## uses states or the block was cut short.
 func on_leave(cell: Vector2i, dir: int) -> void:
 	if not events.has(cell):
 		return
 	if debug:
 		print("script: leave ", cell, " dir ", dir)
 	for e in events[cell]:
-		if not _run_block(int(e["start"]), int(e["count"]), 0, Trigger.LEAVE, dir, cell):
+		var key := "%d" % int(e["id"])
+		if fired.has(key) and not stateful.has(cell):
+			continue
+		var any := false
+		var st: int = _state(cell)
+		for i in range(int(e["start"]), int(e["start"]) + int(e["count"])):
+			if matches(commands[i], Trigger.LEAVE, dir) and _cmd_state(commands[i]) == st:
+				any = true
+		if not any:
+			continue
+		fired[key] = true
+		_aborted = false
+		var go_on := _run_block(int(e["start"]), int(e["count"]), 0, Trigger.LEAVE, dir, cell)
+		if _aborted:
+			fired.erase(key)
+		if not go_on:
 			return
 
 
@@ -335,8 +352,12 @@ func _run(c: Dictionary) -> bool:
 		"EV_LOCK", "EV_UNLOCK":
 			game.set_line_locked(int(a[0]) | (int(a[1]) << 8), c["name"] == "EV_LOCK")
 		"EV_*LINE":
-			if int(c["op"]) == 16:
+			# Op 15 opens a door line (it stays shut while locked: puzzles UNLOCK, open, LOCK again); op 16 closes
+			# it. Door tiles carry op 15 on "use" and the tiles beside them op 16 on "enter": a door shuts behind you.
+			if int(c["op"]) == 15:
 				game.open_line(int(a[0]) | (int(a[1]) << 8))
+			elif int(c["op"]) == 16:
+				game.close_line(int(a[0]) | (int(a[1]) << 8))
 		"EV_SCREENSHAKE":
 			game.player.hurt()
 		"EV_SETDRAGONMOOD":
