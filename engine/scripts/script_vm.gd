@@ -203,7 +203,9 @@ func on_enter(cell: Vector2i, dir: int = -1) -> void:
 				is_exit = true
 		if fired.has(key) and not is_exit and not stateful.has(cell):
 			continue
-		var trigger := Trigger.ALL if dir < 0 else Trigger.ENTER
+		# A level exit takes you whichever way you step onto it: level 1's exit sits in a sunken pocket entered from
+		# the south, while its mask only names one direction, and the level could not be left.
+		var trigger := Trigger.ALL if dir < 0 or is_exit else Trigger.ENTER
 		var any := false
 		var st: int = _state(cell)
 		for i in range(int(e["start"]), int(e["start"]) + int(e["count"])):
