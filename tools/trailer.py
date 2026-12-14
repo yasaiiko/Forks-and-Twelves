@@ -20,21 +20,23 @@ ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 FONT = os.path.join(ROOT, "engine", "fonts", "IMFellEnglish-Regular.ttf")
 DS_CROP = "960:720:220:0"  # the DS screen inside the emulator recording (1280x720)
 
+RM = "remake.mp4"  # the remaster recording inside <remaster_clips_dir>
+SPLIT_RM = 31.0  # where the remastered hall starts in it, for the side-by-side shot
 # (kind, source, start s, length s, label, transition into the next shot)
 SHOTS = [
     ("card", "open1", 0, 3.0, "", "fade"),
     ("ds", None, 43.5, 4.0, "NINTENDO DS  ·  2007", "pixelize"),
-    ("rm", "01_menu.mp4", 1.0, 4.5, "REMASTERED  ·  PC", "fadeblack"),
-    ("ds", None, 60.0, 3.2, "NINTENDO DS  ·  2007", "pixelize"),
-    ("rm", "02_intro.mp4", 3.5, 5.5, "REMASTERED  ·  PC", "wipeleft"),
-    ("ds", None, 72.0, 3.0, "NINTENDO DS  ·  2007", "pixelize"),
-    ("rm", "06_hall.mp4", 11.0, 5.0, "REMASTERED  ·  PC", "circleopen"),
-    ("ds", None, 81.0, 3.5, "NINTENDO DS  ·  2007", "pixelize"),
-    ("rm", "03_combat.mp4", 1.0, 5.0, "REMASTERED  ·  PC", "slideleft"),
-    ("ds", None, 122.0, 3.0, "NINTENDO DS  ·  2007", "pixelize"),
-    ("rm", "04_rune_door.mp4", 0.5, 4.5, "REMASTERED  ·  PC", "fadeblack"),
+    ("rm", RM, 0.3, 3.6, "REMASTERED  ·  PC", "fadeblack"),
+    ("ds", None, 60.0, 4.0, "NINTENDO DS  ·  2007", "pixelize"),
+    ("rm", RM, 9.5, 5.0, "REMASTERED  ·  PC", "wipeleft"),
+    ("ds", None, 80.0, 4.0, "NINTENDO DS  ·  2007", "pixelize"),
+    ("rm", RM, 25.0, 4.5, "REMASTERED  ·  PC", "circleopen"),
+    ("ds", None, 121.0, 3.5, "NINTENDO DS  ·  2007", "pixelize"),
+    ("rm", RM, 50.8, 4.2, "REMASTERED  ·  PC", "slideleft"),
+    ("ds", None, 126.0, 3.0, "NINTENDO DS  ·  2007", "pixelize"),
+    ("rm", RM, 57.8, 4.5, "REMASTERED  ·  PC", "fadeblack"),
     ("card", "new_pc", 0, 2.4, "", "fade"),
-    ("rm", "05_belt.mp4", 3.0, 6.0, "NEW: INVENTORY MADE FOR MOUSE & KEYBOARD", "fadeblack"),
+    ("rm", RM, 69.0, 6.0, "REAL-TIME LIGHT  ·  60 FPS", "fadeblack"),
     ("split", None, 0, 5.0, "", "fade"),
     ("card", "end", 0, 6.0, "", None),
 ]
@@ -117,8 +119,8 @@ def shot(i, s, ds, clips, work):
         # Side by side: the DS hall and the remastered hall.
         vf = (f"[0:v]crop={DS_CROP},scale=960:720:flags=neighbor,pad=960:{H}:0:(oh-ih)/2:color=0x080503[l];"
               f"[1:v]scale=960:540,pad=960:{H}:0:(oh-ih)/2:color=0x080503[r];[l][r]hstack,fps={FPS}")
-        run(["-ss", "86.0", "-t", str(length), "-i", ds, "-ss", "17.0", "-t", str(length),
-             "-i", os.path.join(clips, "06_hall.mp4"), "-filter_complex", vf, *enc, out])
+        run(["-ss", "86.0", "-t", str(length), "-i", ds, "-ss", str(SPLIT_RM), "-t", str(length),
+             "-i", os.path.join(clips, RM), "-filter_complex", vf, *enc, out])
     return out
 
 
