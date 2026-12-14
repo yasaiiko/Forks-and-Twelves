@@ -9,7 +9,8 @@ narrator and Ellon (the wand in your hand) are not positioned. Nothing generated
 
 Needs a Python with coqui-tts (e.g. C:\\dev\\tts\\venv): the first run downloads XTTS-v2 (~1.8 GB, Coqui Public
 Model License: non-commercial use).
-Usage: <tts python> tools/voices.py gamedata/voices/map_m01_Spanish.json [--only narrator,guard] [--force]
+Usage: <tts python> tools/voices.py gamedata/voices/map_m01_Spanish.json [--refs C:\\dev\\tts\\refs] [--only narrator,guard]
+       [--force]
 """
 import hashlib
 import json
@@ -29,7 +30,9 @@ RUNE_WORDS = {
 }
 RUNES = "\u16a0\u16a2\u16a6\u16a8"
 
-# Role -> (XTTS built-in speakers to try, in order; speaking speed; effect).
+# Role -> (XTTS built-in speakers to try, in order; speaking speed; effect). With --refs <dir> (tools/voice_refs.py)
+# each role is cloned from <dir>/<role>.wav instead: Castilian accent and a distinct voice per role.
+SPEED = 1.25  # the playtest found the lines slow
 VOICES = {
     "narrator": (["Damien Black", "Torcull Diarmuid", "Viktor Menelaos"], 0.92, "warm"),   # a man of about 40, chronicler
     "ellon": (["Dionisio Schuyler", "Andrew Chipper", "Luis Moray"], 1.0, "wand"),          # the talking wand
@@ -133,6 +136,7 @@ def main():
     manifest = json.load(open(args[0], encoding="utf-8"))
     only = set(args[args.index("--only") + 1].split(",")) if "--only" in args else None
     force = "--force" in args
+    refs = args[args.index("--refs") + 1] if "--refs" in args else ""
     language = manifest["language"]
     lang = LANG_CODES[language]
     out = os.path.join(os.path.dirname(os.path.abspath(args[0])), language)
@@ -170,9 +174,14 @@ def main():
         if not re.search(r"\w", say):
             continue
         _, speed, kind = VOICES[role]
-        wav = tts.tts(text=say, speaker=speaker_for(role), language=lang, speed=speed, split_sentences=True)
+        ref = os.path.join(refs, role + ".wav") if refs else ""
+        if ref and os.path.exists(ref):
+            wav = tts.tts(text=say, speaker_wav=ref, language=lang, speed=speed * SPEED, split_sentences=True)
+        else:
+            wav = tts.tts(text=say, speaker=speaker_for(role), language=lang, speed=speed * SPEED,
+                          split_sentences=True)
         write_wav(path, effect(np.asarray(wav, dtype=np.float64), kind))
-        print(f"{role:9s} {speaker_for(role):18s} {say[:70]}", flush=True)
+        print(f"{role:9s} {'ref' if refs else speaker_for(role):18s} {say[:70]}", flush=True)
     # Who says each line and from which tile: characters are positioned and occluded live by the engine.
     json.dump(meta, open(os.path.join(out, manifest["map"] + "_voices.json"), "w"), indent=1)
     print(f"{len(done)} lines -> {out}")
