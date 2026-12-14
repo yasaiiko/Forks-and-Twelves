@@ -17,6 +17,8 @@ var wand_max := 100
 var target_name := ""
 var target_ratio := 0.0
 var _talk := 0.0
+var _quip := ""  # Ellon's quick remark, shown in a small bubble beside the frame ("Eww...", "Splat!")
+var _quip_time := 0.0
 var _pulse := 0.0
 var _tex := {}
 
@@ -42,6 +44,32 @@ func has_art() -> bool:
 	return _tex.has("heart_fill") and _tex.has("shield")
 
 
+## Ellon's short reaction to what just happened (wand chats from the ROM): a bubble beside the frame for a moment.
+func wand_quip(text: String, seconds: float = 1.8) -> void:
+	_quip = text
+	_quip_time = seconds
+	ellon_talk(seconds * 0.8)
+
+
+func _draw_wand_quip(frame: Rect2, u: float) -> void:
+	if _quip_time <= 0.0 or _quip == "":
+		return
+	var font: Font = name_font if name_font else number_font
+	if font == null:
+		return
+	var size := int(22 * u)
+	var ts := font.get_string_size(_quip, HORIZONTAL_ALIGNMENT_LEFT, -1, size)
+	var a: float = clamp(_quip_time / 0.3, 0.0, 1.0)
+	var box := Rect2(Vector2(frame.end.x + 6 * u, frame.position.y + 10 * u), ts + Vector2(20, 12) * u)
+	# A little speech bubble of dark wood and parchment-gold, with a tail pointing at the wand.
+	draw_colored_polygon(PackedVector2Array([box.position + Vector2(0, 10 * u), box.position + Vector2(-10 * u, 18 * u),
+			box.position + Vector2(0, 22 * u)]), Color(0.16, 0.1, 0.05, 0.92 * a))
+	draw_rect(box, Color(0.16, 0.1, 0.05, 0.92 * a))
+	draw_rect(box, Color(0.75, 0.6, 0.3, a), false, 1.5 * u)
+	draw_string(font, box.position + Vector2(10 * u, 6 * u + font.get_ascent(size)), _quip, HORIZONTAL_ALIGNMENT_LEFT,
+			-1, size, Color(0.98, 0.9, 0.65, a))
+
+
 ## Ellon speaks: the eye opens for a while.
 func ellon_talk(seconds: float = 3.0) -> void:
 	_talk = max(_talk, seconds)
@@ -54,6 +82,7 @@ func _process(delta: float) -> void:
 		target_name = str(t.get("name", ""))
 		target_ratio = float(t.get("ratio", 0.0))
 	_talk = max(0.0, _talk - delta)
+	_quip_time = max(0.0, _quip_time - delta)
 	_pulse += delta
 	queue_redraw()
 
@@ -106,12 +135,22 @@ func _draw() -> void:
 	else:
 		draw_texture_rect(_tex["wand_frame"], frame, false)
 	if _tex.has("wand_box"):
-		var inner := Rect2(frame.position + frame.size * 0.2, frame.size * 0.6)
+		# The wand lives inside the frame's opening: kept in proportion, it sways in there and whatever would
+		# cross the wood is cut off, so it never draws over the frame.
+		var opening := Rect2(frame.position + frame.size * 0.17, frame.size * 0.66)
+		var tex: Texture2D = _tex["wand_box"]
+		var ts := tex.get_size()
+		var k: float = min(opening.size.x / ts.x, opening.size.y / ts.y) * 0.92
+		var r := Rect2(opening.get_center() - ts * k * 0.5, ts * k)
 		var glow := 1.0
 		if _talk > 0.0:
 			glow = 1.25 + 0.25 * sin(_pulse * 10.0)
-			inner.position.y += sin(_pulse * 7.0) * 2.0 * u
-		draw_texture_rect(_tex["wand_box"], inner, false, Color(glow, glow, glow * 0.9))
+			r.position += Vector2(sin(_pulse * 5.0) * 3.0, sin(_pulse * 7.0) * 4.0) * u
+		var shown := r.intersection(opening)
+		if shown.has_area():
+			var src := Rect2((shown.position - r.position) / k, shown.size / k)
+			draw_texture_rect_region(tex, shown, src, Color(glow, glow, glow * 0.9))
+		_draw_wand_quip(frame, u)
 	var wb := Rect2(Vector2(frame.position.x + 14 * u, frame.end.y + 2 * u), Vector2(frame.size.x - 28 * u, 9 * u))
 	draw_rect(wb.grow(2.0 * u), Color(0.08, 0.075, 0.07, 0.95))
 	draw_rect(wb.grow(2.0 * u), Color(0.42, 0.4, 0.37), false, 1.0 * u)

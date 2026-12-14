@@ -560,6 +560,15 @@ func update_effects(listing: Array) -> void:
 
 
 ## EV_PASSWORD: ask for a rune code; `done` gets true when it is right.
+## Ellon's short remark in a bubble beside the wand (Game._wand_react).
+func wand_quip(text: String) -> void:
+	if _ds:
+		_ds.wand_quip(text)
+		var audio = get_tree().current_scene.get_node_or_null("Audio") if get_tree().current_scene else null
+		if audio:
+			audio.play("dialog_party")
+
+
 func open_rune_lock(code: String, done: Callable) -> void:
 	_rune_lock.open(code)
 	var ok: bool = await _rune_lock.finished

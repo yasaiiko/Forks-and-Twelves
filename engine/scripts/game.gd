@@ -360,7 +360,14 @@ func _strike(m: Dictionary) -> void:
 		_hit_tint(m["sprite"])
 		if m["stats"]["health"] <= 0:
 			_kill(m)
+			if fam in BEAST_FAMILIES:
+				_wand_react(WAND_BEAST)
+			elif r["crit"] or int(m["stats"]["health"]) <= -8:
+				_wand_react(WAND_GORE)
+			else:
+				_wand_react(WAND_SHOT if ranged_weapon else WAND_KILL)
 		else:
+			_wand_react(WAND_HIT)
 			_say(UiText.msg("crit" if r["crit"] else "hit", [UiText.item(m["name"]), r["damage"]]))
 			_flash(m["sprite"], FRAME_PAIN)
 			_msfx(m, "pain")
@@ -445,10 +452,20 @@ func move_entity(index: int, cell: Vector2i, seconds: float) -> void:
 	if e == null or grid == null:
 		return
 	var to := Grid.cell_to_world(cell, grid.floor_at(cell))
+	var model := str(e["thing"].get("kind", "")) == "npc" and bool(e["thing"].get("prop", false))
 	for n in e["nodes"]:
 		if n is Node3D:
 			var dest: Vector3 = Vector3(to.x, n.position.y - grid.floor_at(e["cell"]) + grid.floor_at(cell), to.z)
-			n.create_tween().set_trans(Tween.TRANS_SINE).tween_property(n, "position", dest, max(0.05, seconds))
+			var tw: Tween = n.create_tween().set_trans(Tween.TRANS_SINE)
+			var step: Vector3 = dest - n.position
+			if model and n is MeshInstance3D and Vector2(step.x, step.z).length() > 0.01:
+				# A character drawn as a model first turns to where it is going, then walks there facing ahead
+				# (face_npcs leaves it alone until it arrives).
+				var from_yaw: float = n.rotation.y
+				var to_yaw: float = atan2(step.x, step.z) + NPC_FACING
+				tw.tween_method(func(t: float): n.rotation.y = lerp_angle(from_yaw, to_yaw, t), 0.0, 1.0, NPC_TURN_TIME)
+				n.set_meta("walking_until", Time.get_ticks_msec() + int((NPC_TURN_TIME + seconds) * 1000.0) + 300)
+			tw.tween_property(n, "position", dest, max(0.05, seconds))
 	if e.has("monster"):
 		var m: Dictionary = e["monster"]
 		if monsters.get(m["cell"]) == m:
@@ -681,10 +698,45 @@ func _break(cell: Vector2i) -> void:
 
 
 ## EV_AWARDSECRET: a hidden area was found.
+## Ellon's quick remarks (the ROM's wand chat lists: "chance %,line,line,..."), shown in a bubble by the wand.
+## Lists by index: 0 a hit, 1 the player dies, 2 a melee kill, 3 a ranged kill, 4 a gory kill, 5 a beast killed,
+## 6 low health, 7 a new weapon, 8 a secret. WAND_CHATTINESS scales the DS chances so the wand is heard on PC.
+const WAND_HIT := 0
+const WAND_DEATH := 1
+const WAND_KILL := 2
+const WAND_SHOT := 3
+const WAND_GORE := 4
+const WAND_BEAST := 5
+const WAND_DANGER := 6
+const WAND_NEW_TOY := 7
+const WAND_SECRET := 8
+const WAND_CHATTINESS := 4.0
+const WAND_QUIET_MS := 4000  # at most one remark every few seconds
+const BEAST_FAMILIES := [1, 3, 6, 12]  # rats, spiders, hounds, centipedes ("Down boy!", "Mutt!")
+var _wand_last_ms := -100000
+
+
+func _wand_react(kind: int, always := false) -> void:
+	if scripts == null or kind >= scripts.wand_chats.size() or hud == null or not hud.has_method("wand_quip"):
+		return
+	var now := Time.get_ticks_msec()
+	if not always and now - _wand_last_ms < WAND_QUIET_MS:
+		return
+	var parts: PackedStringArray = str(scripts.wand_chats[kind]).split(",")
+	if parts.size() < 2:
+		return
+	if not always and rng.randf() * 100.0 >= float(parts[0]) * WAND_CHATTINESS:
+		return
+	_wand_last_ms = now
+	# In these lists the glyph 0x7f is an ellipsis ("Eww...", "Hmmm..."), not the dash it is in dialogs.
+	hud.wand_quip(ScriptVM.clean(parts[rng.randi_range(1, parts.size() - 1)].replace("\u007f", "...")).strip_edges())
+
+
 func award_secret() -> void:
 	secrets += 1
 	_sfx("secret")
 	_say(UiText.msg("secret"))
+	_wand_react(WAND_SECRET)
 
 
 ## EV_CRYSTALHEAL: healing crystals restore the player fully.
@@ -1068,8 +1120,11 @@ func _monster_attack(m: Dictionary) -> void:
 		health = 0
 		dead = true
 		player.dead = true
+		_wand_react(WAND_DEATH, true)
 		if hud:
 			hud.show_banner(UiText.t("you_died"), UiText.t("restart_hint"))
+	elif health * 3 < max_health:
+		_wand_react(WAND_DANGER)
 
 
 func _kill(m: Dictionary) -> void:
@@ -1189,6 +1244,8 @@ func _collect(cell: Vector2i) -> void:
 				update_armor()
 				_sfx("pickup_weapon" if GameRules.WEAPONS.has(full) else "pickup")
 				_say(UiText.msg("picked", [UiText.item(full)]))
+				if GameRules.WEAPONS.has(full) and int(inventory[full]) == 1:
+					_wand_react(WAND_NEW_TOY, true)
 		for n in p["nodes"]:
 			n.queue_free()
 	pickups.erase(cell)
@@ -1249,6 +1306,7 @@ func speaker_name(cell: Vector2i) -> String:
 ## Characters drawn as models (the dwarven ghosts) turn to face you, as on the DS, where they always look at the
 ## player. NPC_FACING turns the model so its face (not its profile or back) is the side that looks at you.
 const NPC_FACING := -PI / 2.0
+const NPC_TURN_TIME := 0.45  # seconds a model character takes to turn before it walks off
 
 
 func face_npcs(at: Vector3) -> void:
@@ -1257,6 +1315,8 @@ func face_npcs(at: Vector3) -> void:
 			continue
 		for n in e["nodes"]:
 			if n is MeshInstance3D and n.visible:
+				if int(n.get_meta("walking_until", 0)) > Time.get_ticks_msec():
+					continue  # walking somewhere: it looks where it goes
 				var d: Vector3 = at - n.global_position
 				n.rotation.y = atan2(d.x, d.z) + NPC_FACING
 
