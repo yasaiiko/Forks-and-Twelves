@@ -301,7 +301,7 @@ func _sheet_page() -> Rect2:
 func _use_rect() -> Rect2:
 	var p := _sheet_page()
 	var u := _u()
-	return Rect2(Vector2(p.get_center().x - 90 * u, p.end.y - 92 * u), Vector2(180, 52) * u)
+	return Rect2(Vector2(p.get_center().x - 80 * u, p.end.y - 100 * u), Vector2(160, 70) * u)
 
 
 ## Drawn HD icon of an item (tools/item_icons.py: potions, ales, armor kit), or "" when there is none.
@@ -420,10 +420,12 @@ func _draw() -> void:
 		draw_multiline_string(f, Vector2(sp.position.x + 36 * u, disc.y + 108 * u), desc, HORIZONTAL_ALIGNMENT_LEFT,
 				sp.size.x - 72 * u, int(17 * u), 8 if name == "Quest Log" else 7, INK)
 		var ur := _use_rect()
-		draw_style_box(_style("wood_bar", Vector4(28, 16, 28, 16), 0, true), ur)
-		if _hover_use:
-			draw_rect(ur.grow(-6 * u), Color(GOLD, 0.18))
-		_ink_text(tf, ur, UiText.msg("use_item"), int(21 * u), GOLD, true)
+		var plate := _t("button_wide_hi" if _hover_use else "button_wide")
+		if plate:
+			draw_texture_rect(plate, ur, false)
+		else:
+			draw_style_box(_style("wood_bar", Vector4(28, 16, 28, 16), 0, true), ur)
+		_ink_text(tf, ur, UiText.msg("use_item"), int(20 * u), GOLD, true)
 	var listing: Array = _game.effects.listing()
 	if not listing.is_empty():
 		var ey := lp.end.y + 30 * u

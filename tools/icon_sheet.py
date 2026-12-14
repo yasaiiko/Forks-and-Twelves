@@ -5,6 +5,7 @@ the magenta is keyed out with a soft edge, pink fringes are pulled back to the n
 icon is trimmed, centred and scaled into a 256 x 256 square with a small margin.
 
 Usage: python tools/icon_sheet.py gamedata/ui/item_icon_sheet.jpg [gamedata/ui] [--pixel 40]
+       python tools/icon_sheet.py --buttons gamedata/ui/button_sheet.jpg [gamedata/ui]
 
 --pixel N turns each icon into true low-resolution pixel art, like the DS / 90s PC inventories: reduced to N
 pixels on its long side, hard-edged transparency, a 24-colour palette, then enlarged without smoothing.
@@ -80,8 +81,29 @@ def cut(sheet_path: str, out_dir: str, pixel: int = 0) -> None:
     print(f"{len(SHEET_ORDER)} icons cut from {sheet_path} -> {out_dir}")
 
 
+## UI button sheet (2 x 2): wide button normal / highlighted, square arrow left / right.
+BUTTONS = ["button_wide", "button_wide_hi", "button_left", "button_right"]
+
+
+def cut_buttons(sheet_path: str, out_dir: str) -> None:
+    """Keys and trims each cell, keeping its size and proportions (9-slice-free art drawn stretched to fit)."""
+    im = Image.open(sheet_path).convert("RGB")
+    w, h = im.size
+    rgba = key_magenta(np.asarray(im).astype(np.float32) / 255.0)
+    for k, name in enumerate(BUTTONS):
+        x0, y0 = (k % 2) * w // 2, (k // 2) * h // 2
+        cell = rgba[y0:y0 + h // 2, x0:x0 + w // 2]
+        ys, xs = np.nonzero(cell[..., 3] > 0.5)
+        cell = cell[ys.min():ys.max() + 1, xs.min():xs.max() + 1]
+        Image.fromarray((cell * 255).astype(np.uint8), "RGBA").save(os.path.join(out_dir, name + ".png"))
+    print(f"{len(BUTTONS)} buttons cut from {sheet_path} -> {out_dir}")
+
+
 if __name__ == "__main__":
     args = sys.argv[1:]
+    if args and args[0] == "--buttons":
+        cut_buttons(args[1], args[2] if len(args) > 2 else os.path.dirname(args[1]))
+        sys.exit(0)
     px = 0
     if "--pixel" in args:
         i = args.index("--pixel")

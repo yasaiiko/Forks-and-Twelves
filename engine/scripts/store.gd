@@ -242,11 +242,11 @@ func _button(which: String) -> Rect2:
 	var u := _u()
 	match which:
 		"less":
-			return Rect2(Vector2(p.position.x + 40 * u, p.end.y - 150 * u), Vector2(52, 44) * u)
+			return Rect2(Vector2(p.position.x + 38 * u, p.end.y - 156 * u), Vector2(50, 50) * u)
 		"more":
-			return Rect2(Vector2(p.end.x - 92 * u, p.end.y - 150 * u), Vector2(52, 44) * u)
+			return Rect2(Vector2(p.end.x - 88 * u, p.end.y - 156 * u), Vector2(50, 50) * u)
 		_:
-			return Rect2(Vector2(p.get_center().x - 100 * u, p.end.y - 92 * u), Vector2(200, 52) * u)
+			return Rect2(Vector2(p.get_center().x - 80 * u, p.end.y - 98 * u), Vector2(160, 70) * u)
 
 
 # --- art ----------------------------------------------------------------------------------------------------
@@ -417,19 +417,23 @@ func _draw() -> void:
 			_flat(UiText.menu(129)).replace("%1", str(asking())), int(19 * u), INK, true)
 	for k in ["less", "more"]:
 		var br := _button(k)
-		draw_style_box(_wood(), br)
-		if _hover == k:
-			draw_rect(br.grow(-6 * u), Color(GOLD, 0.18))
-		_ink_text(tf, br, "◄" if k == "less" else "►", int(20 * u), GOLD, true)
+		var arrow := _t("button_left" if k == "less" else "button_right")
+		if arrow:
+			draw_texture_rect(arrow, br, false, Color(1.2, 1.12, 1.0) if _hover == k else Color.WHITE)
+		else:
+			draw_style_box(_wood(), br)
+			_ink_text(tf, br, "◄" if k == "less" else "►", int(20 * u), GOLD, true)
 	var offer_r := Rect2(Vector2(_button("less").end.x, _button("less").position.y),
-			Vector2(_button("more").position.x - _button("less").end.x, 44 * u))
+			Vector2(_button("more").position.x - _button("less").end.x, 50 * u))
 	_ink_text(tf, offer_r, _flat(UiText.menu(130)).replace("%1", str(offer)), int(22 * u),
 			RUBRIC if offer >= lowest() else INK, true)
 	var ob := _button("offer")
-	draw_style_box(_wood(), ob)
-	if _hover == "offer":
-		draw_rect(ob.grow(-6 * u), Color(GOLD, 0.18))
-	_ink_text(tf, ob, UiText.msg("store_offer"), int(21 * u), GOLD, true)
+	var plate := _t("button_wide_hi" if _hover == "offer" else "button_wide")
+	if plate:
+		draw_texture_rect(plate, ob, false)
+	else:
+		draw_style_box(_wood(), ob)
+	_ink_text(tf, ob, UiText.msg("store_offer"), int(19 * u), GOLD, true)
 
 	# Her answer and the controls.
 	_ink_text(tf, Rect2(Vector2(b.position.x, b.end.y - 70 * u), Vector2(b.size.x, 30 * u)), _note, int(19 * u),
