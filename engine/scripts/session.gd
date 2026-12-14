@@ -112,33 +112,106 @@ func restore(game) -> void:
 			game.inventory[item] = max(int(game.inventory.get(item, 0)), int(GameRules.STARTING_KIT[item]))
 
 
-const SAVE_PATH := "user://savegame.json"
+const SAVE_PATH := "user://savegame.json"  # the autosave, written as every level starts
+## Save slots: "auto" (level start), "quick" (F5 / F9) and 1-5 from the pause menu.
+const SLOTS := ["quick", "1", "2", "3", "4", "5"]
+## A saved game's level state (Game.snapshot) to put back once its level has loaded.
+var snapshot := {}
+## The level's own name ("Entrance Hall"), set by main.gd as a level loads: shown in the save slots.
+var area_title := ""
+
+
+func slot_path(slot: String) -> String:
+	return SAVE_PATH if slot == "auto" else "user://save_%s.json" % slot
 
 
 func has_save() -> bool:
-	return FileAccess.file_exists(SAVE_PATH)
+	for slot in ["auto"] + SLOTS:
+		if FileAccess.file_exists(slot_path(slot)):
+			return true
+	return false
+
+
+## The most recent save of any slot ("" if none): Continue loads it.
+func latest_slot() -> String:
+	var best := ""
+	var best_time := -1
+	for slot in ["auto"] + SLOTS:
+		if FileAccess.file_exists(slot_path(slot)):
+			var t := FileAccess.get_modified_time(slot_path(slot))
+			if t > best_time:
+				best_time = t
+				best = slot
+	return best
+
+
+## What the slot holds, for the menus: {title, when, level} or {} when empty.
+func slot_info(slot: String) -> Dictionary:
+	if not FileAccess.file_exists(slot_path(slot)):
+		return {}
+	var data = JSON.parse_string(FileAccess.get_file_as_string(slot_path(slot)))
+	if typeof(data) != TYPE_DICTIONARY:
+		return {}
+	return {"title": str(data.get("title", data.get("next_map", ""))), "when": str(data.get("when", "")),
+			"level": int(data.get("progress", [1])[0])}
+
+
+func _state(game = null) -> Dictionary:
+	var d := {"next_map": next_map, "level_index": level_index, "health": health, "max_health": max_health,
+			"gold": gold, "potions": potions, "large_potions": large_potions, "kills": kills,
+			"inventory": inventory, "fired": fired, "ring": ring, "effects": effects,
+			"armor_durability": armor_durability, "progress": progress,
+			"quest_log": quest_log, "dragon_mood": dragon_mood, "difficulty": difficulty,
+			"previous_map": previous_map}
+	if game:
+		d.merge({"health": game.health, "max_health": game.max_health, "gold": game.gold, "potions": game.potions,
+				"large_potions": game.large_potions, "inventory": game.inventory, "ring": game.ring,
+				"effects": game.effects.to_dict(), "armor_durability": game.armor_durability,
+				"progress": [game.level, game.xp, game.level_str, game.level_def, game.level_acc],
+				"quest_log": game.quest_log, "dragon_mood": game.dragon_mood}, true)
+	return d
 
 
 ## Autosave at the start of every level.
 func save() -> void:
 	var f := FileAccess.open(SAVE_PATH, FileAccess.WRITE)
-	f.store_string(JSON.stringify({"next_map": next_map, "level_index": level_index, "health": health, "max_health": max_health,
-			"gold": gold, "potions": potions, "large_potions": large_potions, "kills": kills,
-			"inventory": inventory, "fired": fired, "ring": ring, "effects": effects,
-			"armor_durability": armor_durability, "progress": progress,
-			"quest_log": quest_log, "dragon_mood": dragon_mood, "difficulty": difficulty}))
+	var d := _state()
+	d["title"] = area_title if area_title != "" else level_title(current_map())
+	d["when"] = Time.get_datetime_string_from_system(false, true)
+	f.store_string(JSON.stringify(d))
+
+
+## Save in the middle of a level: the campaign state plus where everything stands now (Game.snapshot).
+func save_slot(slot: String, game, map_name: String) -> bool:
+	var d := _state(game)
+	d["next_map"] = map_name
+	d["level"] = game.snapshot()
+	d["title"] = area_title if area_title != "" else level_title(map_name)
+	d["when"] = Time.get_datetime_string_from_system(false, true)
+	var f := FileAccess.open(slot_path(slot), FileAccess.WRITE)
+	if f == null:
+		return false
+	f.store_string(JSON.stringify(d))
+	return true
 
 
 func load_save() -> bool:
-	if not has_save():
+	var slot := latest_slot()
+	return slot != "" and load_slot(slot)
+
+
+func load_slot(slot: String) -> bool:
+	if not FileAccess.file_exists(slot_path(slot)):
 		return false
-	var data = JSON.parse_string(FileAccess.get_file_as_string(SAVE_PATH))
+	var data = JSON.parse_string(FileAccess.get_file_as_string(slot_path(slot)))
 	if typeof(data) != TYPE_DICTIONARY:
 		return false
 	in_title = false
 	level_index = int(data.get("level_index", 0))
 	next_map = str(data.get("next_map", ""))
+	previous_map = str(data.get("previous_map", ""))
 	arrival_tile = Vector2i(-1, -1)
+	arrival_facing = -1
 	health = int(data.get("health", GameRules.PLAYER_HEALTH))
 	max_health = int(data.get("max_health", GameRules.PLAYER_HEALTH))
 	gold = int(data.get("gold", 0))
@@ -154,4 +227,17 @@ func load_save() -> bool:
 	quest_log = data.get("quest_log", [])
 	dragon_mood = int(data.get("dragon_mood", 128))
 	difficulty = int(data.get("difficulty", 0))
+	snapshot = data.get("level", {})
+	if snapshot.has("player"):
+		var p: Array = snapshot["player"]
+		arrival_tile = Vector2i(int(p[0]), int(p[1]))
+		arrival_facing = int(p[2])
 	return true
+
+
+func level_title(map_name: String) -> String:
+	var names := {"map_hub": "Dragon's Lair", "map_forge": "The Forge", "map_lava": "The Lava Caverns",
+			"map_bug": "The Hive", "map_menu": "Zharrkarag", "map_test": "Test Room"}
+	if names.has(map_name):
+		return names[map_name]
+	return "Level %d" % int(map_name.trim_prefix("map_m"))

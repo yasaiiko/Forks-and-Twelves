@@ -750,6 +750,178 @@ func light_portals(vm) -> void:
 				n.set_meta("base_energy", n.light_energy)
 
 
+## --- Saving in the middle of a level ---------------------------------------------------------------------
+## Everything a level changes as it is played, by placed-thing index: where the player stands, monsters (alive,
+## health, cell), what was picked up or broken, pushed boulders, doors, things shown/hidden or moved by scripts,
+## water levels. Session.save_slot stores it; apply_snapshot puts it back on a freshly loaded level.
+func snapshot() -> Dictionary:
+	var mons := {}
+	var kept_pickups: Array = []
+	var kept_breakables: Array = []
+	var kept_remains: Array = []
+	var boulder_cells := {}
+	var shown: Array = []
+	var cells := {}
+	for i in entity_list.size():
+		var e: Dictionary = entity_list[i]
+		if e.has("monster"):
+			var m: Dictionary = e["monster"]
+			mons[str(i)] = {"cell": [m["cell"].x, m["cell"].y], "alive": m["alive"], "awake": m["awake"],
+					"health": int(m["stats"]["health"]), "hidden": m.get("hidden", false), "fled": m.get("fled", false)}
+		for list in pickups.values():
+			for p in list:
+				if is_same(p["nodes"], e["nodes"]):
+					kept_pickups.append(i)
+		for b in breakables.values():
+			if is_same(b["nodes"], e["nodes"]):
+				kept_breakables.append(i)
+		for r in remains.values():
+			if is_same(r["nodes"], e["nodes"]):
+				kept_remains.append(i)
+		for c in boulders:
+			if is_same(boulders[c], e["nodes"]):
+				boulder_cells[str(i)] = [c.x, c.y]
+		var vis := false
+		for n in e["nodes"]:
+			if is_instance_valid(n) and n is Node3D and not n.has_meta("portal_lit") and n.visible:
+				vis = true
+		shown.append(vis)
+		cells[str(i)] = [e["cell"].x, e["cell"].y]
+	var water := {}
+	for f in flats:
+		water[str(f)] = [flats[f].position.y, flats[f].visible]
+	return {"player": [player.cell.x, player.cell.y, player.facing], "turn": turn, "kills": kills, "secrets": secrets,
+			"cleared": cleared, "stamina": stamina, "wand_energy": wand_energy, "weapon": weapon, "spell": spell,
+			"monsters": mons, "pickups": kept_pickups, "breakables": kept_breakables, "remains": kept_remains,
+			"boulders": boulder_cells, "shown": shown, "cells": cells, "water": water,
+			"closed_doors": grid.closed_doors.keys().map(func(c): return [c.x, c.y]),
+			"locked": locked.keys().map(func(c): return [c.x, c.y])}
+
+
+func apply_snapshot(s: Dictionary) -> void:
+	var cell_of := func(a) -> Vector2i: return Vector2i(int(a[0]), int(a[1]))
+	turn = int(s.get("turn", 0))
+	kills = int(s.get("kills", 0))
+	secrets = int(s.get("secrets", 0))
+	cleared = bool(s.get("cleared", false))
+	stamina = int(s.get("stamina", stamina))
+	wand_energy = int(s.get("wand_energy", wand_energy))
+	weapon = str(s.get("weapon", weapon))
+	spell = str(s.get("spell", spell))
+	var shown: Array = s.get("shown", [])
+	var cells: Dictionary = s.get("cells", {})
+	for i in entity_list.size():
+		var e: Dictionary = entity_list[i]
+		# Things moved or shown/hidden by scripts (the intro ghost gone through its door, ambushes revealed).
+		if cells.has(str(i)):
+			var to: Vector2i = cell_of.call(cells[str(i)])
+			if to != e["cell"] and not e.has("monster"):
+				var w := Grid.cell_to_world(to, grid.floor_at(to))
+				for n in e["nodes"]:
+					if is_instance_valid(n) and n is Node3D:
+						n.position = Vector3(w.x, n.position.y - grid.floor_at(e["cell"]) + grid.floor_at(to), w.z)
+				e["cell"] = to
+		if i < shown.size() and not e.has("monster"):
+			for n in e["nodes"]:
+				if is_instance_valid(n) and n is Node3D and not n.has_meta("portal_lit") and not n is Light3D:
+					n.visible = bool(shown[i])
+	# Monsters: alive or dead where they were, with their wounds.
+	var mons: Dictionary = s.get("monsters", {})
+	monsters.clear()
+	for i in entity_list.size():
+		var e: Dictionary = entity_list[i]
+		if not e.has("monster"):
+			continue
+		var m: Dictionary = e["monster"]
+		if mons.has(str(i)):
+			var d: Dictionary = mons[str(i)]
+			m["cell"] = cell_of.call(d["cell"])
+			m["alive"] = bool(d["alive"])
+			m["awake"] = bool(d["awake"])
+			m["hidden"] = bool(d.get("hidden", false))
+			m["fled"] = bool(d.get("fled", false))
+			m["stats"]["health"] = int(d["health"])
+			e["cell"] = m["cell"]
+		var sp = m["sprite"]
+		if sp:
+			var w := Grid.cell_to_world(m["cell"], grid.floor_at(m["cell"]))
+			sp.position = Vector3(w.x, sp.position.y, w.z)
+			sp.visible = not m["hidden"] or not m["alive"]
+			if not m["alive"] and not m["hidden"]:
+				sp.set_meta("idle_frames", 1)
+				sp.frame = min(FRAME_CORPSE, sp.hframes - 1)
+		if not monsters.has(m["cell"]) or not monsters[m["cell"]]["alive"]:
+			monsters[m["cell"]] = m
+	# Picked up, broken, smashed: gone.
+	var keep := func(key: String) -> Dictionary:
+		var out := {}
+		for i in s.get(key, []):
+			out[int(i)] = true
+		return out
+	var kp: Dictionary = keep.call("pickups")
+	var kb: Dictionary = keep.call("breakables")
+	var kr: Dictionary = keep.call("remains")
+	for i in entity_list.size():
+		var e: Dictionary = entity_list[i]
+		for c in pickups.keys():
+			var list: Array = pickups[c]
+			for p in list.duplicate():
+				if is_same(p["nodes"], e["nodes"]) and not kp.has(i):
+					for n in p["nodes"]:
+						if is_instance_valid(n):
+							n.queue_free()
+					list.erase(p)
+			if list.is_empty():
+				pickups.erase(c)
+		for c in breakables.keys():
+			if is_same(breakables[c]["nodes"], e["nodes"]) and not kb.has(i):
+				for n in e["nodes"]:
+					if is_instance_valid(n):
+						n.queue_free()
+				breakables.erase(c)
+		for c in remains.keys():
+			if is_same(remains[c]["nodes"], e["nodes"]) and not kr.has(i):
+				for n in e["nodes"]:
+					if is_instance_valid(n):
+						n.visible = false
+				remains.erase(c)
+		# Boulders pushed elsewhere.
+		var bc: Dictionary = s.get("boulders", {})
+		for c in boulders.keys():
+			if is_same(boulders[c], e["nodes"]) and bc.has(str(i)):
+				var to: Vector2i = cell_of.call(bc[str(i)])
+				if to != c:
+					var shift := Grid.cell_to_world(to, 0.0) - Grid.cell_to_world(c, 0.0)
+					for n in e["nodes"]:
+						if is_instance_valid(n):
+							n.position += Vector3(shift.x, 0, shift.z)
+					boulders.erase(c)
+					boulders[to] = e["nodes"]
+	# Doors open or shut, locks.
+	var closed := {}
+	for a in s.get("closed_doors", []):
+		closed[cell_of.call(a)] = true
+	for c in doors:
+		var want: bool = closed.has(c)
+		if want != grid.closed_doors.has(c):
+			var node: Node3D = doors[c]
+			if node:
+				node.position.y += -0.95 if want else 0.95
+			if want:
+				grid.closed_doors[c] = true
+			else:
+				grid.closed_doors.erase(c)
+	locked.clear()
+	for a in s.get("locked", []):
+		locked[cell_of.call(a)] = true
+	var water: Dictionary = s.get("water", {})
+	for f in water:
+		lerp_flat(int(f), float(water[f][0]) * 64.0, 0)
+		if flats.has(int(f)):
+			flats[int(f)].visible = bool(water[f][1])
+	_refresh_hud()
+
+
 func award_secret() -> void:
 	secrets += 1
 	_sfx("secret")

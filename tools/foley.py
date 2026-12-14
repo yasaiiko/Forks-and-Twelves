@@ -2,6 +2,11 @@
 
   block       shield takes a blow: wooden body thud + short metal boss ring
   stone_grind door slab or boulder dragging over stone: rumbling, rough filtered noise
+  ui_tick     menu cursor: a soft, short tap of a fingertip on wood
+  ui_confirm  menu choice: two soft mallet notes rising
+  ui_back     menu back: one soft lower note
+  ui_error    refused: a muted low knock
+UI sounds are written quietly (low peak): menus should be heard, not felt.
 
 Usage: python tools/foley.py <out_dir>     (e.g. gamedata/sounds/foley)
 Files are named <name>_<n>.wav; the engine picks one at random for roles written "foley/<name>".
@@ -63,7 +68,48 @@ def stone_grind(seed: int) -> np.ndarray:
     return signal.sosfilt(signal.butter(2, 3000, fs=RATE, output="sos"), x)
 
 
-SOUNDS = {"block": block, "stone_grind": stone_grind}
+def _mallet(freq: float, dur: float, decay: float, seed: int) -> np.ndarray:
+    """A soft struck note: sine plus a faint octave, quick attack, smooth exponential decay."""
+    rng = np.random.default_rng(seed)
+    n = int(RATE * dur)
+    t = np.arange(n) / RATE
+    f = freq * (1 + rng.uniform(-0.01, 0.01))
+    tone = np.sin(2 * np.pi * f * t) + 0.18 * np.sin(2 * np.pi * 2 * f * t)
+    return tone * _env(n, 0.003, decay)
+
+
+def ui_tick(seed: int) -> np.ndarray:
+    rng = np.random.default_rng(seed)
+    n = int(RATE * 0.06)
+    tap = _band(rng.standard_normal(n), 900, 2800, 2) * _env(n, 0.001, 140)
+    body = _mallet(330 + 20 * (seed % 3), 0.06, 70, seed)
+    return 0.6 * tap / (np.max(np.abs(tap)) + 1e-9) + body
+
+
+def ui_confirm(seed: int) -> np.ndarray:
+    a = _mallet(587, 0.22, 22, seed)
+    b = _mallet(784, 0.22, 20, seed + 1)
+    gap = int(RATE * 0.07)
+    out = np.zeros(len(a) + gap)
+    out[:len(a)] += a
+    out[gap:gap + len(b)] += b * 0.9
+    return out
+
+
+def ui_back(seed: int) -> np.ndarray:
+    return _mallet(392, 0.18, 26, seed)
+
+
+def ui_error(seed: int) -> np.ndarray:
+    rng = np.random.default_rng(seed)
+    n = int(RATE * 0.12)
+    knock = _band(rng.standard_normal(n), 120, 500, 2) * _env(n, 0.002, 45)
+    return knock / (np.max(np.abs(knock)) + 1e-9) + 0.6 * _mallet(165, 0.12, 40, seed)
+
+
+SOUNDS = {"block": block, "stone_grind": stone_grind, "ui_tick": ui_tick, "ui_confirm": ui_confirm,
+          "ui_back": ui_back, "ui_error": ui_error}
+PEAK = {"ui_tick": 0.2, "ui_confirm": 0.26, "ui_back": 0.22, "ui_error": 0.26}  # the rest: 0.8
 
 
 def write(path: str, x: np.ndarray, peak: float = 0.8) -> None:
@@ -83,7 +129,7 @@ def main() -> None:
     os.makedirs(out, exist_ok=True)
     for name, fn in SOUNDS.items():
         for i in range(4):
-            write(os.path.join(out, f"{name}_{i}.wav"), fn(1000 * sum(map(ord, name)) + i))
+            write(os.path.join(out, f"{name}_{i}.wav"), fn(1000 * sum(map(ord, name)) + i), PEAK.get(name, 0.8))
     print(f"{len(SOUNDS) * 4} foley sounds -> {out}")
 
 

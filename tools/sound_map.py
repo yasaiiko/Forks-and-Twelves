@@ -63,11 +63,12 @@ ROLES = {
     "crystal_heal": [119],
     "steal_gold": [147],
     "effect_end": [175],       # status effect removed (0x02041A00)
-    "ui": [216, 217, 218, 219],
-    "ui_move": [216],
-    "ui_select": [217],
-    "ui_back": [218],
-    "ui_error": [219],
+    # Menus: soft synthesized taps (tools/foley.py) instead of the DS records 216-219, which are harsh on PC.
+    "ui": ["foley/ui_tick"],
+    "ui_move": ["foley/ui_tick"],
+    "ui_select": ["foley/ui_confirm"],
+    "ui_back": ["foley/ui_back"],
+    "ui_error": ["foley/ui_error"],
     # Dialog cues (ARM9 0x0201AC00): your party's lines (you, Ellon) "clunk", tutorials, other characters and notes.
     "dialog_party": [53],
     "dialog_tutorial": [51],

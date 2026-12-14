@@ -72,22 +72,19 @@
    175
   ],
   "ui": [
-   216,
-   217,
-   218,
-   219
+   "foley/ui_tick"
   ],
   "ui_move": [
-   216
+   "foley/ui_tick"
   ],
   "ui_select": [
-   217
+   "foley/ui_confirm"
   ],
   "ui_back": [
-   218
+   "foley/ui_back"
   ],
   "ui_error": [
-   219
+   "foley/ui_error"
   ],
   "dialog_party": [
    53

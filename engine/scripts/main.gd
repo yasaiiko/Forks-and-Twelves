@@ -26,6 +26,7 @@ var remaster := true
 var quality := 2
 var show_debug := false
 var title_mode := false
+var current_map := ""  # the level being played (save slots)
 var torch_lights: Array[OmniLight3D] = []
 var _anim_time := 0.0
 var _flicker_time := 0.0
@@ -51,6 +52,11 @@ func _ready() -> void:
 	var levels := str(options.get("data", ProjectSettings.globalize_path("res://").path_join("../gamedata/levels")))
 	# --map loads one level directly (tests, captures). Otherwise: title screen, then the campaign.
 	title_mode = false
+	# --campaign starts a new game and --load=<slot> loads a save, skipping the title (tests, quick testing).
+	if Session.in_title and options.has("load"):
+		Session.load_slot(str(options["load"]))
+	elif Session.in_title and options.has("campaign"):
+		Session.new_campaign(0)
 	var map_name := str(options.get("map", ""))
 	if map_name == "":
 		if Session.in_title:
@@ -120,6 +126,8 @@ func _ready() -> void:
 	var strings: Array = loader.data.get("strings", [])
 	var area := ScriptVM.clean(strings[1]) if strings.size() > 1 and str(strings[1]) != "" else _level_title(map_name)
 	game_hud.set_level_name(area)
+	if not title_mode:
+		Session.area_title = area
 	audio = GameAudio.new()
 	audio.name = "Audio"
 	add_child(audio)
@@ -135,6 +143,8 @@ func _ready() -> void:
 	pause_menu.resumed.connect(func():
 		if not title_mode:
 			Input.mouse_mode = Input.MOUSE_MODE_CAPTURED)
+	pause_menu.save_requested.connect(_save_to)
+	pause_menu.load_requested.connect(_load_from)
 	pause_menu.quit_to_title.connect(func():
 		get_tree().paused = false
 		Session.in_title = true
@@ -146,7 +156,8 @@ func _ready() -> void:
 	game.register_doors(loader.doors, loader.data.get("doors", []), loader.data.get("commands", []))
 	if not options.has("map") and not title_mode:
 		Session.restore(game)
-		Session.save()
+		if Session.snapshot.is_empty():
+			Session.save()  # autosave at the start of a level (not when a save from mid-level is being loaded)
 	game.level_cleared.connect(_on_level_cleared)
 	var vm := ScriptVM.new()
 	vm.setup(loader.data, game)
@@ -164,6 +175,10 @@ func _ready() -> void:
 	vm.debug = options.has("debug-scripts")
 	vm.change_map.connect(_on_change_map)
 	game.scripts = vm
+	current_map = map_name
+	if not Session.snapshot.is_empty() and not title_mode:
+		game.apply_snapshot(Session.snapshot)
+	Session.snapshot = {}
 	automap = Automap.new()
 	automap.grid = grid
 	for cell in vm.events:
@@ -237,7 +252,33 @@ func _input(event: InputEvent) -> void:
 		get_viewport().set_input_as_handled()
 
 
+## Save anywhere (pause menu slots, F5 quick save) and load any save (pause menu, F9 quick load).
+func _save_to(slot: String) -> void:
+	if title_mode or game == null or game.dead or options.has("map"):
+		return
+	if game_hud.dialog_open():
+		game_hud.log_message(UiText.msg("save_busy"))
+		return
+	if Session.save_slot(slot, game, current_map):
+		game_hud.log_message(UiText.msg("saved_quick") if slot == "quick" else UiText.msg("saved", [slot]))
+
+
+func _load_from(slot: String) -> void:
+	if Session.load_slot(slot):
+		get_tree().paused = false
+		get_tree().reload_current_scene()
+	elif game_hud:
+		game_hud.log_message(UiText.msg("no_save"))
+
+
 func _unhandled_input(event: InputEvent) -> void:
+	if event is InputEventKey and event.pressed and not event.echo and event.keycode in [KEY_F5, KEY_F9]:
+		if event.keycode == KEY_F5:
+			_save_to("quick")
+		elif not title_mode or Session.slot_info("quick").size() > 0:
+			_load_from("quick")
+		get_viewport().set_input_as_handled()
+		return
 	if title_mode:
 		return  # the main menu handles its own input
 	if game_hud and game_hud.dialog_open() and (event.is_action_pressed("confirm") or event.is_action_pressed("attack")):
@@ -594,6 +635,9 @@ func _enter_title() -> void:
 			"help": menu.items_call(2)
 			"about": menu.items_call(3)
 			"options": pause_menu.open(true)
+			"load":
+				pause_menu.open(true)
+				pause_menu._open_slots(false)
 
 
 ## One take: glide (eased) down the colonnade, slow pan across the hall, fade to black, start over.
@@ -640,11 +684,7 @@ func _apply_language(level: Dictionary, map_name: String, cfg: ConfigFile) -> vo
 
 
 func _level_title(map_name: String) -> String:
-	var names := {"map_hub": "Dragon's Lair", "map_forge": "The Forge", "map_lava": "The Lava Caverns",
-			"map_bug": "The Hive", "map_menu": "Zharrkarag", "map_test": "Test Room"}
-	if names.has(map_name):
-		return names[map_name]
-	return "Level %d" % int(map_name.trim_prefix("map_m"))
+	return Session.level_title(map_name)
 
 
 func _benchmark() -> void:
@@ -682,6 +722,8 @@ func _autoplay(keys: String) -> void:
 			game_hud.open_store(game)
 		elif k == "r" and game_hud and game_hud._rune_lock.visible:
 			game_hud._rune_lock._close(true)  # solves an open rune lock (testing doors behind puzzles)
+		elif k == "5":
+			_save_to("1")
 		elif k == "m" and automap:
 			automap.visible = true
 			automap.queue_redraw()
