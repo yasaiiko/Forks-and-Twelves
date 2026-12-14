@@ -71,9 +71,7 @@ func _add(text: String, cb: Callable, into: Container = null) -> Button:
 	b.add_theme_font_size_override("font_size", 24)
 	# Words on the wood, like the main menu: no grey Godot buttons. Gold when hovered or focused.
 	var none := StyleBoxEmpty.new()
-	var lit := StyleBoxFlat.new()
-	lit.bg_color = Color(0.98, 0.8, 0.42, 0.1)
-	lit.set_corner_radius_all(3)
+	var lit := menu_bar_style()
 	for st in ["normal", "pressed", "disabled"]:
 		b.add_theme_stylebox_override(st, none)
 	b.add_theme_stylebox_override("hover", lit)
@@ -248,6 +246,23 @@ static func apply_audio(c: ConfigFile) -> void:
 
 
 ## The HUD's wood-and-iron frame (tools/ui_frame.py); a flat dark box if the art is missing.
+## The highlighted menu row: a dark bar with bronze end caps (gamedata/ui/ui_menu_bar.png, tools/icon_sheet.py --kit),
+## its caps kept at their size and the middle stretched.
+static func menu_bar_style() -> StyleBox:
+	var path := ProjectSettings.globalize_path("res://").path_join("../gamedata/ui/ui_menu_bar.png").simplify_path()
+	if not FileAccess.file_exists(path):
+		var f := StyleBoxFlat.new()
+		f.bg_color = Color(0.98, 0.8, 0.42, 0.1)
+		f.set_corner_radius_all(3)
+		return f
+	var t := StyleBoxTexture.new()
+	t.texture = ImageTexture.create_from_image(Image.load_from_file(path))
+	t.texture_margin_left = 40
+	t.texture_margin_right = 40
+	t.set_content_margin_all(4)
+	return t
+
+
 static func _wood_style() -> StyleBox:
 	var path := ProjectSettings.globalize_path("res://").path_join("../gamedata/ui/wood_frame.png").simplify_path()
 	if not FileAccess.file_exists(path):

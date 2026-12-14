@@ -352,19 +352,24 @@ func _draw() -> void:
 	var b := _board()
 	draw_style_box(_style("wood_frame", Vector4(44, 44, 44, 44), 0, false), b)
 	# Title on a plank across the top.
-	var title_r := Rect2(Vector2(b.get_center().x - 170 * u, b.position.y + 18 * u), Vector2(340, 52) * u)
-	draw_style_box(_style("wood_bar", Vector4(28, 16, 28, 16), 0, true), title_r)
+	var title_r := Rect2(Vector2(b.get_center().x - 150 * u, b.position.y + 14 * u), Vector2(300, 66) * u)
+	if _t("ui_title_plank"):
+		draw_texture_rect(_t("ui_title_plank"), title_r, false)
+	else:
+		draw_style_box(_style("wood_bar", Vector4(28, 16, 28, 16), 0, true), title_r)
 	_ink_text(tf, title_r, UiText.menu(14).strip_edges(), int(26 * u), GOLD, true)
 	# Pockets: wooden plaques with the pocket's icon.
 	for i in _tabs.size():
 		var r := _tab_rect(i)
 		var on := i == tab
-		draw_style_box(_style("wood_bar", Vector4(28, 16, 28, 16), 0, true), r)
-		if on:
-			draw_rect(r.grow(-6 * u), Color(GOLD, 0.16))
-			draw_rect(r.grow(-3 * u), GOLD, false, 2.0 * u)
-		elif i == _hover_tab:
-			draw_rect(r.grow(-6 * u), Color(1, 1, 1, 0.06))
+		var plaque := _t("ui_tab_on" if on else "ui_tab")
+		if plaque:
+			draw_texture_rect(plaque, r, false, Color(1.15, 1.1, 1.0) if i == _hover_tab and not on else Color.WHITE)
+		else:
+			draw_style_box(_style("wood_bar", Vector4(28, 16, 28, 16), 0, true), r)
+			if on:
+				draw_rect(r.grow(-6 * u), Color(GOLD, 0.16))
+				draw_rect(r.grow(-3 * u), GOLD, false, 2.0 * u)
 		_draw_icon(POCKET_ICONS[i], Rect2(r.position + Vector2(34, 9) * u, Vector2(48, 48) * u),
 				Color.WHITE)
 		draw_string(tf, r.position + Vector2(92, 41) * u, "%d  %s" % [i + 1, str(_tabs[i][0]).strip_edges()],

@@ -18,6 +18,7 @@ var can_continue := false
 var _page := "main"       # main, difficulty, help, about
 var _items: Array = []    # [text, Callable]
 var _sel := 0
+var _bar: StyleBox = PauseMenu.menu_bar_style()  # the dark bronze-capped bar behind the chosen entry
 var _panel: PanelContainer
 var _list: VBoxContainer
 var _page_box: PanelContainer
@@ -57,11 +58,30 @@ func _ready() -> void:
 	title.add_theme_color_override("font_outline_color", Color(0.08, 0.04, 0.02))
 	add_child(title)
 	_heading.append(title)
+	# The painted logo (docs/img/logo.png) replaces the lettering when it is there.
+	var logo_path := ProjectSettings.globalize_path("res://").path_join("../docs/img/logo.png").simplify_path()
+	if FileAccess.file_exists(logo_path):
+		var img := Image.load_from_file(logo_path)
+		img.generate_mipmaps()
+		var logo := TextureRect.new()
+		logo.texture = ImageTexture.create_from_image(img)
+		logo.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+		logo.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+		logo.set_anchors_preset(Control.PRESET_CENTER_TOP)
+		logo.offset_left = -420
+		logo.offset_right = 420
+		logo.offset_top = 40
+		logo.offset_bottom = 40 + 182
+		logo.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		add_child(logo)
+		title.visible = false
+		_heading.erase(title)
+		_heading.append(logo)
 	var sub := _make_label(UiText.msg("menu_subtitle"), _text_font, 28, INK)
 	sub.set_anchors_preset(Control.PRESET_CENTER_TOP)
 	sub.grow_horizontal = Control.GROW_DIRECTION_BOTH
 	sub.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	sub.offset_top = 168
+	sub.offset_top = 222
 	add_child(sub)
 	_heading.append(sub)
 
@@ -188,6 +208,7 @@ func _refresh() -> void:
 		l.text = ("~  %s  ~" if on else "%s") % str(_items[i][0]).strip_edges()
 		l.add_theme_color_override("font_color", GOLD if on else INK)
 		l.add_theme_font_size_override("font_size", 34 if on else 30)
+		l.add_theme_stylebox_override("normal", _bar if on else StyleBoxEmpty.new())
 
 
 func _activate() -> void:

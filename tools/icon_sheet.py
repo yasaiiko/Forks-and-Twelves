@@ -6,6 +6,8 @@ icon is trimmed, centred and scaled into a 256 x 256 square with a small margin.
 
 Usage: python tools/icon_sheet.py gamedata/ui/item_icon_sheet.jpg [gamedata/ui] [--pixel 40]
        python tools/icon_sheet.py --buttons gamedata/ui/button_sheet.jpg [gamedata/ui]
+       python tools/icon_sheet.py --logo gamedata/ui/logo_sheet.jpg docs/logo.png       (title logo)
+       python tools/icon_sheet.py --kit gamedata/ui/ui_kit_sheet.jpg [gamedata/ui]      (dark 3 x 3 UI kit)
 
 --pixel N turns each icon into true low-resolution pixel art, like the DS / 90s PC inventories: reduced to N
 pixels on its long side, hard-edged transparency, a 24-colour palette, then enlarged without smoothing.
@@ -99,8 +101,42 @@ def cut_buttons(sheet_path: str, out_dir: str) -> None:
     print(f"{len(BUTTONS)} buttons cut from {sheet_path} -> {out_dir}")
 
 
+## Dark UI kit (3 x 3), row by row.
+KIT = ["button_wide", "button_wide_hi", "button_left", "button_right", "ui_title_plank", "ui_tab", "ui_tab_on",
+       "ui_menu_bar", "ui_counter"]
+
+
+def cut_grid(sheet_path: str, out_dir: str, names: list, cols: int, rows: int) -> None:
+    """Keys and trims each cell of a cols x rows sheet, keeping each piece's own size and proportions."""
+    im = Image.open(sheet_path).convert("RGB")
+    w, h = im.size
+    rgba = key_magenta(np.asarray(im).astype(np.float32) / 255.0)
+    for k, name in enumerate(names):
+        x0, y0 = (k % cols) * w // cols, (k // cols) * h // rows
+        cell = rgba[y0:y0 + h // rows, x0:x0 + w // cols]
+        ys, xs = np.nonzero(cell[..., 3] > 0.5)
+        cell = cell[ys.min():ys.max() + 1, xs.min():xs.max() + 1]
+        Image.fromarray((cell * 255).astype(np.uint8), "RGBA").save(os.path.join(out_dir, name + ".png"))
+    print(f"{len(names)} pieces cut from {sheet_path} -> {out_dir}")
+
+
+def key_image(src: str, dst: str) -> None:
+    """One picture on magenta (the title logo) -> trimmed transparent PNG."""
+    rgba = key_magenta(np.asarray(Image.open(src).convert("RGB")).astype(np.float32) / 255.0)
+    ys, xs = np.nonzero(rgba[..., 3] > 0.05)
+    rgba = rgba[max(0, ys.min() - 4):ys.max() + 5, max(0, xs.min() - 4):xs.max() + 5]
+    Image.fromarray((rgba * 255).astype(np.uint8), "RGBA").save(dst, optimize=True)
+    print(f"{src} -> {dst}")
+
+
 if __name__ == "__main__":
     args = sys.argv[1:]
+    if args and args[0] == "--logo":
+        key_image(args[1], args[2])
+        sys.exit(0)
+    if args and args[0] == "--kit":
+        cut_grid(args[1], args[2] if len(args) > 2 else os.path.dirname(args[1]), KIT, 3, 3)
+        sys.exit(0)
     if args and args[0] == "--buttons":
         cut_buttons(args[1], args[2] if len(args) > 2 else os.path.dirname(args[1]))
         sys.exit(0)

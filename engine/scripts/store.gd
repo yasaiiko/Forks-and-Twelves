@@ -344,8 +344,11 @@ func _draw() -> void:
 	draw_rect(Rect2(Vector2.ZERO, view), Color(0, 0, 0, 0.62))
 	var b := _board()
 	draw_style_box(_style("wood_frame", Vector4(44, 44, 44, 44), false), b)
-	var title_r := Rect2(Vector2(b.get_center().x - 170 * u, b.position.y + 18 * u), Vector2(340, 52) * u)
-	draw_style_box(_wood(), title_r)
+	var title_r := Rect2(Vector2(b.get_center().x - 150 * u, b.position.y + 14 * u), Vector2(300, 66) * u)
+	if _t("ui_title_plank"):
+		draw_texture_rect(_t("ui_title_plank"), title_r, false)
+	else:
+		draw_style_box(_wood(), title_r)
 	_ink_text(tf, title_r, UiText.msg("store_title"), int(26 * u), GOLD, true)
 
 	# Left: Gaya in a medallion, her mood, your purse.
@@ -371,9 +374,12 @@ func _draw() -> void:
 	draw_colored_polygon(PackedVector2Array([Vector2(mx, mood_r.end.y + 2 * u), Vector2(mx - 8 * u, mood_r.end.y + 14 * u),
 			Vector2(mx + 8 * u, mood_r.end.y + 14 * u)]), GOLD)
 	draw_rect(mood_r.grow(3 * u), Color(0.6, 0.45, 0.22), false, 2 * u)
-	var purse := Rect2(b.position + Vector2(44, 380) * u, Vector2(228, 60) * u)
-	draw_style_box(_wood(), purse)
-	var coin := purse.position + Vector2(40, 30) * u
+	var purse := Rect2(b.position + Vector2(72, 372) * u, Vector2(170, 88) * u)
+	if _t("ui_counter"):
+		draw_texture_rect(_t("ui_counter"), purse, false)
+	else:
+		draw_style_box(_wood(), purse)
+	var coin := purse.position + Vector2(48, purse.size.y / u / 2.0) * u
 	draw_circle(coin, 16 * u, Color(0.85, 0.65, 0.2))
 	draw_circle(coin, 11 * u, Color(0.95, 0.8, 0.35))
 	draw_arc(coin, 16 * u, 0, TAU, 32, Color(0.45, 0.3, 0.08), 2 * u)
