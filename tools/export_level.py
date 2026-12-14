@@ -355,6 +355,19 @@ def composite_sprites(bank, out, info):
     half = max(W // 2 - box[0], box[2] - W // 2)  # symmetric about the body, so it stands where Gaya stands
     crop = (W // 2 - half, box[1], W // 2 + half, H)
     shots = [c.crop(crop) for c in shots]
+    # A painted Gaya made for this project (gamedata/ui/gaya_painted.png, cut by tools/icon_sheet.py --logo)
+    # replaces the pieces: reduced to the DS sprite's width, 64 colours; the second frame breathes (chest up).
+    painted = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(out))), "ui", "gaya_painted.png")
+    if os.path.isfile(painted):
+        src = Image.open(painted).convert("RGBA")
+        pw = shots[0].width
+        ph = round(src.height * pw / src.width)
+        base = src.resize((pw, ph), Image.BOX)
+        alpha = base.getchannel("A").point(lambda v: 255 if v > 110 else 0)
+        base = base.convert("RGB").quantize(64, method=Image.Quantize.MEDIANCUT, dither=Image.Dither.NONE).convert("RGB")
+        base.putalpha(alpha)
+        breath = base.resize((pw, ph + 2), Image.NEAREST).crop((0, 2, pw, ph + 2))
+        shots = [base, breath]
     fw, fh = shots[0].size
     strip = Image.new("RGBA", (fw * len(shots), fh), (0, 0, 0, 0))
     for i, c in enumerate(shots):
