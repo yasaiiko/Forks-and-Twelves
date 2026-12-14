@@ -181,6 +181,14 @@ func _ready() -> void:
 		if not options.has("no-intro"):
 			vm.on_enter.call_deferred(Vector2i(0, 0))
 	game._refresh_hud()
+	if remaster and not title_mode:
+		_glow = OmniLight3D.new()
+		_glow.light_color = Color(1.0, 0.82, 0.6)
+		_glow.light_energy = 0.7
+		_glow.omni_range = 3.5
+		_glow.omni_attenuation = 1.6
+		_glow.shadow_enabled = false
+		add_child(_glow)
 	if title_mode:
 		_enter_title()
 	# The mouse is captured on the first click inside the window (see _unhandled_input), not at start.
@@ -266,6 +274,8 @@ func _process(delta: float) -> void:
 	if title_mode and player and not _title_path.is_empty():
 		_title_fly(delta)
 	_update_shadow_budget(delta)
+	if _glow and player and player.camera:
+		_glow.global_position = player.camera.global_position + Vector3(0, -0.15, 0)
 	# Torch flicker (remaster).
 	_flicker_time += delta
 	for i in torch_lights.size():
@@ -295,6 +305,8 @@ func _process(delta: float) -> void:
 ## Shadows are the costliest part of the lighting: only the SHADOW_BUDGET torches nearest the camera cast them
 ## (the ones you can tell); the rest still light the room. Re-chosen a few times a second.
 var _shadow_timer := 0.0
+## Ellon's faint gleam: a soft warm light that follows the player, so corridors far from any torch are dim, not void.
+var _glow: OmniLight3D
 
 
 func _update_shadow_budget(delta: float) -> void:
@@ -328,7 +340,7 @@ func _setup_environment() -> void:
 		env.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR
 		env.ambient_light_color = Color(0.55, 0.5, 0.48)
 		# Low ambient, bright torches, AgX tone mapping: lit stone reads clean and warm, unlit corners stay dark.
-		env.ambient_light_energy = 0.22
+		env.ambient_light_energy = 0.32
 		env.tonemap_mode = Environment.TONE_MAPPER_AGX
 		env.tonemap_exposure = 1.25
 		env.ssao_enabled = quality >= 1

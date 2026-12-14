@@ -365,6 +365,72 @@ def export_panels(bank, things, out):
         t["panel"] = png
 
 
+def _mesh_faces(surfaces):
+    """Vertical faces of the level mesh, bucketed by 32-unit cell of each vertex (for line_walls)."""
+    import math
+    out = {}
+    for surf in surfaces:
+        p = surf["pos"]
+        for i in range(0, len(p) - 8, 9):
+            tri = [p[i:i + 3], p[i + 3:i + 6], p[i + 6:i + 9]]
+            u = [tri[1][k] - tri[0][k] for k in range(3)]
+            v = [tri[2][k] - tri[0][k] for k in range(3)]
+            n = [u[1] * v[2] - u[2] * v[1], u[2] * v[0] - u[0] * v[2], u[0] * v[1] - u[1] * v[0]]
+            nn = math.sqrt(sum(x * x for x in n))
+            if nn == 0 or abs(n[2]) / nn > 0.2:
+                continue
+            for q in tri:
+                out.setdefault((int(q[0] // 32), int(q[1] // 32)), []).append(tri)
+    return out
+
+
+def _line_in_mesh(line, faces) -> bool:
+    import math
+    mx, my = (line["x1"] + line["x2"]) / 2, (line["y1"] + line["y2"]) / 2
+    for tri in faces.get((int(mx // 32), int(my // 32)), []) + faces.get((int(line["x1"] // 32), int(line["y1"] // 32)), []):
+        pts = [(q[0], q[1]) for q in tri]
+        for a in range(3):
+            for b in range(a + 1, 3):
+                (ax, ay), (bx, by) = pts[a], pts[b]
+                dx, dy = bx - ax, by - ay
+                ll = dx * dx + dy * dy
+                if ll < 1:
+                    continue
+                t = max(0.0, min(1.0, ((mx - ax) * dx + (my - ay) * dy) / ll))
+                if math.hypot(mx - ax - t * dx, my - ay - t * dy) < 2:
+                    return True
+    return False
+
+
+def line_walls(bank, lines, door_ids, surfaces, tiles, floors, out):
+    """Walls the original draws from BSP lines rather than the level mesh (like doors: shader 257 + line texture):
+    textured, blocking lines with no mesh face on them. Without them some nooks open onto the void."""
+    faces = _mesh_faces(surfaces)
+    walls = []
+    for i, ln in enumerate(lines):
+        if not ln["tex"] or i in door_ids or ln["flags"][2] & 8 or _line_in_mesh(ln, faces):
+            continue
+        sid = DOOR_SHADER_BASE + ln["tex"]
+        if sid not in bank.shaders:
+            continue
+        png = f"prop_door_{sid}.png"
+        if not os.path.isfile(os.path.join(out, png)):
+            im = bank.image(bank.shaders[sid][0].texture, bank.shaders[sid][0].palette, True)
+            im.save(os.path.join(out, png))
+            remaster.normal_map(im).save(os.path.join(out, png[:-4] + "_n.png"))
+        mx, my = (ln["x1"] + ln["x2"]) / 2, (ln["y1"] + ln["y2"]) / 2
+        nx, ny = ln["y2"] - ln["y1"], ln["x1"] - ln["x2"]  # normal: sample the floor on both sides
+        length = max(1.0, (nx * nx + ny * ny) ** 0.5)
+        side = []
+        for s in (1, -1):
+            r, c = int((my + s * ny / length * 16) // 64), int((mx + s * nx / length * 16) // 64)
+            if 0 <= r < GRID and 0 <= c < GRID and not tiles[r * GRID + c] & 4:
+                side.append(floors[r * GRID + c])
+        walls.append({"line": i, "texture": png, "x1": ln["x1"], "y1": ln["y1"], "x2": ln["x2"], "y2": ln["y2"],
+                      "floor": min(side) if side else 0.0})
+    return walls
+
+
 def add_panels(data_root, levels):
     """Adds the flat panels to already exported levels (python tools/export_level.py --panels <data> <levels>)."""
     import json
@@ -375,6 +441,10 @@ def add_panels(data_root, levels):
             continue
         level = json.load(open(path, encoding="utf-8"))
         export_panels(bank, level["things"], os.path.join(levels, name))
+        bsp = open(os.path.join(data_root, "maps", name + ".bsp"), "rb").read()
+        lines = read_lines(bsp)
+        level["line_walls"] = line_walls(bank, lines, {d["line"] for d in level.get("doors", [])},
+                                         level["surfaces"], level["tiles"], level["floor"], os.path.join(levels, name))
         json.dump(level, open(path, "w", encoding="utf-8"), separators=(",", ":"))
         n = sum(1 for t in level["things"] if t.get("panel"))
         if n:
@@ -482,10 +552,12 @@ def export(data_root, name, out_root, bank=None, entities=None):
         mid_x, mid_y = (ln["x1"] + ln["x2"]) / 2, (ln["y1"] + ln["y2"]) / 2
         door_out.append({"line": i, "row": int(mid_y // 64), "col": int(mid_x // 64), "texture": png,
                          "x1": ln["x1"], "y1": ln["y1"], "x2": ln["x2"], "y2": ln["y2"]})
+    walls_out = line_walls(bank, lines, set(door_lines(lines, commands)), mesh, read_tiles(bsp),
+                           floor_heights(chunks), out)
     wand = read_map_strings(data_root, "WandChats")
     items = item_names(data_root)
     import collision  # noqa: E402 (imports this module)
-    level = {"name": name, "events": events, "doors": door_out, "wand_chats": wand, "item_names": items, "commands": commands, "strings": read_map_strings(data_root, name),
+    level = {"name": name, "events": events, "doors": door_out, "line_walls": walls_out, "wand_chats": wand, "item_names": items, "commands": commands, "strings": read_map_strings(data_root, name),
              "props": props, "prop_meshes": prop_meshes, "grid": GRID, "tile_size": 64, "tiles": read_tiles(bsp), "spawn": read_spawn(bsp),
              "floor": floor_heights(chunks), "things": things, "materials": materials, "surfaces": mesh,
              "move_block": collision.move_blocks(lines, read_tiles(bsp), set(door_lines(lines, commands)),

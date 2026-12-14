@@ -11,7 +11,7 @@ const SPRITE_PIXEL_SIZE := 0.5 / 64.0
 const HD_SCALE := 4.0
 
 ## Light emitted by placed things in remaster mode: name -> [color, energy, range in tiles].
-const BAKED_LIGHT_LIFT := 0.65  # 0 = DS baked lighting as is, 1 = ignore it
+const BAKED_LIGHT_LIFT := 0.5  # 0 = DS baked lighting as is, 1 = ignore it (unlit corridors then vanish)
 const SHADOW_BUDGET := 3  # torches casting shadows at once: the nearest to the player (see main.gd)
 const LIGHTS := {
 	"Torchiere": [Color(1.0, 0.64, 0.34), 3.0, 5.0],
@@ -107,6 +107,27 @@ func _build_doors(dir: String, scale: float) -> Node3D:
 		mi.name = "Door_%d" % int(d["line"])
 		layer.add_child(mi)
 		doors[cell] = mi
+	# Static walls drawn from BSP lines (tools/export_level.py line_walls): one tile high, both faces.
+	for w in data.get("line_walls", []):
+		var png: String = w["texture"]
+		# The same shader as a mesh material has the remastered HD texture and its relief maps: use that one.
+		var mesh_png := "mat_%s_0.png" % png.get_basename().get_slice("_", 2)
+		if FileAccess.file_exists(dir.path_join(mesh_png)):
+			png = mesh_png
+		if not mats.has(png):
+			mats[png] = _material(dir, {"texture": png, "transparent": false})
+		var a := Vector2(float(w["x1"]), float(w["y1"])) * scale
+		var b := Vector2(float(w["x2"]), float(w["y2"])) * scale
+		var quad := QuadMesh.new()
+		quad.size = Vector2(a.distance_to(b), 1.0)
+		quad.center_offset = Vector3(0, 0.5, 0)
+		var mi := MeshInstance3D.new()
+		mi.mesh = quad
+		mi.material_override = mats[png]
+		var mid := (a + b) * 0.5
+		mi.position = Vector3(mid.x, float(w.get("floor", 0.0)) * scale, mid.y)
+		mi.rotation.y = -atan2(b.y - a.y, b.x - a.x)
+		layer.add_child(mi)
 	return layer
 
 

@@ -286,9 +286,15 @@ def tiles_inside_walls(surfaces, tiles, floors, grid: int = 32, tile: int = 64, 
                     if not (0 <= r < grid and 0 <= c < grid) or tiles[r * grid + c] & 4 or (r, c) in protect:
                         continue
                     f = floors[r * grid + c]
-                    if min(zs) > f + BODY_LOW or max(zs) < f + WALL_TOP:
-                        continue  # only a face rising above the head is a wall (the side of a drop is not)
-                    if _seg_dist((c + 0.5) * tile, (r + 0.5) * tile, ends[0], ends[1]) < WALL_INSIDE:
+                    if min(zs) > f + BODY_LOW or max(zs) < f + BODY_HIGH:
+                        continue
+                    tall = max(zs) >= f + WALL_TOP  # rises above the head: a wall, not the side of a drop
+                    d = _seg_dist((c + 0.5) * tile, (r + 0.5) * tile, ends[0], ends[1])
+                    ang = abs(math.degrees(math.atan2(ends[1][1] - ends[0][1], ends[1][0] - ends[0][0]))) % 90
+                    diagonal = 20 < ang < 70
+                    # Like the BSP rule: a diagonal wall (corner chamfer) this near the centre, or any wall right
+                    # on it, means standing there puts the camera in the stone.
+                    if (tall and d < WALL_INSIDE) or (diagonal and d < DIAGONAL_REACH):
                         out.add((r, c))
     return out
 
