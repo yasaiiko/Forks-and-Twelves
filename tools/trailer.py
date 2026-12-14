@@ -26,15 +26,15 @@ SHOTS = [
     ("ds", None, 43.5, 4.0, "NINTENDO DS  ·  2007", "pixelize"),
     ("rm", "01_menu.mp4", 1.0, 4.5, "REMASTERED  ·  PC", "fadeblack"),
     ("ds", None, 60.0, 3.2, "NINTENDO DS  ·  2007", "pixelize"),
-    ("rm", "02_intro.mp4", 4.0, 5.0, "REMASTERED  ·  PC", "wipeleft"),
+    ("rm", "02_intro.mp4", 3.5, 5.5, "REMASTERED  ·  PC", "wipeleft"),
     ("ds", None, 72.0, 3.0, "NINTENDO DS  ·  2007", "pixelize"),
-    ("rm", "06_hall.mp4", 9.0, 5.0, "REMASTERED  ·  PC", "circleopen"),
+    ("rm", "06_hall.mp4", 11.0, 5.0, "REMASTERED  ·  PC", "circleopen"),
     ("ds", None, 81.0, 3.5, "NINTENDO DS  ·  2007", "pixelize"),
     ("rm", "03_combat.mp4", 1.0, 5.0, "REMASTERED  ·  PC", "slideleft"),
     ("ds", None, 122.0, 3.0, "NINTENDO DS  ·  2007", "pixelize"),
     ("rm", "04_rune_door.mp4", 0.5, 4.5, "REMASTERED  ·  PC", "fadeblack"),
     ("card", "new_pc", 0, 2.4, "", "fade"),
-    ("rm", "05_belt.mp4", 1.5, 6.0, "NEW: INVENTORY MADE FOR MOUSE & KEYBOARD", "fadeblack"),
+    ("rm", "05_belt.mp4", 3.0, 6.0, "NEW: INVENTORY MADE FOR MOUSE & KEYBOARD", "fadeblack"),
     ("split", None, 0, 5.0, "", "fade"),
     ("card", "end", 0, 6.0, "", None),
 ]
@@ -98,8 +98,10 @@ def shot(i, s, ds, clips, work):
     if kind == "card":
         png = os.path.join(work, f"card_{src}.png")
         card_png(png, CARDS[src])
-        run(["-loop", "1", "-t", str(length), "-i", png, "-vf",
-             f"fade=in:0:d=0.5,zoompan=z='1+0.0006*on':d={int(length * FPS)}:s={W}x{H}:fps={FPS}", *enc, out])
+        # A slow push-in on the still (one zoom step per output frame), faded in.
+        run(["-loop", "1", "-framerate", str(FPS), "-t", str(length), "-i", png, "-vf",
+             f"zoompan=z='min(1+0.0005*on,1.2)':x='iw/2-(iw/zoom/2)':y='ih/2-(ih/zoom/2)':d=1:s={W}x{H}:fps={FPS},"
+             f"fade=in:st=0:d=0.6", *enc, out])
         return out
     lab = os.path.join(work, f"label{i:02d}.png")
     label_png(lab, label)
@@ -115,7 +117,7 @@ def shot(i, s, ds, clips, work):
         # Side by side: the DS hall and the remastered hall.
         vf = (f"[0:v]crop={DS_CROP},scale=960:720:flags=neighbor,pad=960:{H}:0:(oh-ih)/2:color=0x080503[l];"
               f"[1:v]scale=960:540,pad=960:{H}:0:(oh-ih)/2:color=0x080503[r];[l][r]hstack,fps={FPS}")
-        run(["-ss", "86.0", "-t", str(length), "-i", ds, "-ss", "10.5", "-t", str(length),
+        run(["-ss", "86.0", "-t", str(length), "-i", ds, "-ss", "17.0", "-t", str(length),
              "-i", os.path.join(clips, "06_hall.mp4"), "-filter_complex", vf, *enc, out])
     return out
 
