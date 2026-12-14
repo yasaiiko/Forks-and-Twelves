@@ -32,6 +32,8 @@ var level_def := 0
 var level_acc := 0
 ## Breakable objects by cell (barricades, chests, rubble, broken tables): they block until broken.
 var breakables := {}
+## Remains on the floor (bones, corpses shown by EV_SHOWCORPSE): you walk over them; a blow smashes them.
+var remains := {}
 ## Boulders by cell (pushed one tile with use / attack) and burning tiles (lava, vents).
 var boulders := {}
 var hazards := {}
@@ -86,6 +88,8 @@ func setup(level_grid: Grid, p: GridPlayer, entities: Array, seed_value: int = 1
 		if kind == "breakable" and not (int(t.get("flags", 0)) & FLAG_HIDDEN) \
 				and GameRules.BREAKABLES.has(str(t.get("name", ""))):
 			breakables[cell] = {"name": str(t["name"]), "nodes": e["nodes"]}
+		if kind == "monster_stats" and t.has("panel") and not (int(t.get("flags", 0)) & FLAG_HIDDEN):
+			remains[cell] = {"name": str(t.get("name", "Skeleton")), "nodes": e["nodes"]}
 		var tname := str(t.get("name", ""))
 		var shown := not (int(t.get("flags", 0)) & FLAG_HIDDEN)
 		if tname == "Fire Portal":
@@ -284,6 +288,11 @@ func player_attack() -> void:
 	if boulders.has(target):
 		_push_boulder(target)
 		return
+	if remains.has(target) and not is_occupied(target) and not breakables.has(target):
+		_smash_remains(target)
+		player.swing()
+		_end_player_turn()
+		return
 	if breakables.has(target) and not is_occupied(target):
 		_break(target)
 		player.swing()
@@ -391,6 +400,64 @@ func _entity(index: int):
 	return entity_list[index] if index >= 0 and index < entity_list.size() else null
 
 
+## EV_SHOWCORPSE: a monster lies dead where it was placed (the intro's fallen orcs): its corpse frame, not a foe.
+func show_corpse(index: int) -> void:
+	var e = _entity(index)
+	if e == null or e["sprite"] == null:
+		return
+	var sp = e["sprite"]
+	sp.visible = true
+	sp.set_meta("idle_frames", 1)
+	sp.frame = min(FRAME_CORPSE, sp.hframes - 1)
+	if e.has("monster"):
+		var m: Dictionary = e["monster"]
+		m["alive"] = false
+		m["hidden"] = false
+		if monsters.get(m["cell"]) == m:
+			monsters.erase(m["cell"])
+		_monster_total -= 1
+	remains[e["cell"]] = {"name": str(e["thing"].get("name", "")), "nodes": [sp]}
+	_refresh_hud()
+
+
+func _smash_remains(cell: Vector2i) -> void:
+	var r: Dictionary = remains[cell]
+	remains.erase(cell)
+	var where := Grid.cell_to_world(cell, grid.floor_at(cell) + 0.2)
+	for n in r["nodes"]:
+		if is_instance_valid(n):
+			n.queue_free()
+	var puff := Fx.dust()
+	puff.position = where
+	puff.one_shot = true
+	puff.emitting = true
+	add_child(puff)
+	get_tree().create_timer(2.0).timeout.connect(puff.queue_free)
+	_wsfx("hit_solid", where)
+	_sfx("breakable", where)
+	_say(UiText.code(140, "%1 destroyed!").replace("%1", UiText.item(str(r["name"]))))
+
+
+## EV_LERPSPRITE: a sprite glides to the centre of a tile over `seconds` (cutscenes: the intro ghost comes up to you
+## and leaves through the door; boulders roll). Monsters keep their place in the grid.
+func move_entity(index: int, cell: Vector2i, seconds: float) -> void:
+	var e = _entity(index)
+	if e == null or grid == null:
+		return
+	var to := Grid.cell_to_world(cell, grid.floor_at(cell))
+	for n in e["nodes"]:
+		if n is Node3D:
+			var dest: Vector3 = Vector3(to.x, n.position.y - grid.floor_at(e["cell"]) + grid.floor_at(cell), to.z)
+			n.create_tween().set_trans(Tween.TRANS_SINE).tween_property(n, "position", dest, max(0.05, seconds))
+	if e.has("monster"):
+		var m: Dictionary = e["monster"]
+		if monsters.get(m["cell"]) == m:
+			monsters.erase(m["cell"])
+		m["cell"] = cell
+		monsters[cell] = m
+	e["cell"] = cell
+
+
 ## EV_SHOW / EV_HIDE: script-controlled visibility (NPCs entering scenes, ambushes, removed obstacles).
 func set_entity_visible(index: int, value: bool) -> void:
 	var e = _entity(index)
@@ -398,6 +465,12 @@ func set_entity_visible(index: int, value: bool) -> void:
 		return
 	for n in e["nodes"]:
 		n.visible = value
+	var t: Dictionary = e["thing"]
+	if str(t.get("kind", "")) == "monster_stats" and t.has("panel"):
+		if value:
+			remains[e["cell"]] = {"name": str(t.get("name", "Skeleton")), "nodes": e["nodes"]}
+		else:
+			remains.erase(e["cell"])
 	if e.has("monster"):
 		var m: Dictionary = e["monster"]
 		if value and m["hidden"]:
@@ -1156,6 +1229,20 @@ func voice_source(cell: Vector2i) -> Vector3:
 	if far:
 		return far.position + Vector3(0, 0.6, 0)
 	return Grid.cell_to_world(cell, grid.floor_at(cell) + 0.6)
+
+
+## Name of the character speaking at `cell`: the nearest visible character within a few tiles.
+func speaker_name(cell: Vector2i) -> String:
+	var best := ""
+	var best_d := 6.5
+	for e in entity_list:
+		if str(e["thing"].get("kind", "")) != "npc" or e["sprite"] == null or not e["sprite"].visible:
+			continue
+		var d := Vector2(e["cell"] - cell).length()
+		if d < best_d:
+			best_d = d
+			best = UiText.item(str(e["thing"].get("name", "")))
+	return best
 
 
 ## True when nothing solid stands between the listener (camera) and `at`: walls and closed doors muffle voices.

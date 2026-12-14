@@ -312,6 +312,27 @@ const PANEL_KINDS := ["breakable"]
 
 func _build_panels(layer: Node3D, dir: String, scale: float) -> void:
 	var g := grid()
+	# Remains on the floor (bones, "Skeleton"): a plain texture the original draws as a flat sprite lying there.
+	for rec in entities:
+		var t: Dictionary = rec["thing"]
+		if not t.has("panel") or str(t.get("kind", "")) != "monster_stats":
+			continue
+		var img := Image.load_from_file(dir.path_join(str(t["panel"])))
+		if img == null:
+			continue
+		var sp := Sprite3D.new()
+		sp.texture = ImageTexture.create_from_image(img)
+		sp.pixel_size = SPRITE_PIXEL_SIZE
+		sp.offset = Vector2(0, img.get_height() / 2.0)
+		sp.billboard = BaseMaterial3D.BILLBOARD_FIXED_Y
+		sp.shaded = remaster
+		sp.alpha_cut = SpriteBase3D.ALPHA_CUT_DISCARD
+		sp.texture_filter = BaseMaterial3D.TEXTURE_FILTER_NEAREST if not remaster else BaseMaterial3D.TEXTURE_FILTER_LINEAR
+		var cell: Vector2i = rec["cell"]
+		sp.position = Vector3(float(t["x"]) * scale, g.floor_at(cell), float(t["y"]) * scale)
+		sp.visible = not (int(t.get("flags", 0)) & 0x10)
+		layer.add_child(sp)
+		rec["nodes"].append(sp)
 	var starts: Array = []
 	var others: Array = []
 	for rec in entities:

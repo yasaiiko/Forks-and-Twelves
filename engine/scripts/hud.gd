@@ -39,7 +39,9 @@ var dialog_font: Font
 var target_provider: Callable
 var _dialog_text: RichTextLabel
 var _dialog_title: Label
-var _dialog_queue: Array[String] = []
+var _dialog_queue: Array = []  # {text, who, style}
+var _dialog_who: Label
+var _dialog_icon: TextureRect
 var _inventory: PanelContainer
 var _inventory_text: Label
 
@@ -187,12 +189,35 @@ func _ready() -> void:
 	_effects_label.add_theme_color_override("font_outline_color", Color(0, 0, 0, 0.8))
 	_effects_label.add_theme_constant_override("outline_size", 4)
 	_root.add_child(_effects_label)
+	var drow := HBoxContainer.new()
+	drow.add_theme_constant_override("separation", 18)
+	_dialog.add_child(drow)
+	# Ellon beside your party's lines (the DS's blue box shows the wand).
+	_dialog_icon = TextureRect.new()
+	_dialog_icon.custom_minimum_size = Vector2(64, 64)
+	_dialog_icon.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	_dialog_icon.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+	_dialog_icon.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	var wand_path := ProjectSettings.globalize_path("res://").path_join("../gamedata/ui/wand_box_hd.png").simplify_path()
+	if FileAccess.file_exists(wand_path):
+		_dialog_icon.texture = ImageTexture.create_from_image(Image.load_from_file(wand_path))
+	_dialog_icon.visible = false
+	drow.add_child(_dialog_icon)
 	var dbox := VBoxContainer.new()
 	dbox.add_theme_constant_override("separation", 6)
-	_dialog.add_child(dbox)
+	dbox.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	drow.add_child(dbox)
 	_dialog_title = _label("", title_font, 24)
 	_dialog_title.add_theme_color_override("font_color", Color(0.45, 0.09, 0.05))  # rubric red, like old books
 	dbox.add_child(_dialog_title)
+	# Who speaks: a name above the box, like the DS's speech-bubble header.
+	_dialog_who = _label("", title_font, 22)
+	_dialog_who.add_theme_color_override("font_color", Color(0.98, 0.85, 0.5))
+	_dialog_who.add_theme_color_override("font_outline_color", Color(0.08, 0.04, 0.02))
+	_dialog_who.add_theme_constant_override("outline_size", 6)
+	_dialog_who.visible = false
+	dbox.add_child(_dialog_who)
+	dbox.move_child(_dialog_who, 0)
 	# Story text in IM Fell English (OFL): old-book look that suits the game, still readable.
 	# Rich text so rune clues show the lock's own rune images inline.
 	_dialog_text = RichTextLabel.new()
@@ -304,6 +329,32 @@ func _bar_frame() -> StyleBox:
 	t.content_margin_right = 44
 	t.content_margin_top = 22
 	t.content_margin_bottom = 22
+	return t
+
+
+var _boxes := {}
+
+
+## Dialog box by style: parchment for tutorials and notes, wispy dark cloth for characters, night-blue for your party.
+func _dialog_box(style: int) -> StyleBox:
+	var file: String = {1: "party_frame", 6: "npc_frame"}.get(style, "")
+	if file == "":
+		return _parchment()
+	if _boxes.has(file):
+		return _boxes[file]
+	var path := ProjectSettings.globalize_path("res://").path_join("../gamedata/ui/%s.png" % file).simplify_path()
+	if not FileAccess.file_exists(path):
+		return _parchment()
+	var t := StyleBoxTexture.new()
+	t.texture = ImageTexture.create_from_image(Image.load_from_file(path))
+	t.set_texture_margin_all(48)
+	t.axis_stretch_horizontal = StyleBoxTexture.AXIS_STRETCH_MODE_TILE_FIT
+	t.axis_stretch_vertical = StyleBoxTexture.AXIS_STRETCH_MODE_TILE_FIT
+	t.content_margin_left = 52
+	t.content_margin_right = 52
+	t.content_margin_top = 34
+	t.content_margin_bottom = 34
+	_boxes[file] = t
 	return t
 
 
@@ -456,16 +507,32 @@ func log_message(text: String) -> void:
 
 
 ## Dialogs queue up; the player advances them (Enter / A / Space). Movement waits while one is open.
-func show_dialog(_speaker: String, text: String) -> void:
-	if _speaker.begins_with("Ellon"):
-		_ds.ellon_talk(4.0)
-	_dialog_queue.append(text)
+## A spoken or written line. style (the DS's): 1 your party (you, Ellon), 2 tutorial, 3 note, 6 another character,
+## 4 silent. Each has its box and its original sound; `who` is shown above the box.
+func show_dialog(who: String, text: String, style: int = 2) -> void:
+	_dialog_queue.append({"text": text, "who": who, "style": style})
 	if not _dialog.visible:
 		_next_dialog()
 
 
 func dialog_open() -> bool:
-	return _dialog.visible or _rune_lock.visible or _belt.visible or _store.visible
+	return _dialog.visible or _rune_lock.visible or _belt.visible or _store.visible or _script_waits > 0
+
+
+## Paused script blocks (script_vm.gd): run `then` once every queued line has been read.
+var _after_dialogs: Array[Callable] = []
+var _script_waits := 0  # script blocks waiting on a timer: the player stays put meanwhile (a cutscene)
+
+
+func after_dialogs(then: Callable) -> void:
+	_after_dialogs.append(then)
+
+
+func after_seconds(seconds: float, then: Callable) -> void:
+	_script_waits += 1
+	get_tree().create_timer(seconds).timeout.connect(func():
+		_script_waits -= 1
+		then.call())
 
 
 ## Gaya's store opens once her greeting has been read.
@@ -516,16 +583,35 @@ func advance_dialog() -> void:
 func _next_dialog() -> void:
 	if _dialog_queue.is_empty():
 		_dialog.visible = false
+		if not _after_dialogs.is_empty():
+			var waiting := _after_dialogs.duplicate()
+			_after_dialogs.clear()
+			for f in waiting:
+				f.call()
 		var a = get_tree().current_scene.get_node_or_null("Audio") if get_tree().current_scene else null
 		if a:
 			a.stop_voice()
 		return
 	var more := _dialog_queue.size() > 1
-	var text: String = str(_dialog_queue.pop_front()).strip_edges()
+	var line: Dictionary = _dialog_queue.pop_front()
+	var text: String = str(line["text"]).strip_edges()
+	var style := int(line["style"])
+	var who := str(line["who"])
 	var audio = get_tree().current_scene.get_node_or_null("Audio") if get_tree().current_scene else null
 	var spoken := 0.0
 	if audio:
 		spoken = audio.play_voice(text, UiText.language)
+		var cue := {1: "dialog_party", 2: "dialog_tutorial", 3: "dialog_npc", 6: "dialog_npc"}
+		if cue.has(style):
+			audio.play(cue[style])
+	if style == 1:
+		_ds.ellon_talk(3.0)
+	_dialog.add_theme_stylebox_override("panel", _dialog_box(style))
+	var spoken_line := style in [1, 6]
+	_dialog_text.add_theme_color_override("default_color", Color(0.93, 0.9, 0.82) if spoken_line else Color(0.17, 0.1, 0.05))
+	_dialog_who.text = who
+	_dialog_who.visible = who != ""
+	_dialog_icon.visible = style == 1 and _dialog_icon.texture != null
 	# A first line in capitals is a heading (INTRODUCTION, MAGIC MAP...): shown as a gold title.
 	var first := text.get_slice("\n", 0)
 	if text.contains("\n") and first.length() < 48 and first == first.to_upper():
@@ -540,7 +626,7 @@ func _next_dialog() -> void:
 	create_tween().tween_property(_dialog, "modulate:a", 1.0, 0.25)
 	# The words surface with the voice (its length paces them); unvoiced lines at a calm reading pace.
 	var total := float(text.length()) + _fade_fx.soft
-	var seconds := spoken * 0.92 if spoken > 0.0 else clampf(text.length() * 0.022, 0.5, 3.5)
+	var seconds := spoken * 0.92 if spoken > 0.0 else text.length() / 45.0  # letter by letter, as on the DS
 	if _reveal_tween:
 		_reveal_tween.kill()
 	_fade_fx.reveal = 0.0

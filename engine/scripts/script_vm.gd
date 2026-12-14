@@ -20,6 +20,7 @@ var stateful := {}  # Vector2i -> true for tiles that use states (they re-run on
 var game  # Game
 var unknown := {}
 var debug := false
+var _current_cell := Vector2i(-1, -1)  # tile whose commands are running (who is speaking there)
 var _abort := false  # set by a failed condition: stops the rest of the current block
 var _aborted := false  # some block was cut short: its event may run again on a later visit
 
@@ -261,6 +262,8 @@ func _run_block(start: int, count: int, depth: int, trigger: int = Trigger.ALL, 
 	if depth > 4:
 		return true
 	var state: int = _state(cell)  # read once: changes apply from the next run
+	if cell.x >= 0:
+		_current_cell = cell
 	var exits: Array = []
 	for i in range(start, min(start + count, commands.size())):
 		if commands[i]["name"] == "EV_CHANGEMAP":
@@ -302,6 +305,18 @@ func _run_block(start: int, count: int, depth: int, trigger: int = Trigger.ALL, 
 			continue
 		if not _run(c):
 			return false
+		# The DS's script thread waits: a dialog until it is read, EV_WAIT for its time (u16 ms). The rest of the
+		# block resumes afterwards, so a cutscene plays in order (the ghost speaks, then walks off).
+		var rest := i + 1
+		var left := start + count - rest
+		if left > 0 and game.hud and game.hud.has_method("after_dialogs"):
+			if c["name"] in ["EV_DIALOG", "EV_WANDCHAT", "EV_NOTE"] and game.hud.dialog_open():
+				game.hud.after_dialogs(func(): _run_block(rest, left, depth, trigger, dir, cell))
+				return true
+			if c["name"] == "EV_WAIT":
+				var ms := int(c["args"][0]) | (int(c["args"][1]) << 8)
+				game.hud.after_seconds(ms / 1000.0, func(): _run_block(rest, left, depth, trigger, dir, cell))
+				return true
 		if _abort:
 			_abort = false
 			_aborted = true
@@ -356,7 +371,10 @@ func _run(c: Dictionary) -> bool:
 		"EV_MESSAGE", "EV_FORCEMESSAGE", "EV_NOTE":
 			var t := text(int(a[0]))
 			if t != "" and game.hud:
-				game.hud.show_dialog("", t)
+				if c["name"] == "EV_MESSAGE" and game.hud.has_method("log_message"):
+					game.hud.log_message(t)  # short notices ("Boulder stuck!") go to the message line, as on the DS
+				else:
+					game.hud.show_dialog("", t, 3)
 			if c["name"] == "EV_NOTE" and t != "" and game.has_method("add_note"):
 				game.add_note(t)
 		"EV_DIALOG":
@@ -364,11 +382,17 @@ func _run(c: Dictionary) -> bool:
 			if debug:
 				print("  dialog ", a.slice(0, 4), " -> ", t.left(40))
 			if t != "" and game.hud:
-				game.hud.show_dialog("", t)
+				# Style (args[0]): 1 your party (you, Ellon), 2 tutorial, 3 note / journal, 6 another character,
+				# 4 silent. The DS picks the box and the sound from it (dialog routine at ARM9 0x0201ABE4).
+				var style := int(a[0])
+				var who := ""
+				if style in [1, 6] and game.has_method("speaker_name"):
+					who = game.speaker_name(_current_cell)
+				game.hud.show_dialog(who, t, style)
 		"EV_WANDCHAT":
 			var i := int(a[0])
 			if i < wand_chats.size() and game.hud:
-				game.hud.show_dialog("Ellon", "Ellon: " + clean(wand_chats[i]))
+				game.hud.show_dialog("Ellon", clean(wand_chats[i]), 1)
 		"EV_PLAYSOUND":
 			if game.audio:
 				game.audio.play_record(int(a[0]))  # music records switch the level music
@@ -446,8 +470,17 @@ func _run(c: Dictionary) -> bool:
 		"EV_DAMAGEENTITY":
 			# Args: u16 damage, u16 entity index (0xFFFF = not a monster: ignored).
 			game.damage_entity(int(a[2]) | (int(a[3]) << 8), int(a[0]) | (int(a[1]) << 8))
+		"EV_SHOWCORPSE":
+			if game.has_method("show_corpse"):
+				game.show_corpse(_entity_index(a))
+		"EV_LERPSPRITE":
+			# Op 75, one 32-bit argument (ARM9 0x0204FDD8): bits 0-6 time (tenths of a second), 7-16 entity,
+			# 17-21 column, 22-26 row of the destination tile. The intro ghost glides up to you, then through a door.
+			var v := int(a[0]) | (int(a[1]) << 8) | (int(a[2]) << 16) | (int(a[3]) << 24)
+			if game.has_method("move_entity"):
+				game.move_entity((v >> 7) & 0x3ff, Vector2i((v >> 22) & 31, (v >> 17) & 31), float(v & 0x7f) / 10.0)
 		"EV_WAIT", "EV_CAMERAKEY", "EV_CAMERATIME", "EV_STARTCINEMATIC", "EV_ENDCINEMATIC":
-			pass  # cinematic timing and camera: not staged yet (dialogs still play in order)
+			pass  # EV_WAIT pauses the block (_run_block); the camera keys are not staged yet
 		_:
 			unknown[c["name"]] = unknown.get(c["name"], 0) + 1
 	return true

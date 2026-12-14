@@ -5,7 +5,7 @@ extends RichTextEffect
 
 var bbcode := "fadein"
 var reveal := 1.0e9   # characters revealed so far (fractional); huge = everything shown
-var soft := 8.0       # width of the fade, in characters
+var soft := 2.5       # width of the fade, in characters: letters appear one after another, as on the DS
 
 
 func _process_custom_fx(char_fx: CharFXTransform) -> bool:

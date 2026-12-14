@@ -89,6 +89,15 @@
   "ui_error": [
    219
   ],
+  "dialog_party": [
+   53
+  ],
+  "dialog_tutorial": [
+   51
+  ],
+  "dialog_npc": [
+   52
+  ],
   "player_hurt": [
    231
   ],

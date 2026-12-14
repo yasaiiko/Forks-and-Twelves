@@ -168,7 +168,7 @@ class FakeHud:
 	var answer := ""  # what the "player" types into a rune lock
 	func open_rune_lock(code: String, done: Callable) -> void:
 		done.call(answer == code)
-	func show_dialog(_speaker: String, t: String) -> void:
+	func show_dialog(_speaker: String, t: String, _style: int = 2) -> void:
 		said.append(t)
 	func log_message(t: String) -> void:
 		said.append(t)

@@ -3,6 +3,8 @@
   wood_frame.png  the game's own dark wood planks with forged iron corners and rivets (wand box, info panels, menus)
   wood_bar.png    a long plank with iron bands and rivets for wide, low panels (the info bar); its middle tiles
                   seamlessly, so it never stretches
+  npc_frame.png   spoken lines of other characters: dark cloth with a pale wispy border (the DS's NPC box)
+  party_frame.png your party's lines (you, Ellon): night-blue cloth with a gilded wispy border (the DS's blue box)
   parchment.png   aged parchment with burnt, torn edges for dialogs and notes. Its middle is a seamless tile
                   (period = texture size - 2 * margin), so wide boxes repeat it instead of stretching it.
 
@@ -250,9 +252,33 @@ def build_bar(levels: str, out: str) -> str:
     return dst
 
 
+def build_wisp(out: str, name: str, fill, edge, seed: int) -> str:
+    """Dialog box for spoken lines, after the DS: a dark (or night-blue) cloth with a pale, wispy, frayed border.
+    Seamless middle like the parchment (period = size - 2 * margin), so wide boxes tile instead of stretching."""
+    rng = np.random.default_rng(seed)
+    period = PARCH_SIZE - 2 * PARCH_MARGIN
+    idx = (np.arange(PARCH_SIZE) - PARCH_MARGIN) % period
+    cloth = (0.7 * _periodic_noise(period, rng, 14) + 0.3 * _periodic_noise(period, rng, 3))[np.ix_(idx, idx)]
+    rgb = np.array(fill, np.float32)[None, None, :] * (1 + 0.12 * cloth[..., None])
+    yy, xx = np.mgrid[0:PARCH_SIZE, 0:PARCH_SIZE].astype(np.float32)
+    dist = np.minimum.reduce([xx, yy, PARCH_SIZE - 1 - xx, PARCH_SIZE - 1 - yy])
+    wisp = (_periodic_noise(period, rng, 10) * 4.0 + _periodic_noise(period, rng, 4) * 1.6)[np.ix_(idx, idx)]
+    band = np.exp(-((dist - 20 + wisp) / 4.0) ** 2)          # the pale frayed line
+    glow = np.exp(-((dist - 20 + wisp) / 9.0) ** 2) * 0.35   # soft halo around it
+    e = np.array(edge, np.float32)[None, None, :]
+    rgb = rgb * (1 - np.clip(band + glow, 0, 1)[..., None]) + e * np.clip(band + glow, 0, 1)[..., None]
+    alpha = np.clip((dist - 12 + wisp) / 4.0, 0, 1) * 238
+    img = np.dstack([np.clip(rgb, 0, 255), alpha]).astype(np.uint8)
+    dst = os.path.join(out, name + ".png")
+    Image.fromarray(img, "RGBA").save(dst)
+    return dst
+
+
 if __name__ == "__main__":
     if len(sys.argv) != 3:
         sys.exit(__doc__)
     print(build(sys.argv[1], sys.argv[2]))
     print(build_parchment(sys.argv[2]))
     print(build_bar(sys.argv[1], sys.argv[2]))
+    print(build_wisp(sys.argv[2], "npc_frame", (18, 16, 15), (235, 232, 225), 21))      # characters
+    print(build_wisp(sys.argv[2], "party_frame", (16, 22, 52), (225, 215, 170), 22))    # you and Ellon

@@ -68,6 +68,10 @@ ROLES = {
     "ui_select": [217],
     "ui_back": [218],
     "ui_error": [219],
+    # Dialog cues (ARM9 0x0201AC00): your party's lines (you, Ellon) "clunk", tutorials, other characters and notes.
+    "dialog_party": [53],
+    "dialog_tutorial": [51],
+    "dialog_npc": [52],
     # Not in the DS game: the blow landing on the player reuses the sword's flesh impact; the rest are
     # synthesized by tools/foley.py ("foley/<name>").
     "player_hurt": [231],
