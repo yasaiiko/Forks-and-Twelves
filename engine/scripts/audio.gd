@@ -79,20 +79,49 @@ func _play_loop(player: AudioStreamPlayer, record: int) -> void:
 	player.play()
 
 
-## Plays a role from data/sounds.json. With a position, the sound is 3D (attenuated and panned).
-func play(role: String, at = null, volume_db := 0.0) -> void:
-	if table.is_empty() or not table["roles"].has(role):
+## Picks the record actually played: groups (headers.bin variant lists) choose one variant at random, as the DS did.
+func resolve(record: int) -> int:
+	var groups: Dictionary = table.get("groups", {})
+	var key := str(record)
+	if groups.has(key):
+		var v: Array = groups[key]
+		return int(v[_rng.randi_range(0, v.size() - 1)])
+	return record
+
+
+## Original header volume (0x80 = full) as decibels; the remaster normalizes loudness, so this restores the mix.
+func record_db(record: int) -> float:
+	if record < 0 or record >= index.size():
+		return 0.0
+	var vol := float(index[record].get("volume", 128))
+	return linear_to_db(clampf(vol / 128.0, 0.08, 1.0))
+
+
+## Plays one record (after group resolution) with a little pitch and level variation so repeats don't sound
+## identical. With a position the sound is 3D: attenuated with distance, panned and sent through the reverb.
+func play_id(record: int, at = null, volume_db := 0.0, pitch_spread := 0.05) -> void:
+	if record <= 0:
 		return
-	var ids: Array = table["roles"][role]
-	var s := stream(int(ids[_rng.randi_range(0, ids.size() - 1)]))
+	var head := record
+	record = resolve(record)
+	var s := stream(record)
 	if s == null:
 		return
-	if at is Vector3:
+	var db := volume_db + record_db(head) + (_rng.randf_range(-1.5, 0.5) if pitch_spread > 0.0 else 0.0)
+	var pitch := _rng.randf_range(1.0 - pitch_spread, 1.0 + pitch_spread) if remaster else 1.0
+	_spawn(s, at, db, pitch)
+
+
+func _spawn(s: AudioStream, at, db: float, pitch: float) -> void:
+	if at is Vector3 and get_tree().current_scene:
 		var p := AudioStreamPlayer3D.new()
 		p.stream = s
 		p.bus = "SFX"
-		p.volume_db = volume_db
-		p.unit_size = 3.0
+		p.volume_db = db
+		p.pitch_scale = pitch
+		p.unit_size = 4.0
+		p.max_distance = 40.0
+		p.attenuation_filter_cutoff_hz = 6000.0
 		p.position = at
 		get_tree().current_scene.add_child(p)
 		p.finished.connect(p.queue_free)
@@ -101,54 +130,157 @@ func play(role: String, at = null, volume_db := 0.0) -> void:
 		var p := AudioStreamPlayer.new()
 		p.stream = s
 		p.bus = "SFX"
-		p.volume_db = volume_db
+		p.volume_db = db
+		p.pitch_scale = pitch
 		add_child(p)
 		p.finished.connect(p.queue_free)
 		p.play()
 
+func _pick(ids: Array) -> int:
+	return int(ids[_rng.randi_range(0, ids.size() - 1)]) if not ids.is_empty() else -1
+
+
+## Plays a role from data/sounds.json. With a position, the sound is 3D (attenuated and panned).
+func play(role: String, at = null, volume_db := 0.0) -> void:
+	if table.is_empty() or not table["roles"].has(role):
+		return
+	var ids: Array = table["roles"][role]
+	var choice = ids[_rng.randi_range(0, ids.size() - 1)] if not ids.is_empty() else -1
+	if typeof(choice) == TYPE_STRING:
+		_play_foley(str(choice), at, volume_db)
+	else:
+		play_id(int(choice), at, volume_db)
+
+
+var _foley := {}
+
+
+## Synthesized effects the DS never had (tools/foley.py): "foley/<name>" picks one of <name>_*.wav.
+func _play_foley(ref: String, at, volume_db: float) -> void:
+	var name := ref.get_file()
+	if not _foley.has(name):
+		var list: Array[AudioStreamWAV] = []
+		var dir := sounds_dir.path_join(ref.get_base_dir())
+		var d := DirAccess.open(dir)
+		if d:
+			for f in d.get_files():
+				if f.begins_with(name + "_") and f.ends_with(".wav"):
+					var w := AudioStreamWAV.load_from_file(dir.path_join(f))
+					if w:
+						list.append(w)
+		_foley[name] = list
+	var streams: Array = _foley[name]
+	if streams.is_empty():
+		return
+	_spawn(streams[_rng.randi_range(0, streams.size() - 1)], at, volume_db - 3.0, _rng.randf_range(0.94, 1.06))
+
+
+func has_role(role: String) -> bool:
+	return not table.is_empty() and table["roles"].has(role)
+
+
+## Weapon sounds from the original impact table: kind is miss, hit, hit_tough, hit_solid, fire or spin.
+## Falls back to the sword (or to "fire" for ranged weapons) when a weapon has no such sound.
+func play_weapon(weapon: String, kind: String, at = null) -> void:
+	if table.is_empty():
+		return
+	var w: Dictionary = table.get("weapons", {}).get(weapon, table.get("weapons", {}).get("Sword", {}))
+	var ids: Array = w.get(kind, w.get("fire", w.get("hit", [])))
+	play_id(_pick(ids), at)
+
+
+func play_spell(spell: String, at = null) -> void:
+	if table.is_empty():
+		return
+	play_id(_pick(table.get("spells", {}).get(spell, [])), at)
+
+
+## Monster voice from the per-family table: idle, alert, attack, attack_ranged, pain, death.
+func play_monster(family: int, kind: String, at = null) -> bool:
+	if table.is_empty():
+		return false
+	var m: Dictionary = table.get("monsters", {}).get(str(family), {})
+	var ids: Array = m.get(kind, [])
+	if ids.is_empty() and kind == "attack_ranged":
+		ids = m.get("attack", [])
+	if ids.is_empty():
+		return false
+	play_id(_pick(ids), at)
+	return true
+
 
 ## Plays a sound record directly (map scripts use record numbers). Music records replace the level music.
-func play_record(record: int) -> void:
+func play_record(record: int, at = null) -> void:
 	if record >= 0 and record < index.size() and index[record].get("kind", "") == "music":
 		if _music and (_music.stream == null or _music.get_meta("record", -1) != record):
 			_play_loop(_music, record)
 			_music.set_meta("record", record)
 		return
-	var s := stream(record)
-	if s == null:
+	play_id(record, at)
+
+
+var _loops := {}
+
+
+## Looping effect (low-health heartbeat): start or stop by role.
+func set_loop(role: String, on: bool) -> void:
+	if on == _loops.has(role):
 		return
+	if not on:
+		var old: AudioStreamPlayer = _loops[role]
+		_loops.erase(role)
+		old.queue_free()
+		return
+	if not has_role(role):
+		return
+	var rec := int(table["roles"][role][0])
+	var src := stream(rec)
+	if src == null:
+		return
+	var s: AudioStreamWAV = src.duplicate()
+	s.loop_mode = AudioStreamWAV.LOOP_FORWARD
+	s.loop_begin = 0
+	s.loop_end = int(s.get_length() * s.mix_rate)
 	var p := AudioStreamPlayer.new()
 	p.stream = s
 	p.bus = "SFX"
+	p.volume_db = record_db(rec)
 	add_child(p)
-	p.finished.connect(p.queue_free)
 	p.play()
+	_loops[role] = p
 
 
 var _steps: Array[AudioStreamWAV] = []
 
 
-## Footsteps: user-provided WAVs in gamedata/custom_sounds/footsteps win over the synthesized ones.
+## User-provided footsteps in gamedata/custom_sounds/footsteps win over the original ones.
 func _load_steps() -> void:
-	var base := sounds_dir.get_base_dir()
-	for dir in [base.path_join("custom_sounds/footsteps"), sounds_dir.path_join("footsteps")]:
-		var d := DirAccess.open(dir)
-		if d == null:
-			continue
-		for f in d.get_files():
-			if f.to_lower().ends_with(".wav"):
-				var s := AudioStreamWAV.load_from_file(dir.path_join(f))
-				if s:
-					_steps.append(s)
-		if not _steps.is_empty():
-			print("Footsteps: %d sounds from %s" % [_steps.size(), dir])
-			return
+	var dir := sounds_dir.get_base_dir().path_join("custom_sounds/footsteps")
+	var d := DirAccess.open(dir)
+	if d == null:
+		return
+	for f in d.get_files():
+		if f.to_lower().ends_with(".wav"):
+			var s := AudioStreamWAV.load_from_file(dir.path_join(f))
+			if s:
+				_steps.append(s)
+	if not _steps.is_empty():
+		print("Footsteps: %d custom sounds from %s" % [_steps.size(), dir])
 
 
-func footstep() -> void:
-	if _steps.is_empty():
+var _steps_loaded := false
+
+
+## Footstep on a surface: "" stone, "alt" or "water" (the DS's three footstep sets).
+func footstep(surface := "") -> void:
+	if not _steps_loaded:
+		_steps_loaded = true
 		_load_steps()
 	if _steps.is_empty():
+		var role := "footstep" if surface == "" else "footstep_" + surface
+		if not has_role(role):
+			role = "footstep"
+		play(role, null, 2.0)
 		return
 	var p := AudioStreamPlayer.new()
 	p.stream = _steps[_rng.randi_range(0, _steps.size() - 1)]

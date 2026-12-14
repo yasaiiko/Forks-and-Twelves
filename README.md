@@ -60,10 +60,11 @@ Remaster assets (optional, needs [realesrgan-ncnn-vulkan](https://github.com/xin
 ```sh
 python tools/remaster.py upscale gamedata/levels   # AI x4 textures and sprites, cached in gamedata/hd_cache
 python tools/sounds.py gamedata/data/sounds gamedata/sounds   # extract the 292 sounds
-python tools/audio_remaster.py gamedata/sounds                # 48 kHz remastered audio
+# footsteps are the original ones; your own WAVs in gamedata/custom_sounds/footsteps replace them
+python tools/sound_map.py gamedata                            # which sound the original plays for what
+python tools/audio_remaster.py gamedata/sounds                # 48 kHz remastered, sweetened audio
+python tools/foley.py gamedata/sounds/foley                   # effects the DS never had (shield block, stone)
 python tools/strings.py gamedata/data gamedata/strings.json   # texts in the 6 original languages
-python tools/footsteps.py gamedata/sounds/footsteps            # synthesized footsteps (or drop your own WAVs
-                                                               # in gamedata/custom_sounds/footsteps)
 ```
 
 Graphics presets: `--quality=low|medium|high|ultra` (default high). `--benchmark` prints the average FPS.

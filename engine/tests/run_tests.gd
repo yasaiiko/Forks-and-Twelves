@@ -21,8 +21,9 @@ func _initialize() -> void:
 	test_rune_lock()
 	test_effects()
 	test_xp_curve()
+	test_audio_map()
 	# A script error aborts a test silently, so also require every check to have run.
-	var expected := 37 + (0 if skipped_levels else 10)
+	var expected := 42 + (0 if skipped_levels else 10)
 	if passed + failures != expected:
 		failures += 1
 		printerr("FAIL: %d of %d checks ran (script error?)" % [passed + failures - 1, expected])
@@ -280,3 +281,19 @@ func test_xp_curve() -> void:
 	check(GameRules.xp_for_next(1) < GameRules.xp_for_next(2) and GameRules.xp_for_next(2) < GameRules.xp_for_next(5), "xp curve grows")
 	var orc := GameRules.monster_stats(0, 0)
 	check(GameRules.xp_for_next(1) / max(1, GameRules.monster_xp(orc)) <= 8, "level 2 within ~8 weak kills")
+
+
+## The sound map comes from the original tables (tools/sound_map.py): variant groups, per-family monster voices,
+## per-weapon impacts, and the header volume restored on top of the normalized remaster.
+func test_audio_map() -> void:
+	var a := GameAudio.new()
+	a.table = JSON.parse_string(FileAccess.get_file_as_string("res://data/sounds.json"))
+	var step := a.resolve(90)
+	check(step in [91, 92, 93], "footstep group 90 plays one of 91-93")
+	check(a.table["monsters"]["0"]["death"] == [151.0], "orc death voice is record 151")
+	check(a.table["weapons"]["Sword"]["miss"] == [233.0], "sword miss is record 233")
+	check(a.table["spells"].size() == 4 and a.table["roles"].has("footstep_water"), "spells and footstep sets")
+	for i in 91:
+		a.index.append({"volume": 32 if i == 90 else 128})
+	check(absf(a.record_db(90) + 12.04) < 0.1 and a.record_db(5) == 0.0, "header volume 32 is -12 dB")
+	a.free()

@@ -162,6 +162,8 @@ func cast_spell() -> void:
 		_say(UiText.code(27, "Not enough energy to cast spells."))
 		return
 	var spec: Dictionary = GameRules.SPELLS[spell]
+	if audio:
+		audio.play_spell(spell)
 	if player and player.viewmodel:
 		player.viewmodel.cast_flash()
 	var t := _target_in_line(int(spec["range"]))
@@ -201,7 +203,8 @@ func cast_spell() -> void:
 			monsters[dest] = m
 			m["sprite"].create_tween().tween_property(m["sprite"], "position",
 					Grid.cell_to_world(dest, grid.floor_at(dest)), 0.15)
-	_sfx("hit", m["sprite"].position)
+	if m["alive"]:
+		_msfx(m, "pain")
 	_end_player_turn()
 
 
@@ -268,7 +271,7 @@ func player_attack() -> void:
 		var t := _target_in_line(int(w[2]))
 		inventory[ammo] = inventory[ammo] - 1
 		if t.x < 0:
-			_sfx("swing")
+			_wsfx("fire")
 			_say(UiText.msg("bolt_dark"))
 			_end_player_turn()
 			return
@@ -290,7 +293,7 @@ func player_attack() -> void:
 			# Interact with what is in front (lever, note, NPC, mechanism) instead of swinging.
 			scripts.on_use(target, player.facing)
 			return
-		_sfx("swing")
+		_wsfx("miss")
 		_say(UiText.msg("swing_air"))
 		_end_player_turn()
 		return
@@ -321,9 +324,15 @@ func _strike(m: Dictionary) -> void:
 	stamina = max(0, stamina - GameRules.STAMINA_ATTACK)
 	if sneak and r["hit"]:
 		_say(UiText.msg("sneak"))
+	if not m["awake"]:
+		_msfx(m, "alert")
 	m["awake"] = true
-	_sfx("swing")
+	var ranged_weapon: bool = int(GameRules.WEAPONS.get(weapon, [0, 0, 1, ""])[2]) > 1
+	if ranged_weapon:
+		_wsfx("fire")
 	if not r["hit"]:
+		if not ranged_weapon:
+			_wsfx("miss")
 		_say(UiText.msg("miss", [UiText.item(m["name"])]))
 	else:
 		m["stats"]["health"] -= r["damage"]
@@ -334,7 +343,8 @@ func _strike(m: Dictionary) -> void:
 			_say(UiText.code(116, "%1 is intimidated!").replace("%1", UiText.item(m["name"])))
 		if m["stats"]["health"] > 0 and ring == "Ring of Force" and rng.randf() < GameRules.RING_PROC:
 			_knock_back(m)
-		_sfx("hit", where)
+		if not ranged_weapon:
+			_wsfx("hit_tough" if bool(m.get("heavy", false)) else "hit", where)
 		_damage_number(where, r["damage"], Color(1.0, 0.95, 0.5) if not r["crit"] else Color(1.0, 0.5, 0.2))
 		_hit_tint(m["sprite"])
 		if m["stats"]["health"] <= 0:
@@ -342,7 +352,7 @@ func _strike(m: Dictionary) -> void:
 		else:
 			_say(UiText.msg("crit" if r["crit"] else "hit", [UiText.item(m["name"]), r["damage"]]))
 			_flash(m["sprite"], FRAME_PAIN)
-			_sfx("monster_pain", where)
+			_msfx(m, "pain")
 
 
 ## Raise the guard: it stays up (frontal damage reduced, wound-up heavy attacks parried) until the player does
@@ -538,7 +548,7 @@ func use_item(item: String) -> bool:
 		if int(inventory[item]) <= 0:
 			inventory.erase(item)
 		effects.apply(item)
-		_sfx("potion")
+		_sfx("ale" if "Ale" in item or "Brew" in item else "potion")
 		_say(UiText.msg("drank", [UiText.item(item)]))
 		if hud and hud.has_method("update_effects"):
 			hud.update_effects(effects.listing())
@@ -561,7 +571,8 @@ func _push_boulder(cell: Vector2i) -> void:
 	for n in nodes:
 		if is_instance_valid(n) and n is Node3D:
 			n.create_tween().tween_property(n, "position", n.position + shift, 0.35).set_trans(Tween.TRANS_QUAD)
-	_sfx("hit")
+	_wsfx("hit_solid", Grid.cell_to_world(to, grid.floor_at(to)))
+	_sfx("stone_grind", Grid.cell_to_world(to, grid.floor_at(to)))
 	_end_player_turn()
 
 
@@ -579,7 +590,8 @@ func _break(cell: Vector2i) -> void:
 	puff.emitting = true
 	add_child(puff)
 	get_tree().create_timer(2.0).timeout.connect(puff.queue_free)
-	_sfx("hit", where)
+	_wsfx("hit_solid", where)
+	_sfx("breakable", where)
 	_say(UiText.code(140, "%1 destroyed!").replace("%1", UiText.item(str(b["name"]))))
 	var loot: Array = GameRules.BREAKABLES[b["name"]]
 	if loot[1] > 0:
@@ -728,6 +740,7 @@ func open_door(cell: Vector2i) -> void:
 	if node:
 		node.create_tween().set_trans(Tween.TRANS_SINE).tween_property(node, "position:y", node.position.y + 0.95, 0.7)
 	_sfx("switch", node.position if node else null)
+	_sfx("stone_grind", node.position if node else null)
 
 
 func use_potion() -> void:
@@ -767,7 +780,7 @@ func _on_player_acted() -> void:
 			if hud:
 				hud.show_banner(UiText.t("you_died"), UiText.t("restart_hint"))
 	if audio:
-		audio.footstep()
+		audio.footstep("water" if _in_water(player.cell) else "")
 	_collect(player.cell)
 	_end_player_turn()
 	if scripts and not dead:
@@ -808,7 +821,10 @@ func _monsters_act() -> void:
 		var d: int = dist.get(cell, 999)
 		if not m["awake"] and d <= WAKE_DISTANCE:
 			m["awake"] = true
+			_msfx(m, "alert")
 		if not m["awake"]:
+			if d <= WAKE_DISTANCE + 2 and rng.randf() < IDLE_SOUND_CHANCE:
+				_msfx(m, "idle")
 			continue
 		if m["stunned"] > 0:
 			m["stunned"] -= 1
@@ -908,12 +924,14 @@ func _monster_attack(m: Dictionary) -> void:
 		var counter := GameRules.player_attack(rng)
 		m["stats"]["health"] -= max(1, counter["damage"])
 		_say(UiText.msg("parry", [UiText.item(m["name"])]))
-		_sfx("hit", m["sprite"].position)
+		_sfx("block", m["sprite"].position)
+		_wsfx("hit_tough", m["sprite"].position)
 		if m["stats"]["health"] <= 0:
 			_kill(m)
 		return
 	var r := GameRules.monster_attack(rng, m["stats"])
 	_flash(m["sprite"], FRAME_ATTACK[rng.randi_range(0, 1)])
+	_msfx(m, "attack")
 	if not r["hit"]:
 		_say(UiText.msg("monster_miss", [UiText.item(m["name"])]))
 		return
@@ -934,6 +952,7 @@ func _monster_attack(m: Dictionary) -> void:
 		if armor_durability == 10:
 			_say(UiText.code(19, "ARMOR LOW").get_slice("\n", 0))
 	if blocking and facing_attacker:
+		_sfx("block", m["sprite"].position)
 		_say(UiText.msg("blocked"))
 	health -= r["damage"]
 	effects.break_invisibility()  # being hurt reveals you
@@ -946,7 +965,7 @@ func _monster_attack(m: Dictionary) -> void:
 	if mf in GameRules.DRAIN_FAMILIES:
 		m["stats"]["health"] = min(int(m["stats"]["max_health"]), int(m["stats"]["health"]) + int(r["damage"]))
 		_say(UiText.code(110, "Drained!"))
-	_sfx("player_hurt")
+	_sfx("player_hurt", m["sprite"].position)
 	_say(UiText.msg("monster_hit", [UiText.item(m["name"]), r["damage"]]))
 	player.hurt()
 	if hud:
@@ -966,7 +985,8 @@ func _kill(m: Dictionary) -> void:
 	sp.set_meta("idle_frames", 1)
 	sp.frame = min(FRAME_CORPSE, sp.hframes - 1)
 	_say(UiText.msg("killed", [UiText.item(m["name"])]))
-	_sfx("monster_death", sp.position)
+	if not _msfx(m, "death"):
+		_sfx("kill", sp.position)
 	gain_xp(GameRules.monster_xp(m["stats"]))
 	if monsters_alive() == 0:
 		cleared = true
@@ -1059,11 +1079,11 @@ func _collect(cell: Vector2i) -> void:
 				gold += p["amount"]
 				_say(UiText.msg("gold", [p["amount"]]))
 			"potion":
-				_sfx("pickup")
+				_sfx("pickup_potion")
 				potions += p["amount"]
 				_say(UiText.msg("picked", [UiText.item("Health Potion")]))
 			"large_potion":
-				_sfx("pickup")
+				_sfx("pickup_potion")
 				large_potions += p["amount"]
 				_say(UiText.msg("picked", [UiText.item("Lg. Health Potion")]))
 			"heal":
@@ -1072,7 +1092,7 @@ func _collect(cell: Vector2i) -> void:
 				var full: String = GameRules.ITEM_NAMES.get(p["name"], p["name"])
 				inventory[full] = int(inventory.get(full, 0)) + 1
 				update_armor()
-				_sfx("pickup")
+				_sfx("pickup_weapon" if GameRules.WEAPONS.has(full) else "pickup")
 				_say(UiText.msg("picked", [UiText.item(full)]))
 		for n in p["nodes"]:
 			n.queue_free()
@@ -1082,6 +1102,30 @@ func _collect(cell: Vector2i) -> void:
 func _sfx(role: String, at = null) -> void:
 	if audio:
 		audio.play(role, at)
+
+
+## Original weapon sounds (miss, hit, hit_tough, hit_solid, fire) for the weapon in hand.
+func _wsfx(kind: String, at = null) -> void:
+	if audio:
+		audio.play_weapon(weapon, kind, at)
+
+
+## Monster voice from its family's sound set (idle, alert, attack, pain, death), positioned at the monster.
+func _msfx(m: Dictionary, kind: String) -> bool:
+	if audio and m.has("sprite") and is_instance_valid(m["sprite"]):
+		return audio.play_monster(int(m.get("family", -1)), kind, m["sprite"].position)
+	return false
+
+
+## Chance per turn that a sleeping monster near the player makes its idle sound (the DS plays them by distance).
+const IDLE_SOUND_CHANCE := 0.12
+
+
+func _in_water(cell: Vector2i) -> bool:
+	if not flats.has(0) or grid == null:
+		return false
+	var mi: Node3D = flats[0]
+	return mi.position.y > grid.floor_at(cell) + 0.05
 
 
 func _heal(amount: int, what: String) -> void:
@@ -1103,6 +1147,8 @@ func _say(text: String) -> void:
 
 
 func _refresh_hud() -> void:
+	if audio:
+		audio.set_loop("low_health", not dead and health > 0 and health <= max_health / 4)
 	if hud:
 		hud.progress_text = "%s %d · XP %d/%d" % [UiText.menu(157).trim_suffix(":"), level, xp, GameRules.xp_for_next(level)]
 		hud.update_stats(health, max_health, gold, potions, large_potions, kills, monsters_alive())

@@ -54,11 +54,21 @@ func _t(name: String) -> Texture2D:
 func open(game) -> void:
 	_game = game
 	visible = true
+	_ui("ui_select")
 	refresh()
 
 
 func close() -> void:
+	if visible:
+		_ui("ui_back")
 	visible = false
+
+
+## Original DS menu sounds (records 216-219), through the game's audio node.
+func _ui(role: String) -> void:
+	var a = _game.audio if _game and "audio" in _game else null
+	if a:
+		a.play(role)
 
 
 func refresh() -> void:
@@ -106,6 +116,7 @@ func _entries() -> Array:
 func _press(arrow: String) -> void:
 	_lit = arrow
 	_lit_t = 0.18
+	_ui("ui_select" if arrow == "use" else "ui_move")
 	match arrow:
 		"left":
 			tab = (tab + _tabs.size() - 1) % _tabs.size()
