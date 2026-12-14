@@ -258,10 +258,12 @@ var previous_map := ""
 
 ## Runs commands [start, start + count). Returns false when execution must stop (level change).
 func _run_block(start: int, count: int, depth: int, trigger: int = Trigger.ALL, dir: int = 0,
-		cell := Vector2i(-1, -1)) -> bool:
+		cell := Vector2i(-1, -1), fixed_state: int = -1) -> bool:
 	if depth > 4:
 		return true
-	var state: int = _state(cell)  # read once: changes apply from the next run
+	# Read once: changes apply from the next run. A block resumed after a pause keeps the state it started with
+	# (the intro changes its own tile's state before its dialogs).
+	var state: int = fixed_state if fixed_state >= 0 else _state(cell)
 	if cell.x >= 0:
 		_current_cell = cell
 	var exits: Array = []
@@ -311,11 +313,11 @@ func _run_block(start: int, count: int, depth: int, trigger: int = Trigger.ALL, 
 		var left := start + count - rest
 		if left > 0 and game.hud and game.hud.has_method("after_dialogs"):
 			if c["name"] in ["EV_DIALOG", "EV_WANDCHAT", "EV_NOTE"] and game.hud.dialog_open():
-				game.hud.after_dialogs(func(): _run_block(rest, left, depth, trigger, dir, cell))
+				game.hud.after_dialogs(func(): _run_block(rest, left, depth, trigger, dir, cell, state))
 				return true
 			if c["name"] == "EV_WAIT":
 				var ms := int(c["args"][0]) | (int(c["args"][1]) << 8)
-				game.hud.after_seconds(ms / 1000.0, func(): _run_block(rest, left, depth, trigger, dir, cell))
+				game.hud.after_seconds(ms / 1000.0, func(): _run_block(rest, left, depth, trigger, dir, cell, state))
 				return true
 		if _abort:
 			_abort = false

@@ -1236,13 +1236,21 @@ func speaker_name(cell: Vector2i) -> String:
 	var best := ""
 	var best_d := 6.5
 	for e in entity_list:
-		if str(e["thing"].get("kind", "")) != "npc" or e["sprite"] == null or not e["sprite"].visible:
+		if str(e["thing"].get("kind", "")) != "npc" or not _shown(e):
 			continue
 		var d := Vector2(e["cell"] - cell).length()
 		if d < best_d:
 			best_d = d
 			best = UiText.item(str(e["thing"].get("name", "")))
 	return best
+
+
+## Is the thing on screen? Characters may be a sprite or a model (the ghosts are props).
+func _shown(e: Dictionary) -> bool:
+	for n in e["nodes"]:
+		if is_instance_valid(n) and n.visible:
+			return true
+	return false
 
 
 ## True when nothing solid stands between the listener (camera) and `at`: walls and closed doors muffle voices.
