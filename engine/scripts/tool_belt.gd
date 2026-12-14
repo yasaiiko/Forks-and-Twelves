@@ -1,9 +1,11 @@
 class_name ToolBelt
 extends Control
-## The tool belt (I / Tab), laid out like the DS bottom screen: the belt with its pockets (Weapons, Potions, Ale,
-## Rings, Other) at the bottom, the gold D-pad with the USE medallion in the middle, the pocket's items on the left
-## and the original description on the right. Art from the game (tools/ui_assets.py); the leather is drawn here.
-## Left/right: pocket · up/down: item · Enter / USE: use, wield or wear · I / Esc / B: close. Mouse works on all.
+## The tool belt (I / Tab) as an adventurer's ledger on a wooden board: the pockets (Weapons, Potions, Ale, Rings,
+## Other) are wooden plaques on the left, the pocket's contents are written on a parchment page in the middle and
+## the chosen item's sheet on the right, with a Use button. Art: tools/ui_frame.py (wood, parchment) and the
+## game's own item icons (tools/ui_assets.py).
+## Mouse: click a pocket or an item, double-click or "Use" to use, wheel to scroll, hover highlights.
+## Keyboard: Left/Right or Q/E pocket, 1-5 pocket, Up/Down item, Enter use, I / Esc close. Gamepad: D-pad, A, B.
 
 signal use_requested(item: String)
 
@@ -17,22 +19,30 @@ const TINTS := {"Potion of Strength": Color(1.0, 0.45, 0.4), "Potion of Accuracy
 	"Potion of Invisibility": Color(0.85, 0.85, 1.0, 0.7), "Parasitic Brew": Color(0.75, 0.45, 1.0),
 	"Elven Ale": Color(1.0, 0.85, 0.45), "Dwarven Ale": Color(0.8, 0.55, 0.25), "Sarbok's Brew": Color(0.55, 0.35, 0.2),
 	"Lg. Health Potion": Color(1, 1, 1)}
+const INK := Color(0.17, 0.1, 0.05)
+const RUBRIC := Color(0.5, 0.1, 0.05)
+const GOLD := Color(0.98, 0.82, 0.45)
+const PALE := Color(0.93, 0.87, 0.74)
+const ROWS := 8  # items visible on the page at once
 
 var title_font: Font
 var text_font: Font
 var tab := 0
 var row := 0
+var _scroll := 0
+var _hover_tab := -1
+var _hover_row := -1
+var _hover_use := false
 var _game  # Game
 var _tabs: Array = []  # [title, [[item, count_text, mark]]]
-var _gold := Color(0.95, 0.8, 0.45)
 var _tex := {}
-var _lit := ""  # D-pad arrow lit after a press
-var _lit_t := 0.0
+var _styles := {}
 
 
 func _ready() -> void:
 	visible = false
 	mouse_filter = Control.MOUSE_FILTER_STOP
+	set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 
 
 func _t(name: String) -> Texture2D:
@@ -49,6 +59,32 @@ func _t(name: String) -> Texture2D:
 			break
 	_tex[name] = tex
 	return tex
+
+
+## 9-slice frames from tools/ui_frame.py; `tile` repeats the middle instead of stretching it.
+func _style(file: String, margin: Vector4, content: float, tile: bool) -> StyleBox:
+	if _styles.has(file):
+		return _styles[file]
+	var tex := _t(file)
+	var sb: StyleBox
+	if tex == null:
+		var f := StyleBoxFlat.new()
+		f.bg_color = Color(0.1, 0.07, 0.05, 0.95)
+		sb = f
+	else:
+		var t := StyleBoxTexture.new()
+		t.texture = tex
+		t.texture_margin_left = margin.x
+		t.texture_margin_top = margin.y
+		t.texture_margin_right = margin.z
+		t.texture_margin_bottom = margin.w
+		if tile:
+			t.axis_stretch_horizontal = StyleBoxTexture.AXIS_STRETCH_MODE_TILE_FIT
+			t.axis_stretch_vertical = StyleBoxTexture.AXIS_STRETCH_MODE_TILE_FIT
+		sb = t
+	sb.set_content_margin_all(content)
+	_styles[file] = sb
+	return sb
 
 
 func open(game) -> void:
@@ -106,6 +142,7 @@ func refresh() -> void:
 			[UiText.menu(106), rings], [UiText.menu(108), other]]
 	tab = clampi(tab, 0, _tabs.size() - 1)
 	row = clampi(row, 0, max(0, _entries().size() - 1))
+	_scroll = clampi(_scroll, 0, max(0, _entries().size() - ROWS))
 	queue_redraw()
 
 
@@ -113,23 +150,37 @@ func _entries() -> Array:
 	return _tabs[tab][1] if tab < _tabs.size() else []
 
 
-func _press(arrow: String) -> void:
-	_lit = arrow
-	_lit_t = 0.18
-	_ui("ui_select" if arrow == "use" else "ui_move")
-	match arrow:
-		"left":
-			tab = (tab + _tabs.size() - 1) % _tabs.size()
-			row = 0
-		"right":
-			tab = (tab + 1) % _tabs.size()
-			row = 0
-		"up":
-			row = max(row - 1, 0)
-		"down":
-			row = min(row + 1, max(0, _entries().size() - 1))
-		"use":
-			_use()
+func _set_tab(i: int) -> void:
+	if i == tab or i < 0 or i >= _tabs.size():
+		return
+	tab = i
+	row = 0
+	_scroll = 0
+	_ui("ui_move")
+	queue_redraw()
+
+
+func _set_row(i: int) -> void:
+	var n := _entries().size()
+	if n == 0:
+		return
+	i = clampi(i, 0, n - 1)
+	if i != row:
+		row = i
+		_ui("ui_move")
+	if row < _scroll:
+		_scroll = row
+	elif row >= _scroll + ROWS:
+		_scroll = row - ROWS + 1
+	queue_redraw()
+
+
+func _use() -> void:
+	var entries := _entries()
+	if row < entries.size():
+		_ui("ui_select")
+		use_requested.emit(str(entries[row][0]))
+		refresh()
 
 
 func _input(event: InputEvent) -> void:
@@ -140,22 +191,27 @@ func _input(event: InputEvent) -> void:
 			or (event is InputEventJoypadButton and event.pressed and event.button_index == JOY_BUTTON_B):
 		close()
 	elif _pressed(event, [KEY_RIGHT, KEY_D, KEY_E], JOY_BUTTON_DPAD_RIGHT):
-		_press("right")
+		_set_tab((tab + 1) % _tabs.size())
 	elif _pressed(event, [KEY_LEFT, KEY_A, KEY_Q], JOY_BUTTON_DPAD_LEFT):
-		_press("left")
+		_set_tab((tab + _tabs.size() - 1) % _tabs.size())
 	elif _pressed(event, [KEY_DOWN, KEY_S], JOY_BUTTON_DPAD_DOWN):
-		_press("down")
+		_set_row(row + 1)
 	elif _pressed(event, [KEY_UP, KEY_W], JOY_BUTTON_DPAD_UP):
-		_press("up")
+		_set_row(row - 1)
 	elif _pressed(event, [KEY_ENTER, KEY_KP_ENTER, KEY_SPACE, KEY_F], JOY_BUTTON_A):
-		_press("use")
+		_use()
+	elif event is InputEventKey and event.pressed and not event.echo and event.keycode >= KEY_1 and event.keycode <= KEY_5:
+		_set_tab(event.keycode - KEY_1)
+	elif event is InputEventMouseMotion:
+		_hover(event.position)
+		handled = false
 	elif event is InputEventMouseButton and event.pressed:
 		if event.button_index == MOUSE_BUTTON_WHEEL_DOWN:
-			_press("down")
+			_set_row(row + 1)
 		elif event.button_index == MOUSE_BUTTON_WHEEL_UP:
-			_press("up")
+			_set_row(row - 1)
 		elif event.button_index == MOUSE_BUTTON_LEFT:
-			_click(event.position)
+			_click(event.position, event.double_click)
 	elif event is InputEventKey or event is InputEventJoypadButton or event is InputEventMouseButton:
 		pass  # swallow everything else while open
 	else:
@@ -173,19 +229,38 @@ func _pressed(event: InputEvent, keys: Array, pad: int) -> bool:
 	return false
 
 
-func _use() -> void:
-	var entries := _entries()
-	if row < entries.size():
-		use_requested.emit(str(entries[row][0]))
-		refresh()
+func _hover(pos: Vector2) -> void:
+	var t := -1
+	for i in _tabs.size():
+		if _tab_rect(i).has_point(pos):
+			t = i
+	var r := -1
+	for k in min(ROWS, _entries().size() - _scroll):
+		if _row_rect(k).has_point(pos):
+			r = _scroll + k
+	var u := _use_rect().has_point(pos)
+	if t != _hover_tab or r != _hover_row or u != _hover_use:
+		_hover_tab = t
+		_hover_row = r
+		_hover_use = u
+		queue_redraw()
 
 
-func _process(delta: float) -> void:
-	if _lit_t > 0.0:
-		_lit_t -= delta
-		if _lit_t <= 0.0:
-			_lit = ""
-			queue_redraw()
+func _click(pos: Vector2, double: bool) -> void:
+	for i in _tabs.size():
+		if _tab_rect(i).has_point(pos):
+			_set_tab(i)
+			return
+	for k in min(ROWS, _entries().size() - _scroll):
+		if _row_rect(k).has_point(pos):
+			_set_row(_scroll + k)
+			if double:
+				_use()
+			return
+	if _use_rect().has_point(pos):
+		_use()
+	elif not _board().has_point(pos):
+		close()
 
 
 # --- layout (u = 1 at 720p) -----------------------------------------------------------------------------------
@@ -193,55 +268,40 @@ func _u() -> float:
 	return get_viewport_rect().size.y / 720.0
 
 
-func _panel() -> Rect2:
+func _board() -> Rect2:
 	var u := _u()
-	var s := Vector2(980, 640) * u
+	var s := Vector2(1040, 600) * u
 	return Rect2((get_viewport_rect().size - s) / 2.0, s)
 
 
-func _pocket_rect(i: int) -> Rect2:
-	var p := _panel()
+func _tab_rect(i: int) -> Rect2:
+	var b := _board()
 	var u := _u()
-	var w := 150.0 * u
-	var gap := 22.0 * u
-	var x0 := p.get_center().x - (w * 5 + gap * 4) / 2.0
-	return Rect2(Vector2(x0 + i * (w + gap), p.end.y - 168 * u), Vector2(w, 118 * u))
+	return Rect2(b.position + Vector2(44, 96 + i * 78) * u, Vector2(210, 66) * u)
 
 
-func _dpad_rects() -> Dictionary:
-	var p := _panel()
+func _list_page() -> Rect2:
+	var b := _board()
 	var u := _u()
-	var c := Vector2(p.get_center().x, p.position.y + 215 * u)
-	var use := Rect2(c - Vector2(58, 55) * u, Vector2(116, 110) * u)
-	return {"use": use, "up": Rect2(c + Vector2(-43, -128) * u, Vector2(86, 58) * u),
-		"down": Rect2(c + Vector2(-43, 70) * u, Vector2(86, 58) * u),
-		"left": Rect2(c + Vector2(-128, -43) * u, Vector2(58, 86) * u),
-		"right": Rect2(c + Vector2(70, -43) * u, Vector2(58, 86) * u)}
+	return Rect2(b.position + Vector2(270, 84) * u, Vector2(380, 440) * u)
 
 
-func _row_rect(i: int) -> Rect2:
-	var p := _panel()
+func _row_rect(k: int) -> Rect2:
+	var p := _list_page()
 	var u := _u()
-	return Rect2(p.position + Vector2(24, 64 + i * 44) * u, Vector2(300, 40) * u)
+	return Rect2(p.position + Vector2(36, 58 + k * 46) * u, Vector2(p.size.x - 72 * u, 42 * u))
 
 
-func _click(pos: Vector2) -> void:
-	for i in _tabs.size():
-		if _pocket_rect(i).has_point(pos):
-			tab = i
-			row = 0
-			return
-	var d := _dpad_rects()
-	for k in d:
-		if d[k].has_point(pos):
-			_press(k)
-			return
-	for i in _entries().size():
-		if _row_rect(i).has_point(pos):
-			if row == i:
-				_use()
-			row = i
-			return
+func _sheet_page() -> Rect2:
+	var b := _board()
+	var u := _u()
+	return Rect2(b.position + Vector2(662, 84) * u, Vector2(336, 440) * u)
+
+
+func _use_rect() -> Rect2:
+	var p := _sheet_page()
+	var u := _u()
+	return Rect2(Vector2(p.get_center().x - 90 * u, p.end.y - 92 * u), Vector2(180, 52) * u)
 
 
 func _icon_for(item: String) -> Array:  # [texture name, tint]
@@ -268,113 +328,104 @@ func _draw_icon(name: String, box: Rect2, tint := Color.WHITE) -> void:
 	draw_texture_rect(tex, Rect2(box.get_center() - size / 2.0, size), false, tint)
 
 
-func _leather(r: Rect2, u: float) -> void:
-	# Dark tanned leather: vertical gradient bands, a lighter belt strap and stitched edges.
-	var bands := 24
-	for i in bands:
-		var t := float(i) / bands
-		var c := Color(0.23, 0.14, 0.08).lerp(Color(0.13, 0.08, 0.05), t)
-		c = c.lightened(0.04 * sin(t * 37.0))
-		draw_rect(Rect2(r.position + Vector2(0, r.size.y * t), Vector2(r.size.x, r.size.y / bands + 1)), c)
-	draw_rect(r, Color(0.55, 0.4, 0.2), false, 3.0 * u)
-	var inset := r.grow(-10 * u)
-	_stitches(inset, u)
-
-
-func _stitches(r: Rect2, u: float) -> void:
-	var col := Color(0.82, 0.68, 0.42, 0.75)
-	var step := 16.0 * u
-	var x := r.position.x
-	while x < r.end.x:
-		draw_line(Vector2(x, r.position.y), Vector2(x + 8 * u, r.position.y), col, 2.0 * u)
-		draw_line(Vector2(x, r.end.y), Vector2(x + 8 * u, r.end.y), col, 2.0 * u)
-		x += step
-	var y := r.position.y
-	while y < r.end.y:
-		draw_line(Vector2(r.position.x, y), Vector2(r.position.x, y + 8 * u), col, 2.0 * u)
-		draw_line(Vector2(r.end.x, y), Vector2(r.end.x, y + 8 * u), col, 2.0 * u)
-		y += step
-
-
 func _draw() -> void:
 	if not visible or _game == null:
 		return
 	var u := _u()
+	var view := get_viewport_rect().size
 	var tf: Font = title_font if title_font else ThemeDB.fallback_font
-	var f: Font = text_font if text_font else ThemeDB.fallback_font
-	draw_rect(Rect2(Vector2.ZERO, get_viewport_rect().size), Color(0, 0, 0, 0.5))
-	var p := _panel()
-	_leather(p, u)
-	# The belt strap along the bottom with its pockets.
-	var strap := Rect2(Vector2(p.position.x + 14 * u, p.end.y - 150 * u), Vector2(p.size.x - 28 * u, 84 * u))
-	draw_rect(strap, Color(0.36, 0.22, 0.12))
-	draw_rect(strap, Color(0.12, 0.07, 0.04), false, 2.0 * u)
-	_stitches(strap.grow(-6 * u), u)
+	var f: Font = text_font if text_font else tf
+	draw_rect(Rect2(Vector2.ZERO, view), Color(0, 0, 0, 0.62))
+	var b := _board()
+	draw_style_box(_style("wood_frame", Vector4(44, 44, 44, 44), 0, false), b)
+	# Title on a plank across the top.
+	var title_r := Rect2(Vector2(b.get_center().x - 170 * u, b.position.y + 18 * u), Vector2(340, 52) * u)
+	draw_style_box(_style("wood_bar", Vector4(28, 16, 28, 16), 0, true), title_r)
+	_ink_text(tf, title_r, UiText.menu(14).strip_edges(), int(26 * u), GOLD, true)
+	# Pockets: wooden plaques with the pocket's icon.
 	for i in _tabs.size():
-		var r := _pocket_rect(i)
-		var sel := i == tab
-		var pocket := Rect2(r.position + Vector2(0, 18 * u), Vector2(r.size.x, r.size.y - 18 * u))
-		draw_rect(pocket, Color(0.3, 0.18, 0.1) if not sel else Color(0.45, 0.3, 0.14))
-		draw_rect(pocket, _gold if sel else Color(0.1, 0.06, 0.03), false, (3.0 if sel else 2.0) * u)
-		var icon: String = POCKET_ICONS[i]
-		if i == 0:
-			icon = _icon_for(_game.weapon)[0]
-		var tint := TINTS["Elven Ale"] if i == 2 else Color.WHITE
-		_draw_icon(icon, Rect2(r.position + Vector2(20, -14) * u, Vector2(r.size.x - 40 * u, 92 * u)), tint)
-		draw_string_outline(tf, Vector2(r.position.x, r.end.y + 26 * u), str(_tabs[i][0]), HORIZONTAL_ALIGNMENT_CENTER,
-				r.size.x, int(18 * u), 5, Color(0, 0, 0, 0.9))
-		draw_string(tf, Vector2(r.position.x, r.end.y + 26 * u), str(_tabs[i][0]), HORIZONTAL_ALIGNMENT_CENTER,
-				r.size.x, int(18 * u), _gold if sel else Color(0.85, 0.78, 0.65))
-	# D-pad and USE medallion.
-	var d := _dpad_rects()
-	for k in ["up", "down", "left", "right"]:
-		_draw_icon("dpad_%s%s" % [k, "_lit" if _lit == k else ""], d[k])
-	var lang := UiText.language.to_lower()
-	_draw_icon("use_" + lang if _t("use_" + lang) else "use_english", d["use"],
-			Color(1.3, 1.3, 1.3) if _lit == "use" else Color.WHITE)
-	# Items in the pocket.
+		var r := _tab_rect(i)
+		var on := i == tab
+		draw_style_box(_style("wood_bar", Vector4(28, 16, 28, 16), 0, true), r)
+		if on:
+			draw_rect(r.grow(-6 * u), Color(GOLD, 0.16))
+			draw_rect(r.grow(-3 * u), GOLD, false, 2.0 * u)
+		elif i == _hover_tab:
+			draw_rect(r.grow(-6 * u), Color(1, 1, 1, 0.06))
+		_draw_icon(POCKET_ICONS[i], Rect2(r.position + Vector2(34, 9) * u, Vector2(48, 48) * u),
+				Color(1, 0.85, 0.5) if i == 2 else Color.WHITE)
+		draw_string(tf, r.position + Vector2(92, 41) * u, "%d  %s" % [i + 1, str(_tabs[i][0]).strip_edges()],
+				HORIZONTAL_ALIGNMENT_LEFT, r.size.x - 100 * u, int(19 * u), GOLD if on else PALE)
+	# The pocket's contents, written on parchment.
+	var lp := _list_page()
+	draw_style_box(_style("parchment", Vector4(48, 48, 48, 48), 0, true), lp)
 	var entries := _entries()
+	_ink_text(tf, Rect2(lp.position + Vector2(0, 22) * u, Vector2(lp.size.x, 34 * u)), str(_tabs[tab][0]).strip_edges(),
+			int(22 * u), RUBRIC, true)
 	if entries.is_empty():
-		draw_string(f, _row_rect(0).position + Vector2(10, 28) * u, UiText.msg("belt_empty"), HORIZONTAL_ALIGNMENT_LEFT,
-				-1, int(19 * u), Color(0.8, 0.72, 0.6))
-	for i in min(entries.size(), 7):
+		draw_string(f, _row_rect(0).position + Vector2(8, 28) * u, UiText.msg("belt_empty"), HORIZONTAL_ALIGNMENT_LEFT,
+				-1, int(19 * u), Color(INK, 0.7))
+	for k in min(ROWS, entries.size() - _scroll):
+		var i: int = _scroll + k
 		var e: Array = entries[i]
-		var r := _row_rect(i)
+		var r := _row_rect(k)
 		if i == row:
-			draw_rect(r, Color(_gold, 0.2))
-			draw_rect(r, Color(_gold, 0.7), false, 1.5 * u)
+			draw_rect(r, Color(0.45, 0.25, 0.1, 0.22))
+			draw_rect(Rect2(r.position, Vector2(4 * u, r.size.y)), RUBRIC)
+		elif i == _hover_row:
+			draw_rect(r, Color(0.45, 0.25, 0.1, 0.1))
 		var ic: Array = _icon_for(str(e[0]))
-		_draw_icon(ic[0], Rect2(r.position + Vector2(4, 2) * u, Vector2(36, 36) * u), ic[1])
+		_draw_icon(ic[0], Rect2(r.position + Vector2(10, 3) * u, Vector2(36, 36) * u), ic[1])
 		var label := ("%s %s" % [UiText.item(str(e[0])), str(e[1])]).strip_edges()
-		draw_string(f, r.position + Vector2(48, 28) * u, label, HORIZONTAL_ALIGNMENT_LEFT, 200 * u, int(19 * u),
-				Color(1, 0.95, 0.85) if i == row else Color(0.88, 0.8, 0.7))
+		draw_string(f, r.position + Vector2(56, 28) * u, label, HORIZONTAL_ALIGNMENT_LEFT, r.size.x - 150 * u,
+				int(19 * u), INK)
 		if str(e[2]) != "":
-			draw_string(f, r.position + Vector2(200, 28) * u, str(e[2]), HORIZONTAL_ALIGNMENT_RIGHT, 92 * u, int(15 * u),
-					_gold)
-	# Description of the selected item and the active effects.
-	var box := Rect2(p.position + Vector2(p.size.x - 344 * u, 64 * u), Vector2(320, 300) * u)
-	draw_rect(box, Color(0.08, 0.05, 0.03, 0.55))
-	draw_rect(box, Color(_gold, 0.4), false, 1.0)
+			draw_string(f, r.position + Vector2(r.size.x - 96 * u, 28 * u), str(e[2]), HORIZONTAL_ALIGNMENT_RIGHT,
+					90 * u, int(16 * u), RUBRIC)
+	if entries.size() > ROWS:
+		var more := "▲" if _scroll > 0 else ""
+		more += "  ▼" if _scroll + ROWS < entries.size() else ""
+		draw_string(f, Vector2(lp.position.x, lp.end.y - 22 * u), more.strip_edges(), HORIZONTAL_ALIGNMENT_CENTER,
+				lp.size.x, int(16 * u), RUBRIC)
+	# The chosen item's sheet: icon, name, description, effects, Use.
+	var sp := _sheet_page()
+	draw_style_box(_style("parchment", Vector4(48, 48, 48, 48), 0, true), sp)
 	if row < entries.size():
 		var name := str(entries[row][0])
-		draw_string(tf, box.position + Vector2(12, 30) * u, UiText.item(name), HORIZONTAL_ALIGNMENT_LEFT,
-				box.size.x - 24 * u, int(20 * u), _gold)
+		var ic: Array = _icon_for(name)
+		var disc := Vector2(sp.get_center().x, sp.position.y + 82 * u)
+		draw_circle(disc, 44 * u, Color(0.25, 0.14, 0.07, 0.9))
+		draw_arc(disc, 44 * u, 0, TAU, 48, Color(0.6, 0.45, 0.2), 2.5 * u)
+		_draw_icon(ic[0], Rect2(disc - Vector2(34, 34) * u, Vector2(68, 68) * u), ic[1])
+		_ink_text(tf, Rect2(Vector2(sp.position.x, disc.y + 50 * u), Vector2(sp.size.x, 32 * u)), UiText.item(name),
+				int(22 * u), RUBRIC, true)
 		var desc := UiText.item_desc(name)
 		if name == "Quest Log":
-			# The log itself: the latest notes first.
 			var notes: Array = _game.quest_log.duplicate()
 			notes.reverse()
 			desc = "\n\n".join(notes.slice(0, 4)) if not notes.is_empty() else UiText.msg("belt_empty")
-		draw_multiline_string(f, box.position + Vector2(12, 60) * u, desc, HORIZONTAL_ALIGNMENT_LEFT,
-				box.size.x - 24 * u, int(17 * u), 14 if name == "Quest Log" else -1, Color(0.92, 0.87, 0.78))
-	var ey := box.end.y + 30 * u
+		draw_multiline_string(f, Vector2(sp.position.x + 36 * u, disc.y + 108 * u), desc, HORIZONTAL_ALIGNMENT_LEFT,
+				sp.size.x - 72 * u, int(17 * u), 8 if name == "Quest Log" else 7, INK)
+		var ur := _use_rect()
+		draw_style_box(_style("wood_bar", Vector4(28, 16, 28, 16), 0, true), ur)
+		if _hover_use:
+			draw_rect(ur.grow(-6 * u), Color(GOLD, 0.18))
+		_ink_text(tf, ur, UiText.msg("use_item"), int(21 * u), GOLD, true)
 	var listing: Array = _game.effects.listing()
 	if not listing.is_empty():
-		draw_string(tf, Vector2(box.position.x, ey), UiText.msg("effects"), HORIZONTAL_ALIGNMENT_LEFT, -1, int(17 * u), _gold)
-		for k in min(listing.size(), 4):
-			var eff: Dictionary = listing[k]
-			draw_string(f, Vector2(box.position.x, ey + (24 + k * 21) * u), "%s · %s" % [UiText.effect(str(eff["name"])),
-					UiText.msg("turns_left", [int(eff["turns"])])], HORIZONTAL_ALIGNMENT_LEFT, box.size.x, int(16 * u),
-					Color(0.85, 0.9, 1.0))
-	draw_string(f, Vector2(p.position.x, p.position.y + 34 * u), UiText.msg("belt_hint"), HORIZONTAL_ALIGNMENT_CENTER,
-			p.size.x, int(15 * u), Color(0.85, 0.78, 0.65))
+		var ey := lp.end.y + 30 * u
+		var line := UiText.msg("effects") + ":  " + "  ·  ".join(listing.slice(0, 4).map(func(eff):
+			return "%s (%s)" % [UiText.effect(str(eff["name"])), UiText.msg("turns_left", [int(eff["turns"])])]))
+		draw_string(f, Vector2(b.position.x, ey), line, HORIZONTAL_ALIGNMENT_CENTER, b.size.x, int(16 * u),
+				Color(0.85, 0.9, 1.0))
+	draw_string(f, Vector2(b.position.x, b.end.y - 30 * u), UiText.msg("belt_hint"), HORIZONTAL_ALIGNMENT_CENTER,
+			b.size.x, int(16 * u), PALE)
+
+
+## Centred text with a soft dark under-stroke, so gold reads on wood and ink stays crisp on parchment.
+func _ink_text(font: Font, r: Rect2, text: String, size: int, color: Color, centred: bool) -> void:
+	var y := r.position.y + (r.size.y + size * 0.7) / 2.0
+	var align := HORIZONTAL_ALIGNMENT_CENTER if centred else HORIZONTAL_ALIGNMENT_LEFT
+	if color.v > 0.5:
+		draw_string_outline(font, Vector2(r.position.x, y), text, align, r.size.x, size, 4, Color(0.08, 0.04, 0.02, 0.9))
+	draw_string(font, Vector2(r.position.x, y), text, align, r.size.x, size, color)
