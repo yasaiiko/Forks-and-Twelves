@@ -275,6 +275,8 @@ func _process(delta: float) -> void:
 	if title_mode and player and not _title_path.is_empty():
 		_title_fly(delta)
 	_update_shadow_budget(delta)
+	if game and player and player.camera:
+		game.face_npcs(player.camera.global_position)
 	if _glow and player and player.camera:
 		_glow.global_position = player.camera.global_position + Vector3(0, -0.15, 0)
 	# Torch flicker (remaster).

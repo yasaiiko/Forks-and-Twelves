@@ -1245,6 +1245,21 @@ func speaker_name(cell: Vector2i) -> String:
 	return best
 
 
+## Characters drawn as models (the dwarven ghosts) turn to face you, as on the DS, where they always look at the
+## player. NPC_FACING turns the model so its face (not its profile or back) is the side that looks at you.
+const NPC_FACING := -PI / 2.0
+
+
+func face_npcs(at: Vector3) -> void:
+	for e in entity_list:
+		if str(e["thing"].get("kind", "")) != "npc" or not bool(e["thing"].get("prop", false)):
+			continue
+		for n in e["nodes"]:
+			if n is MeshInstance3D and n.visible:
+				var d: Vector3 = at - n.global_position
+				n.rotation.y = atan2(d.x, d.z) + NPC_FACING
+
+
 ## Is the thing on screen? Characters may be a sprite or a model (the ghosts are props).
 func _shown(e: Dictionary) -> bool:
 	for n in e["nodes"]:
