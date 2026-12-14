@@ -6,6 +6,8 @@ a sprite strip goes through the same rule, so animations do not wobble.
 
 Usage: python tools/pixel_scale.py <levels_dir> [sprite_17 sprite_20 ...]   writes <sprite>_hd.png and _hd_n.png
        (no names: every sprite_*.png of every level)
+       python tools/pixel_scale.py <levels_dir> --monsters      every monster's sprite, with soft HD-2D light and
+       a dark outline on top of the pixel-faithful enlargement (the remaster's look for monsters)
 """
 import glob
 import os
@@ -41,8 +43,13 @@ def upscale4(img: Image.Image) -> Image.Image:
     return Image.fromarray(scale2x(scale2x(a)), "RGBA")
 
 
-def process(png: str) -> None:
-    hd = upscale4(Image.open(png))
+def styled(img: Image.Image) -> Image.Image:
+    """Scale2x x2, then the remaster's soft top-left light and a dark outline, frame by frame."""
+    return remaster.outline(remaster.hd2d_light(upscale4(img), 0.35, 0.25), 3)
+
+
+def process(png: str, style: bool = False) -> None:
+    hd = styled(Image.open(png)) if style else upscale4(Image.open(png))
     base = png[:-4]
     hd.save(base + "_hd.png")
     remaster.normal_map(hd, remaster.STRENGTH * 0.8).save(base + "_hd_n.png")
@@ -52,6 +59,18 @@ def main() -> None:
     if len(sys.argv) < 2:
         sys.exit(__doc__)
     levels, names = sys.argv[1], sys.argv[2:]
+    if names == ["--monsters"]:
+        import json
+        done = 0
+        for lj in glob.glob(os.path.join(levels, "*", "level.json")):
+            level = json.load(open(lj, encoding="utf-8"))
+            pngs = {t["sprite"]["texture"] for t in level.get("things", [])
+                    if t.get("kind") == "monster" and t.get("sprite")}
+            for png in pngs:
+                process(os.path.join(os.path.dirname(lj), png), style=True)
+                done += 1
+        print(f"{done} monster sprites: Scale2x x4, lit and outlined")
+        return
     files = [f for f in glob.glob(os.path.join(levels, "*", "sprite_*.png"))
              if "_hd" not in f and not f.endswith("_n.png")
              and (not names or os.path.basename(f)[:-4] in names)]
