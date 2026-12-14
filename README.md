@@ -73,7 +73,7 @@ Graphics presets: `--quality=low|medium|high|ultra` (default high). `--benchmark
 The engine starts in **Remaster** mode (dynamic torch/lava lights, player lantern, normal maps, SSAO, bloom,
 HD textures when present). `--classic` shows the original DS look.
 
-On Windows, `play.bat [map]` starts the game (set `GODOT_EXE` if Godot is not in `C:\dev\godot`).
+On Windows, `play.bat` opens the main menu; `play.bat <map>` jumps straight into a level (set `GODOT_EXE` if Godot is not in `C:\dev\godot`).
 
 | Action | Keyboard | Gamepad (Xbox) |
 |---|---|---|

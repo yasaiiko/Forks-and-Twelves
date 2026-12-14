@@ -1,6 +1,8 @@
 """Builds the HUD frames (9-slice):
 
   wood_frame.png  the game's own dark wood planks with forged iron corners and rivets (wand box, info panels, menus)
+  wood_bar.png    a long plank with iron bands and rivets for wide, low panels (the info bar); its middle tiles
+                  seamlessly, so it never stretches
   parchment.png   aged parchment with burnt, torn edges for dialogs and notes. Its middle is a seamless tile
                   (period = texture size - 2 * margin), so wide boxes repeat it instead of stretching it.
 
@@ -193,8 +195,64 @@ def build_parchment(out: str) -> str:
     return dst
 
 
+BAR_MARGIN = 28
+BAR_PERIOD = 96
+BAR_H = 112
+BAND = 11
+
+
+def build_bar(levels: str, out: str) -> str:
+    path = os.path.join(levels, *WOOD)
+    if not os.path.exists(path):
+        path = path.replace("_hd.png", ".png")
+    # Grain along the plank: the wall texture turned on its side (it tiles, so the turn keeps it seamless).
+    wood = Image.open(path).convert("RGB").rotate(90, expand=True).resize((BAR_PERIOD, BAR_PERIOD * 2), Image.LANCZOS)
+    w = np.asarray(wood).astype(np.float32) * np.array([0.62, 0.52, 0.43])
+    # Make it seamless across the period: blend with itself shifted half a period, weighted to the centre.
+    ramp = 1 - np.abs(np.linspace(-1, 1, BAR_PERIOD))[None, :, None]
+    w = w * ramp + np.roll(w, BAR_PERIOD // 2, axis=1) * (1 - ramp)
+    width = 2 * BAR_MARGIN + BAR_PERIOD
+    xs = (np.arange(width) - BAR_MARGIN) % BAR_PERIOD     # the wood repeats with the middle's period
+    ys = np.linspace(20, BAR_PERIOD * 2 - 20, BAR_H).astype(int)
+    rgb = w[np.ix_(ys, xs)]
+    yy = np.arange(BAR_H)[:, None]
+    shade = 1 - 0.35 * np.abs(yy - BAR_H / 2) / (BAR_H / 2)          # rounded plank
+    rgb = rgb * shade[..., None]
+    alpha = np.full((BAR_H, width), 235.0)
+    im = Image.fromarray(np.dstack([np.clip(rgb, 0, 255), alpha]).astype(np.uint8), "RGBA")
+    d = ImageDraw.Draw(im)
+    # Iron bands along the top and bottom edges, with rivets every half period (seamless when tiled).
+    for y0 in (0, BAR_H - BAND):
+        for y in range(BAND):
+            t = y / (BAND - 1)
+            v = int(38 + 50 * (1 - abs(t - 0.35) * 1.6))
+            d.line([(0, y0 + y), (width, y0 + y)], fill=(v, v - 3, v - 6, 255))
+        d.line([(0, y0), (width, y0)], fill=(12, 11, 10, 255))
+        d.line([(0, y0 + BAND - 1), (width, y0 + BAND - 1)], fill=(12, 11, 10, 255))
+        for k in range(-1, 3):
+            x = BAR_MARGIN + BAR_PERIOD * (0.25 + 0.5 * k)
+            if 0 <= x <= width:
+                _rivet(d, x, y0 + BAND / 2, 3.2)
+    # End caps: forged iron plates over the plank ends.
+    for left in (True, False):
+        cap = Image.new("RGBA", (BAR_MARGIN, BAR_H), (0, 0, 0, 0))
+        cd = ImageDraw.Draw(cap)
+        cd.rectangle((0, 0, BAR_MARGIN - 1, BAR_H - 1), fill=(48, 45, 42, 255), outline=(12, 11, 10, 255))
+        cd.line([(1, 1), (1, BAR_H - 2)], fill=(118, 110, 100, 255), width=2)
+        for y in (BAR_H * 0.25, BAR_H * 0.5, BAR_H * 0.75):
+            _rivet(cd, BAR_MARGIN / 2, y, 3.6)
+        if not left:
+            cap = cap.transpose(Image.FLIP_LEFT_RIGHT)
+        im.alpha_composite(cap, (0 if left else width - BAR_MARGIN, 0))
+    # No padding around it: the tiled middle must be exactly one period wide (margins = BAR_MARGIN).
+    dst = os.path.join(out, "wood_bar.png")
+    im.save(dst)
+    return dst
+
+
 if __name__ == "__main__":
     if len(sys.argv) != 3:
         sys.exit(__doc__)
     print(build(sys.argv[1], sys.argv[2]))
     print(build_parchment(sys.argv[2]))
+    print(build_bar(sys.argv[1], sys.argv[2]))

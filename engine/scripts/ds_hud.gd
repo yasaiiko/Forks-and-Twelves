@@ -76,7 +76,15 @@ func _draw() -> void:
 	var low: bool = float(health) / maxi(1, max_health) < 0.25
 	var beat := 1.0 + (0.06 * sin(_pulse * 9.0) if low else 0.0)
 	var hr := Rect2(heart.get_center() - heart.size * beat / 2.0, heart.size * beat)
-	draw_texture_rect(_tex["heart_fill"], hr, false, Color(0.86, 0.1, 0.08))
+	# The heart empties like a vessel: black inside, the red level drops from the top as health falls.
+	draw_texture_rect(_tex["heart_fill"], hr, false, Color(0.04, 0.02, 0.02))
+	var level := clampf(float(health) / max(1, max_health), 0.0, 1.0)
+	if level > 0.0:
+		var tex: Texture2D = _tex["heart_fill"]
+		var src_h := tex.get_height() * level
+		var src := Rect2(0, tex.get_height() - src_h, tex.get_width(), src_h)
+		var dst := Rect2(hr.position.x, hr.end.y - hr.size.y * level, hr.size.x, hr.size.y * level)
+		draw_texture_rect_region(tex, dst, src, Color(0.86, 0.1, 0.08))
 	if _tex.has("heart_outline"):
 		draw_texture_rect(_tex["heart_outline"], hr, false)
 	_text(nf, Vector2(hr.position.x, hr.get_center().y + 11 * u), str(health), int(34 * u), Color.WHITE, hr.size.x)

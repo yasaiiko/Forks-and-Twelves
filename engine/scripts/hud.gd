@@ -80,7 +80,7 @@ func _ready() -> void:
 	panel.offset_top = -196
 	panel.offset_bottom = -24
 	panel.grow_vertical = Control.GROW_DIRECTION_BEGIN  # grows upwards, never off the bottom of the screen
-	panel.add_theme_stylebox_override("panel", _frame())
+	panel.add_theme_stylebox_override("panel", _bar_frame())
 	_root.add_child(panel)
 	var box := VBoxContainer.new()
 	box.add_theme_constant_override("separation", 6)
@@ -284,6 +284,25 @@ func _frame() -> StyleBox:
 		t.content_margin_bottom = 34
 		return t
 	return _flat_frame()
+
+
+## Wide, low panels (the info bar): an iron-banded plank whose middle tiles (tools/ui_frame.py, wood_bar.png).
+func _bar_frame() -> StyleBox:
+	var path := ProjectSettings.globalize_path("res://").path_join("../gamedata/ui/wood_bar.png").simplify_path()
+	if not FileAccess.file_exists(path):
+		return _frame()
+	var t := StyleBoxTexture.new()
+	t.texture = ImageTexture.create_from_image(Image.load_from_file(path))
+	t.texture_margin_left = 28  # = BAR_MARGIN in tools/ui_frame.py
+	t.texture_margin_right = 28
+	t.texture_margin_top = 16
+	t.texture_margin_bottom = 16
+	t.axis_stretch_horizontal = StyleBoxTexture.AXIS_STRETCH_MODE_TILE_FIT
+	t.content_margin_left = 44
+	t.content_margin_right = 44
+	t.content_margin_top = 22
+	t.content_margin_bottom = 22
+	return t
 
 
 var _parch: Texture2D = null
