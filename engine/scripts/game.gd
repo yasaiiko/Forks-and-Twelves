@@ -654,8 +654,12 @@ func _push_boulder(cell: Vector2i) -> void:
 	var to := Grid.neighbor(cell, player.facing, 0)
 	if not grid.can_step(cell, player.facing) or is_occupied(to) or breakables.has(to) or boulders.has(to) \
 			or to == player.cell:
-		_say(UiText.msg("boulder_stuck"))
-		return
+		# Straight ahead is a wall: the map script may still roll it aside (level 1's boulder into its alcove;
+		# without this the level exit behind it could not be reached).
+		to = _scripted_slide(cell)
+		if to.x < 0:
+			_say(UiText.msg("boulder_stuck"))
+			return
 	var nodes: Array = boulders[cell]
 	boulders.erase(cell)
 	boulders[to] = nodes
@@ -666,6 +670,19 @@ func _push_boulder(cell: Vector2i) -> void:
 	_wsfx("hit_solid", Grid.cell_to_world(to, grid.floor_at(to)))
 	_sfx("stone_grind", Grid.cell_to_world(to, grid.floor_at(to)))
 	_end_player_turn()
+
+
+func _scripted_slide(cell: Vector2i) -> Vector2i:
+	if scripts == null:
+		return Vector2i(-1, -1)
+	for i in entity_list.size():
+		if is_same(entity_list[i]["nodes"], boulders[cell]):
+			var to := scripts.boulder_slide(cell, i)
+			if to.x >= 0 and to != cell and grid.is_walkable(to) and not is_occupied(to) and not boulders.has(to) \
+					and not breakables.has(to) and to != player.cell:
+				entity_list[i]["cell"] = to
+				return to
+	return Vector2i(-1, -1)
 
 
 ## Short-range weapons break barricades, chests, rubble and tables; chests give their contents.

@@ -333,6 +333,19 @@ const PORTAL_LEVELS := {0: "map_m01", 1: "map_m02", 2: "map_m03", 5: "map_m04", 
 		8: "map_m06", 9: "map_m07", 10: "map_m08", 11: "map_hub"}
 
 
+## Where the map script slides the boulder standing on `cell` (EV_LERPSPRITE of that thing on that tile's events),
+## or (-1, -1). Level 1's boulder guards the exit pocket: the script rolls it aside into its alcove.
+func boulder_slide(cell: Vector2i, entity: int) -> Vector2i:
+	for e in events.get(cell, []):
+		for i in range(int(e["start"]), int(e["start"]) + int(e["count"])):
+			if i < commands.size() and commands[i]["name"] == "EV_LERPSPRITE":
+				var a: Array = commands[i]["args"]
+				var v := int(a[0]) | (int(a[1]) << 8) | (int(a[2]) << 16) | (int(a[3]) << 24)
+				if (v >> 7) & 0x3ff == entity:
+					return Vector2i((v >> 22) & 31, (v >> 17) & 31)
+	return Vector2i(-1, -1)
+
+
 ## Whether the Fire Portal on `cell` leads somewhere the player may go: 1 lit, 0 dormant, -1 no portal there.
 func portal_state(cell: Vector2i) -> int:
 	for e in events.get(cell, []):
