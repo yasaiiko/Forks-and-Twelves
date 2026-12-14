@@ -60,6 +60,7 @@ ROLES = {
     "fire_pit": [82],
     "switch": [228],
     "secret": [197],
+    "fanfare": [140],          # level up (0x0203C928) and every foe of the level slain (0x0205145C)
     "crystal_heal": [119],
     "steal_gold": [147],
     "effect_end": [175],       # status effect removed (0x02041A00)

@@ -1346,6 +1346,7 @@ func _kill(m: Dictionary) -> void:
 	gain_xp(GameRules.monster_xp(m["stats"]))
 	if monsters_alive() == 0:
 		cleared = true
+		_sfx("fanfare")
 		if hud:
 			hud.show_banner(UiText.msg("level_cleared"), UiText.msg("all_defeated", [_monster_total]), 5.0)
 		level_cleared.emit()
@@ -1363,7 +1364,7 @@ func gain_xp(amount: int) -> void:
 		level_str += GameRules.LEVEL_UP_STAT
 		level_def += GameRules.LEVEL_UP_STAT
 		level_acc += GameRules.LEVEL_UP_STAT
-		_sfx("secret")
+		_sfx("fanfare")
 		if hud:
 			hud.show_banner(UiText.code(188, "LEVEL UP! Level: %1").replace("%1", str(level)),
 					"%s +%d" % [UiText.menu(151).trim_suffix(":"), GameRules.LEVEL_UP_HEALTH], 3.5)
