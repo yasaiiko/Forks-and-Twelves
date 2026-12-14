@@ -100,6 +100,79 @@ static func fire(scale: float = 1.0) -> Node3D:
 	return root
 
 
+## A Fire Portal: a ring of flames rising from the spiked rim, a slow swirl of fire inside it and sparks.
+static func portal() -> Node3D:
+	var root := Node3D.new()
+	root.name = "PortalFire"
+	var ring := GPUParticles3D.new()
+	ring.amount = 90
+	ring.lifetime = 0.9
+	ring.preprocess = 1.0
+	ring.local_coords = false
+	var rm := ParticleProcessMaterial.new()
+	rm.emission_shape = ParticleProcessMaterial.EMISSION_SHAPE_RING
+	rm.emission_ring_axis = Vector3(0, 1, 0)
+	rm.emission_ring_radius = 0.36
+	rm.emission_ring_inner_radius = 0.3
+	rm.emission_ring_height = 0.02
+	rm.direction = Vector3(0, 1, 0)
+	rm.spread = 8.0
+	rm.initial_velocity_min = 0.9
+	rm.initial_velocity_max = 1.4
+	rm.gravity = Vector3(0, 0.5, 0)
+	rm.damping_min = 0.4
+	rm.damping_max = 0.8
+	rm.scale_curve = _shrink()
+	rm.color_ramp = _ramp([Color(1.0, 0.58, 0.16, 0.8), Color(0.95, 0.28, 0.04, 0.6), Color(0.45, 0.05, 0.0, 0.0)],
+			[0.0, 0.5, 1.0])
+	ring.process_material = rm
+	ring.draw_pass_1 = _particle_mesh(0.17)
+	root.add_child(ring)
+
+	var swirl := GPUParticles3D.new()
+	swirl.amount = 24
+	swirl.lifetime = 1.6
+	swirl.preprocess = 1.6
+	var sm := ParticleProcessMaterial.new()
+	sm.emission_shape = ParticleProcessMaterial.EMISSION_SHAPE_SPHERE
+	sm.emission_sphere_radius = 0.22
+	sm.direction = Vector3(0, 1, 0)
+	sm.spread = 20.0
+	sm.initial_velocity_min = 0.15
+	sm.initial_velocity_max = 0.3
+	sm.gravity = Vector3.ZERO
+	sm.orbit_velocity_min = 0.35
+	sm.orbit_velocity_max = 0.6
+	sm.scale_curve = _shrink()
+	sm.color_ramp = _ramp([Color(0.9, 0.35, 0.08, 0.0), Color(0.9, 0.3, 0.06, 0.28), Color(0.5, 0.06, 0.02, 0.0)],
+			[0.0, 0.3, 1.0])
+	swirl.process_material = sm
+	swirl.draw_pass_1 = _particle_mesh(0.34)
+	swirl.position = Vector3(0, 0.15, 0)
+	root.add_child(swirl)
+
+	var sparks := GPUParticles3D.new()
+	sparks.amount = 18
+	sparks.lifetime = 2.0
+	sparks.preprocess = 2.0
+	sparks.local_coords = false
+	var em := ParticleProcessMaterial.new()
+	em.emission_shape = ParticleProcessMaterial.EMISSION_SHAPE_SPHERE
+	em.emission_sphere_radius = 0.3
+	em.direction = Vector3(0, 1, 0)
+	em.spread = 25.0
+	em.initial_velocity_min = 0.4
+	em.initial_velocity_max = 0.9
+	em.gravity = Vector3(0, 0.1, 0)
+	em.turbulence_enabled = true
+	em.turbulence_noise_strength = 0.7
+	em.color_ramp = _ramp([Color(1, 0.75, 0.35, 1), Color(1, 0.35, 0.05, 0.0)], [0.0, 1.0])
+	sparks.process_material = em
+	sparks.draw_pass_1 = _particle_mesh(0.025)
+	root.add_child(sparks)
+	return root
+
+
 ## Slow floating dust motes around the player, visible in torch light.
 static func dust() -> GPUParticles3D:
 	var p := GPUParticles3D.new()

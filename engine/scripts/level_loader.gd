@@ -236,6 +236,25 @@ func _build_things(dir: String, scale: float) -> Node3D:
 			light.set_meta("base_energy", spec[1])
 			layer.add_child(light)
 			lights.append(light)
+		if remaster and str(t.get("name", "")) == "Fire Portal":
+			# The DS portal burns: a ring of fire over its spiked rim, lighting the cave orange.
+			var pf := Fx.portal()
+			pf.position = base_pos + Vector3(0, 0.04, 0)
+			layer.add_child(pf)
+			record["nodes"].append(pf)
+			var pl := OmniLight3D.new()
+			pl.light_color = Color(1.0, 0.5, 0.18)
+			pl.light_energy = 2.2
+			pl.omni_range = 4.0
+			pl.omni_attenuation = 1.4
+			pl.shadow_enabled = false
+			pl.distance_fade_enabled = true
+			pl.distance_fade_begin = 7.0 if quality < 3 else 10.0
+			pl.distance_fade_length = 3.0
+			pl.position = base_pos + Vector3(0, 0.5, 0)
+			pl.set_meta("base_energy", pl.light_energy)
+			layer.add_child(pl)
+			lights.append(pl)
 		if props.has(key):
 			var potion := remaster and str(t.get("name", "")) in POTIONS
 			var holder: Node3D = null
