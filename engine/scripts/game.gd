@@ -702,16 +702,95 @@ func _break(cell: Vector2i) -> void:
 	_wsfx("hit_solid", where)
 	_sfx("breakable", where)
 	_say(UiText.code(140, "%1 destroyed!").replace("%1", UiText.item(str(b["name"]))))
+	var chest := str(b["name"]).ends_with("Chest")
+	_burst(where, Color(0.45, 0.28, 0.14) if chest or str(b["name"]).ends_with("Table") or b["name"] == "Barricade" \
+			else Color(0.42, 0.38, 0.33), 12 if chest else 8)
+	# What it held falls out where it stood, to be picked up (stepping on it), as on the DS.
 	var loot: Array = GameRules.BREAKABLES[b["name"]]
 	if loot[1] > 0:
-		var amount := rng.randi_range(int(loot[0]), int(loot[1]))
-		gold += amount
-		_sfx("gold")
-		_say(UiText.code(144, "Got %1 coins!").replace("%1", str(amount)))
+		_drop_loot(cell, "gold", rng.randi_range(int(loot[0]), int(loot[1])))
 	if rng.randf() < float(loot[2]):
-		potions += 1
-		_say(UiText.msg("picked", [UiText.item("Health Potion")]))
+		_drop_loot(cell, "potion", 1)
 	_refresh_hud()
+
+
+## Splinters (or stones) flying out of something smashed: they arc out, tumble, bounce once and fade.
+func _burst(where: Vector3, color: Color, count: int) -> void:
+	var mat := StandardMaterial3D.new()
+	mat.albedo_color = color
+	mat.roughness = 0.9
+	for i in count:
+		var mi := MeshInstance3D.new()
+		var box := BoxMesh.new()
+		box.size = Vector3(rng.randf_range(0.05, 0.16), rng.randf_range(0.02, 0.05), rng.randf_range(0.03, 0.08))
+		mi.mesh = box
+		mi.material_override = mat
+		mi.position = where + Vector3(rng.randf_range(-0.12, 0.12), rng.randf_range(-0.1, 0.15), rng.randf_range(-0.12, 0.12))
+		mi.rotation = Vector3(rng.randf() * TAU, rng.randf() * TAU, rng.randf() * TAU)
+		add_child(mi)
+		var dir := Vector3(rng.randf_range(-1, 1), 0, rng.randf_range(-1, 1)).normalized() * rng.randf_range(0.25, 0.6)
+		var floor_y := where.y - 0.38
+		var peak := mi.position + dir * 0.5 + Vector3(0, rng.randf_range(0.2, 0.45), 0)
+		var land := mi.position + dir + Vector3(0, floor_y - mi.position.y + 0.02, 0)
+		var t := rng.randf_range(0.45, 0.7)
+		var tw := mi.create_tween()
+		tw.tween_property(mi, "position", peak, t * 0.4).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_OUT)
+		tw.tween_property(mi, "position", land, t * 0.6).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_IN)
+		tw.tween_property(mi, "position", land + dir * 0.12 + Vector3(0, 0.05, 0), 0.12)
+		tw.tween_property(mi, "position", land + dir * 0.2, 0.12)
+		tw.tween_interval(1.2)
+		tw.tween_property(mi, "scale", Vector3.ZERO, 0.4)
+		tw.tween_callback(mi.queue_free)
+		mi.create_tween().tween_property(mi, "rotation", mi.rotation + Vector3(rng.randf_range(-8, 8), rng.randf_range(-8, 8), 0), t)
+
+
+## Loot lying on a tile: a little heap of gold coins or a health potion, bobbing and glinting until picked up.
+func _drop_loot(cell: Vector2i, kind: String, amount: int) -> void:
+	var holder := Node3D.new()
+	var base := Grid.cell_to_world(cell, grid.floor_at(cell))
+	holder.position = base + Vector3(rng.randf_range(-0.15, 0.15), 0, rng.randf_range(-0.15, 0.15))
+	add_child(holder)
+	if kind == "gold":
+		var mat := StandardMaterial3D.new()
+		mat.albedo_color = Color(0.95, 0.74, 0.25)
+		mat.metallic = 0.85
+		mat.roughness = 0.3
+		mat.emission_enabled = true
+		mat.emission = Color(0.5, 0.35, 0.05)
+		mat.emission_energy_multiplier = 0.4
+		for i in clampi(3 + amount / 6, 4, 10):
+			var coin := MeshInstance3D.new()
+			var cyl := CylinderMesh.new()
+			cyl.top_radius = 0.045
+			cyl.bottom_radius = 0.045
+			cyl.height = 0.012
+			coin.mesh = cyl
+			coin.material_override = mat
+			coin.position = Vector3(rng.randf_range(-0.08, 0.08), 0.008 + 0.013 * (i % 4), rng.randf_range(-0.08, 0.08))
+			coin.rotation = Vector3(rng.randf_range(-0.3, 0.3), rng.randf() * TAU, rng.randf_range(-0.3, 0.3))
+			holder.add_child(coin)
+	else:
+		var tex_path := ProjectSettings.globalize_path("res://").path_join("../gamedata/ui/icon_item_health_potion.png")
+		if FileAccess.file_exists(tex_path):
+			var sp := Sprite3D.new()
+			sp.texture = ImageTexture.create_from_image(Image.load_from_file(tex_path))
+			sp.pixel_size = 0.0011
+			sp.billboard = BaseMaterial3D.BILLBOARD_FIXED_Y
+			sp.position = Vector3(0, 0.15, 0)
+			holder.add_child(sp)
+			var tw := sp.create_tween().set_loops()
+			tw.tween_property(sp, "position:y", 0.2, 1.1).set_trans(Tween.TRANS_SINE)
+			tw.tween_property(sp, "position:y", 0.15, 1.1).set_trans(Tween.TRANS_SINE)
+	var glint := OmniLight3D.new()
+	glint.light_color = Color(1.0, 0.8, 0.4) if kind == "gold" else Color(1.0, 0.35, 0.3)
+	glint.light_energy = 0.5
+	glint.omni_range = 0.9
+	glint.position = Vector3(0, 0.25, 0)
+	holder.add_child(glint)
+	if not pickups.has(cell):
+		pickups[cell] = []
+	pickups[cell].append({"name": "Pile of Coins" if kind == "gold" else "Health Potion", "kind": kind,
+			"amount": amount, "nodes": [holder]})
 
 
 ## EV_AWARDSECRET: a hidden area was found.
