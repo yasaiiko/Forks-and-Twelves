@@ -387,6 +387,17 @@ func _build_things(dir: String, scale: float) -> Node3D:
 const PANEL_KINDS := ["breakable"]
 
 
+## The repainted HD version of a panel (barricade, dirt, bones), mipmapped, or null.
+func _panel_hd(dir: String, png: String) -> Image:
+	var path := dir.path_join(png.get_basename() + "_hd.png")
+	if not remaster or not FileAccess.file_exists(path):
+		return null
+	var img := Image.load_from_file(path)
+	if img:
+		img.generate_mipmaps()
+	return img
+
+
 func _build_panels(layer: Node3D, dir: String, scale: float) -> void:
 	var g := grid()
 	# Remains on the floor (bones, "Skeleton"): a plain texture the original draws as a flat sprite lying there.
@@ -397,9 +408,14 @@ func _build_panels(layer: Node3D, dir: String, scale: float) -> void:
 		var img := Image.load_from_file(dir.path_join(str(t["panel"])))
 		if img == null:
 			continue
+		var px := SPRITE_PIXEL_SIZE
+		var hd := _panel_hd(dir, str(t["panel"]))
+		if hd:  # a repaint (tools/tex_paint.py): same size on screen, more pixels
+			px = SPRITE_PIXEL_SIZE * float(img.get_width()) / hd.get_width()
+			img = hd
 		var sp := Sprite3D.new()
 		sp.texture = ImageTexture.create_from_image(img)
-		sp.pixel_size = SPRITE_PIXEL_SIZE
+		sp.pixel_size = px
 		sp.offset = Vector2(0, img.get_height() / 2.0)
 		sp.billboard = BaseMaterial3D.BILLBOARD_FIXED_Y
 		sp.shaded = remaster
@@ -446,6 +462,9 @@ func _build_panels(layer: Node3D, dir: String, scale: float) -> void:
 			var img := Image.load_from_file(dir.path_join(png))
 			if img == null:
 				continue
+			var hd := _panel_hd(dir, png)
+			if hd:
+				img = hd
 			var m := StandardMaterial3D.new()
 			m.albedo_texture = ImageTexture.create_from_image(img)
 			m.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA_SCISSOR

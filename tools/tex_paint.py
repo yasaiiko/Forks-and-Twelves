@@ -63,6 +63,49 @@ def apply(painted: str, levels: str) -> int:
     return done
 
 
+def bleed(rgba: Image.Image, passes: int = 12) -> Image.Image:
+    """Colours under transparent pixels copied outwards from the opaque ones, so filtering never pulls in the key
+    colour (the cyan or magenta fringe round moss and grates)."""
+    a = np.asarray(rgba).astype(np.float32)
+    rgb, alpha = a[..., :3].copy(), a[..., 3] > 127
+    known = alpha.copy()
+    for _ in range(passes):
+        acc = np.zeros_like(rgb)
+        cnt = np.zeros(alpha.shape, np.float32)
+        for dy, dx in ((1, 0), (-1, 0), (0, 1), (0, -1)):
+            k = np.roll(np.roll(known, dy, 0), dx, 1)
+            acc += np.roll(np.roll(rgb, dy, 0), dx, 1) * k[..., None]
+            cnt += k
+        fill = (~known) & (cnt > 0)
+        rgb[fill] = acc[fill] / cnt[fill][:, None]
+        known |= fill
+    out = np.dstack([rgb, a[..., 3]])
+    return Image.fromarray(np.clip(out, 0, 255).astype(np.uint8), "RGBA")
+
+
+def apply_cut(painted: str, levels: str) -> int:
+    """A repainted cut-out (on magenta): keyed to alpha at full resolution, colours bled under the transparent
+    parts. Materials (mat_*) also get the remaster maps; panels (panel_*) only the HD picture."""
+    sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+    import icon_sheet
+    name = os.path.splitext(os.path.basename(painted))[0]
+    src = np.asarray(Image.open(painted).convert("RGB")).astype(np.float32) / 255.0
+    keyed = Image.fromarray((icon_sheet.key_magenta(src) * 255).astype(np.uint8), "RGBA")
+    done = 0
+    for orig_path in glob.glob(os.path.join(levels, "*", name + ".png")):
+        orig = Image.open(orig_path)
+        size = (orig.width * SCALE, orig.height * SCALE)
+        hd = keyed.resize(size, Image.LANCZOS)
+        hd.putalpha(hd.getchannel("A").point(lambda v: 255 if v > 110 else 0))
+        hd = bleed(hd)
+        base = orig_path[:-4]
+        hd.save(base + "_hd.png")
+        if name.startswith("mat_"):
+            remaster.normal_map(hd, remaster.STRENGTH * 1.1).save(base + "_hd_n.png")
+        done += 1
+    return done
+
+
 def main() -> None:
     src = sys.argv[1] if len(sys.argv) > 1 else os.path.join("gamedata", "tex_painted")
     levels = sys.argv[2] if len(sys.argv) > 2 else os.path.join("gamedata", "levels")
@@ -70,6 +113,10 @@ def main() -> None:
     for p in sorted(glob.glob(os.path.join(src, "mat_*.*"))):
         n = apply(p, levels)
         print(f"{os.path.basename(p)}: {n} level(s)")
+        total += n
+    for p in sorted(glob.glob(os.path.join(src, "cut", "*.*"))):
+        n = apply_cut(p, levels)
+        print(f"cut {os.path.basename(p)}: {n} level(s)")
         total += n
     print(f"{total} HD textures written")
 
