@@ -65,6 +65,7 @@ and its state here: [docs/GAME_SPEC.md](docs/GAME_SPEC.md).
    ```sh
    python tools/unpack.py path/to/your/orcs_elves.nds gamedata
    python tools/export_level.py gamedata/data all gamedata/levels
+   python tools/collision.py gamedata/data gamedata/levels
    python tools/sounds.py gamedata/data/sounds gamedata/sounds
    python tools/sound_map.py gamedata
    python tools/strings.py gamedata/data gamedata/strings.json

@@ -24,7 +24,7 @@ func _initialize() -> void:
 	test_audio_map()
 	test_m01_doors_and_hints()
 	# A script error aborts a test silently, so also require every check to have run.
-	var expected := 42 + (0 if skipped_levels else 3) + (0 if skipped_levels else 10)
+	var expected := 42 + (0 if skipped_levels else 4) + (0 if skipped_levels else 10)
 	if passed + failures != expected:
 		failures += 1
 		printerr("FAIL: %d of %d checks ran (script error?)" % [passed + failures - 1, expected])
@@ -121,6 +121,11 @@ func test_level_loads_all_triangles() -> void:
 		check(loader.triangle_count == golden[map_name], "%s triangle count %d" % [map_name, loader.triangle_count])
 		var g := loader.grid()
 		check(g.is_walkable(g.default_spawn()), "%s spawn walkable" % map_name)
+		if map_name == "map_m01":
+			# The exit gallery runs over its own stairwell: it must be walked on top, not under its floor.
+			var gallery := [Vector2i(13, 4), Vector2i(13, 3), Vector2i(12, 3)]
+			check(gallery.all(func(c: Vector2i) -> bool: return absf(g.floor_at(c)) < 0.01) \
+					and g.can_step(gallery[0], 3) and g.can_step(gallery[1], 0), "map_m01 exit gallery is level and open")
 		if node:
 			node.free()
 

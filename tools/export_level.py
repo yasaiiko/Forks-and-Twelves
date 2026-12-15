@@ -453,6 +453,46 @@ def export_panels(bank, things, out):
         t["panel"] = png
 
 
+SCONCES = (181, 3)  # a brazier in a stone niche (3 burns blue): frames 0-3 lit, 4 out
+
+
+def export_sconces(bank, things, out):
+    """Wall niches: the original draws them flat on the wall (bytecode 1C FE), so they are neither sprites nor
+    models. Writes wall_<id>.png (a strip of the lit frames) with an _hd copy, and sets thing["wall_art"]."""
+    import shutil
+    from PIL import Image
+    cache = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(out))), "hd_cache")  # same in every level
+    made = {}
+    for t in things:
+        tid = t["type"]
+        if tid not in SCONCES or tid not in bank.shaders:
+            continue
+        if tid not in made:
+            ims = [bank.image(f.texture, f.palette, True).convert("RGBA")  # whole tile: its place on the wall
+                   for f in sorted(bank.shaders[tid], key=lambda f: f.frame)[:4]]
+            strip = Image.new("RGBA", (sum(im.width for im in ims), ims[0].height), (0, 0, 0, 0))
+            for k, im in enumerate(ims):
+                strip.paste(im, (k * im.width, 0))
+            strip.save(os.path.join(out, f"wall_{tid}.png"))
+            hd = os.path.join(cache, f"wall_{tid}_hd.png")
+            if not os.path.exists(hd):
+                try:
+                    import viewmodels
+                    os.makedirs(cache, exist_ok=True)
+                    big = [viewmodels.upscale_hd(im, cache, f"wall_{tid}_{k}") for k, im in enumerate(ims)]
+                    if None not in big:
+                        wide = Image.new("RGBA", (sum(im.width for im in big), big[0].height), (0, 0, 0, 0))
+                        for k, im in enumerate(big):
+                            wide.paste(im, (k * im.width, 0))
+                        wide.save(hd)
+                except Exception as e:  # the HD copy is optional (needs realesrgan)
+                    print(f"wall_{tid} HD skipped:", e)
+            if os.path.exists(hd):
+                shutil.copyfile(hd, os.path.join(out, f"wall_{tid}_hd.png"))
+            made[tid] = {"texture": f"wall_{tid}.png", "frames": len(ims)}
+        t["wall_art"] = made[tid]
+
+
 def _mesh_faces(surfaces):
     """Vertical faces of the level mesh, bucketed by 32-unit cell of each vertex (for line_walls)."""
     import math
@@ -626,6 +666,7 @@ def export(data_root, name, out_root, bank=None, entities=None):
     for t in things:
         t["prop"] = str(t["type"]) in props
     export_panels(bank, things, out)
+    export_sconces(bank, things, out)
     # Doors are not in the render geometry: the engine draws a panel on the line with shader 257 + line texture.
     door_out = []
     for i in door_lines(lines, commands):
@@ -658,7 +699,20 @@ def export(data_root, name, out_root, bank=None, entities=None):
           f"({sum(1 for t in things if t['sprite'])} sprites, {sum(1 for t in things if t['prop'])} props) -> {out}")
 
 
+def add_sconces(data_root, level_dir):
+    """Adds the wall niches to an already exported level."""
+    bank = textures.TextureBank(data_root)
+    path = os.path.join(level_dir, "level.json")
+    level = json.load(open(path, encoding="utf-8"))
+    export_sconces(bank, level["things"], level_dir)
+    with open(path, "w", encoding="utf-8") as f:
+        json.dump(level, f, separators=(",", ":"))
+
+
 def main():
+    if len(sys.argv) == 4 and sys.argv[1] == "--sconces":
+        add_sconces(sys.argv[2], sys.argv[3])
+        return
     if len(sys.argv) == 4 and sys.argv[1] == "--composites":
         recomposite(sys.argv[2], sys.argv[3])
         return

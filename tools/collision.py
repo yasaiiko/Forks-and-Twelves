@@ -233,6 +233,59 @@ DYNAMIC_FLOORS = {"map_lava"}
 MAX_STEP = 40.0     # tallest floor difference you can walk up or down (DS stairs rise 8-16 per tile)
 
 
+HEADROOM = 40.0     # least clear height above a surface you can stand on
+
+
+def _standable(surfaces, grid: int = 32, tile: int = 64) -> dict:
+    """tile -> heights at its centre where one can stand: surfaces with clear space and something above them."""
+    heights = {}
+    for surf in surfaces:
+        pos = surf["pos"]
+        for i in range(0, len(pos) - 8, 9):
+            (x1, y1, z1), (x2, y2, z2), (x3, y3, z3) = pos[i:i + 3], pos[i + 3:i + 6], pos[i + 6:i + 9]
+            det = (y2 - y3) * (x1 - x3) + (x3 - x2) * (y1 - y3)
+            if abs(det) < 1:
+                continue
+            for r in range(max(0, int(min(y1, y2, y3) // tile)), min(grid - 1, int(max(y1, y2, y3) // tile)) + 1):
+                for c in range(max(0, int(min(x1, x2, x3) // tile)), min(grid - 1, int(max(x1, x2, x3) // tile)) + 1):
+                    x, y = (c + 0.5) * tile + 0.3, (r + 0.5) * tile + 0.7  # just off the seams between triangles
+                    u = ((y2 - y3) * (x - x3) + (x3 - x2) * (y - y3)) / det
+                    v = ((y3 - y1) * (x - x3) + (x1 - x3) * (y - y3)) / det
+                    if u >= 0 and v >= 0 and u + v <= 1:
+                        heights.setdefault((r, c), set()).add(round(u * z1 + v * z2 + (1 - u - v) * z3, 2))
+    out = {}
+    for cell, zs in heights.items():
+        zs = sorted(zs)
+        out[cell] = [a for a, b in zip(zs, zs[1:]) if b - a >= HEADROOM]
+    return out
+
+
+def stacked_floors(surfaces, tiles, floors, mask, start, grid: int = 32) -> list:
+    """The exported floor is the lowest surface of each tile, wrong where a stairwell passes under a gallery (level
+    1's exit: you dropped below the floor, walled in). Walks the level from `start`; where the next tile's floor is
+    out of reach but another surface there is a step away, that one is its floor. Returns the tiles changed."""
+    standable = _standable(surfaces, grid)
+    changed, seen, queue = [], {start}, [start]
+    while queue:
+        r, c = queue.pop(0)
+        here = floors[r * grid + c]
+        for f, (dr, dc) in enumerate(DIRS):
+            n = (r + dr, c + dc)
+            i = n[0] * grid + n[1]
+            if n in seen or not (0 <= n[0] < grid and 0 <= n[1] < grid) or tiles[i] & 4 or mask[r * grid + c] >> f & 1:
+                continue
+            if abs(floors[i] - here) > MAX_STEP:
+                near = [z for z in standable.get(n, []) if abs(z - here) <= MAX_STEP]
+                if not near:
+                    continue  # perhaps reached from another side
+                best = min(near, key=lambda z: abs(z - here))
+                changed.append((n, floors[i], best))
+                floors[i] = best
+            seen.add(n)
+            queue.append(n)
+    return changed
+
+
 def step_blocks(tiles, floors, mask, start, protect=frozenset(), grid: int = 32) -> list:
     """No climbing onto blocks or dropping off ledges: moves between tiles whose floors differ by more than MAX_STEP
     are closed, except where that would cut off part of the level (some lifts and slopes are the way on)."""
@@ -460,6 +513,14 @@ def main():
         protect = event_cells(events) | {spawn_cell(bsp)} | item_cells(level.get("things", []))
         pillars = mesh_pillars(level.get("surfaces", []), level["tiles"], protect=protect)
         close_tiles(mask, pillars)
+        if name not in DYNAMIC_FLOORS:
+            stacked = stacked_floors(level.get("surfaces", []), level["tiles"], level["floor"], mask, spawn_cell(bsp))
+            if stacked:
+                print(f"{name}: stacked floors {stacked}")
+            # A statue's floor is the top of its pedestal: right for drawing it, but nobody walks there.
+            statues = {(int(t["y"]) // 64, int(t["x"]) // 64) for t in level.get("things", [])
+                       if "Statue" in str(t.get("name", ""))}
+            close_tiles(mask, [cell for cell, _, _ in stacked if cell in statues])
         # Inside walls: only tiles you must stand on are kept (enter/leave events, pick-ups, the spawn); a tile may go
         # if all it cuts off is other such tiles or tiles whose events are used from outside.
         walk_protect = walk_event_cells(events, level["commands"]) | {spawn_cell(bsp)} | item_cells(level.get("things", []))

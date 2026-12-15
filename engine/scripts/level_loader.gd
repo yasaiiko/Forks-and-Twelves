@@ -14,8 +14,8 @@ const HD_SCALE := 4.0
 const BAKED_LIGHT_LIFT := 0.5  # 0 = DS baked lighting as is, 1 = ignore it (unlit corridors then vanish)
 const SHADOW_BUDGET := 3  # torches casting shadows at once: the nearest to the player (see main.gd)
 const LIGHTS := {
-	"Torchiere": [Color(1.0, 0.64, 0.34), 3.0, 5.0],
-	"Sconce": [Color(1.0, 0.62, 0.32), 2.5, 4.5],
+	"Torchiere": [Color(1.0, 0.64, 0.34), 1.9, 5.0],
+	"Sconce": [Color(1.0, 0.62, 0.32), 1.5, 4.5],
 	"Fire": [Color(1.0, 0.5, 0.2), 2.5, 5.0],
 	"Oven": [Color(1.0, 0.45, 0.15), 2.5, 4.5],
 	"Lava": [Color(1.0, 0.35, 0.08), 2.0, 4.0],
@@ -27,7 +27,7 @@ const POTIONS := ["Health", "Lg. Health", "Strength", "Accuracy", "Defense", "Ha
 		"Avoidance", "Invisibility", "Parasitic Brew", "Elven Ale", "Dwarven Ale", "Sarbok's Brew"]
 
 ## Flame effects per light source name: [scale, height above the floor in tiles].
-const FLAMES := {"Torchiere": [1.0, 0.72], "Sconce": [0.8, 0.7], "Fire": [2.6, 0.08], "Oven": [2.0, 0.3]}
+const FLAMES := {"Torchiere": [1.0, Fx.TORCH_TOP], "Fire": [2.6, 0.08], "Oven": [2.0, 0.3]}
 
 ## Remaster mode: per-pixel lighting, normal maps, light sources. Classic mode keeps the DS look.
 var no_shadows := false  # benchmark switch
@@ -35,6 +35,7 @@ var remaster := true
 ## 0 low, 1 medium, 2 high, 3 ultra (see main.gd).
 var quality := 2
 var lights: Array[OmniLight3D] = []
+var _niches := {}
 var data: Dictionary = {}
 var triangle_count := 0
 var error := ""
@@ -223,6 +224,57 @@ func _soften_clusters() -> void:
 			l.set_meta("base_energy", l.light_energy)
 
 
+## How far to shift something standing on a tile edge or corner so that it clears the solid tiles around it.
+func _off_walls(g: Grid, at: Vector3) -> Vector3:
+	var push := Vector3.ZERO
+	for d in [Vector3(-1, 0, -1), Vector3(1, 0, -1), Vector3(-1, 0, 1), Vector3(1, 0, 1)]:
+		var p: Vector3 = at + d * 0.2
+		if g.at(Vector2i(int(floor(p.z)), int(floor(p.x)))) == Grid.WALL:
+			push -= d
+	return push.normalized() * 0.16 if push.length() > 0.1 else Vector3.ZERO
+
+
+## A brazier in its stone niche, flat on the wall at the tile edge and facing the open side. Returns that side's
+## direction.
+func _add_niche(layer: Node3D, dir: String, t: Dictionary, g: Grid, scale: float) -> Vector3:
+	var at := Vector3(float(t["x"]) * scale, 0, float(t["y"]) * scale)
+	var along_x := int(t["y"]) % 64 == 0  # on a north or south edge
+	var out := Vector3(0, 0, 1) if along_x else Vector3(1, 0, 0)
+	var ahead := at + out * 0.5
+	var behind := at - out * 0.5
+	var cell := Vector2i(int(floor(ahead.z)), int(floor(ahead.x)))
+	var other := Vector2i(int(floor(behind.z)), int(floor(behind.x)))
+	# The lower tile code is the open one (0 floor, 5 wall; 1 and 2 block but have no wall there).
+	if g.at(other) < g.at(cell):
+		out = -out
+		cell = other
+	var info: Dictionary = t["wall_art"]
+	var png := dir.path_join(str(info["texture"]))
+	var hd := png.get_basename() + "_hd.png"
+	if FileAccess.file_exists(hd):
+		png = hd
+	if not _niches.has(png):
+		var img := Image.load_from_file(png)
+		if img == null:
+			return out
+		img.generate_mipmaps()
+		_niches[png] = ImageTexture.create_from_image(img)
+	var sp := Sprite3D.new()
+	sp.name = "Niche"
+	sp.texture = _niches[png]
+	sp.hframes = int(info["frames"])
+	sp.pixel_size = 64.0 * scale / _niches[png].get_height()
+	sp.shaded = false  # its glow is painted
+	sp.modulate = Color(0.95, 0.92, 0.9)
+	sp.alpha_cut = SpriteBase3D.ALPHA_CUT_OPAQUE_PREPASS
+	sp.texture_filter = BaseMaterial3D.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS
+	sp.position = Vector3(at.x, g.floor_at(cell) + 32.0 * scale, at.z) + out * 0.012
+	sp.rotation.y = atan2(out.x, out.z)
+	sp.set_meta("idle_frames", int(info["frames"]))  # main.gd cycles them
+	layer.add_child(sp)
+	return out
+
+
 ## The part of a model that sits highest (its lowest point is the highest): the roast on its spit, above the
 ## wooden stand, which must stay still.
 func _highest_part(parts: Array, cache: Dictionary) -> String:
@@ -266,7 +318,10 @@ func _build_things(dir: String, scale: float) -> Node3D:
 			light.light_color = spec[0]
 			light.light_energy = spec[1]
 			light.omni_range = spec[2]
-			light.omni_attenuation = 1.4
+			# A gentle falloff and hardly any gloss: the room stays as bright, but a wall beside a torch no longer
+			# burns white with a wet-looking streak down it.
+			light.omni_attenuation = 0.8
+			light.light_specular = 0.15
 			light.shadow_enabled = false  # main.gd gives shadows to the SHADOW_BUDGET nearest lights
 			# Distant lights drop their shadows first, then fade out: busy levels (the Forge) stay fast.
 			light.distance_fade_enabled = true
@@ -274,13 +329,28 @@ func _build_things(dir: String, scale: float) -> Node3D:
 			light.distance_fade_shadow = 4.0 if quality < 3 else 6.0
 			light.distance_fade_length = 3.0
 			light.light_volumetric_fog_energy = 1.5
-			light.position = base_pos + Vector3(0, lift if lift > 0.0 else 0.7, 0)
+			# Like sprites, lights carry an absolute height where 64 is the base floor.
+			var foot := base_pos
+			if t.has("z"):
+				foot.y = maxf(foot.y, (float(t["z"]) - 64.0) * scale)
+			light.position = foot + Vector3(0, 0.7, 0)
 			if FLAMES.has(str(t["name"])):
 				var f: Array = FLAMES[str(t["name"])]
+				if str(t["name"]) == "Torchiere":
+					foot += _off_walls(g, foot)
+					var stand := Fx.torch_stand()
+					stand.position = foot
+					stand.rotation.y = float(entities.size())  # no two alike
+					layer.add_child(stand)
 				var fire := Fx.fire(f[0])
-				fire.position = base_pos + Vector3(0, lift if lift > 0.0 else f[1], 0)
+				fire.position = foot + Vector3(0, f[1], 0)
 				layer.add_child(fire)
 				light.position = fire.position + Vector3(0, 0.12, 0)
+			if t.has("wall_art"):
+				var out := _add_niche(layer, dir, t, g, scale)
+				light.position = foot + out * 0.32 + Vector3(0, 0.45, 0)
+				if int(t["type"]) == 3:
+					light.light_color = Color(0.36, 0.55, 1.0)  # these burn blue
 			light.set_meta("base_energy", spec[1])
 			layer.add_child(light)
 			lights.append(light)

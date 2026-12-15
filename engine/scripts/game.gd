@@ -445,7 +445,7 @@ func _smash_remains(cell: Vector2i) -> void:
 	get_tree().create_timer(2.0).timeout.connect(puff.queue_free)
 	# Bones crumble into brown splinters; a corpse bursts in green gore.
 	var bones: bool = not r.get("corpse", false) and ("Skeleton" in str(r["name"]) or "Bone" in str(r["name"]))
-	_burst(where + Vector3(0, 0.15, 0), Color(0.42, 0.32, 0.2) if bones else Color(0.25, 0.55, 0.12), 14)
+	_burst(where + Vector3(0, 0.15, 0), "bone" if bones else "gore", 16 if bones else 22)
 	_wsfx("hit_solid", where)
 	_sfx("breakable", where)
 	_say(UiText.code(140, "%1 destroyed!").replace("%1", UiText.item(str(r["name"]))))
@@ -720,8 +720,8 @@ func _break(cell: Vector2i) -> void:
 	_sfx("breakable", where)
 	_say(UiText.code(140, "%1 destroyed!").replace("%1", UiText.item(str(b["name"]))))
 	var chest := str(b["name"]).ends_with("Chest")
-	_burst(where, Color(0.45, 0.28, 0.14) if chest or str(b["name"]).ends_with("Table") or b["name"] == "Barricade" \
-			else Color(0.42, 0.38, 0.33), 12 if chest else 8)
+	_burst(where, "wood" if chest or str(b["name"]).ends_with("Table") or b["name"] == "Barricade" \
+			else "stone", 12 if chest else 8)
 	# What it held falls out where it stood, to be picked up (stepping on it), as on the DS.
 	var loot: Array = GameRules.BREAKABLES[b["name"]]
 	if loot[1] > 0:
@@ -731,17 +731,17 @@ func _break(cell: Vector2i) -> void:
 	_refresh_hud()
 
 
-## Splinters (or stones) flying out of something smashed: they arc out, tumble, bounce once and fade.
-func _burst(where: Vector3, color: Color, count: int) -> void:
-	var mat := StandardMaterial3D.new()
-	mat.albedo_color = color
-	mat.roughness = 0.9
+## Pieces flying out of something smashed (`kind`: a key of Fx.DEBRIS): they arc out, tumble, bounce once and fade.
+## Gore lands flat and sags instead of bouncing.
+func _burst(where: Vector3, kind: String, count: int) -> void:
+	var meshes := Fx.debris_meshes(kind)
+	var gore := kind == "gore"
 	for i in count:
 		var mi := MeshInstance3D.new()
-		var box := BoxMesh.new()
-		box.size = Vector3(rng.randf_range(0.05, 0.16), rng.randf_range(0.02, 0.05), rng.randf_range(0.03, 0.08))
-		mi.mesh = box
-		mi.material_override = mat
+		mi.mesh = meshes[rng.randi() % meshes.size()]
+		# A few big pieces among many small ones.
+		var grown := lerpf(0.4, 1.5, pow(rng.randf(), 1.8))
+		mi.scale = Vector3(grown, grown * rng.randf_range(0.8, 1.2), grown)
 		mi.position = where + Vector3(rng.randf_range(-0.12, 0.12), rng.randf_range(-0.1, 0.15), rng.randf_range(-0.12, 0.12))
 		mi.rotation = Vector3(rng.randf() * TAU, rng.randf() * TAU, rng.randf() * TAU)
 		add_child(mi)
@@ -753,12 +753,18 @@ func _burst(where: Vector3, color: Color, count: int) -> void:
 		var tw := mi.create_tween()
 		tw.tween_property(mi, "position", peak, t * 0.4).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_OUT)
 		tw.tween_property(mi, "position", land, t * 0.6).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_IN)
-		tw.tween_property(mi, "position", land + dir * 0.12 + Vector3(0, 0.05, 0), 0.12)
-		tw.tween_property(mi, "position", land + dir * 0.2, 0.12)
+		if gore:
+			tw.tween_property(mi, "scale", Vector3(grown * 1.5, grown * 0.45, grown * 1.5), 0.14)
+		else:
+			tw.tween_property(mi, "position", land + dir * 0.12 + Vector3(0, 0.05, 0), 0.12)
+			tw.tween_property(mi, "position", land + dir * 0.2, 0.12)
 		tw.tween_interval(1.2)
 		tw.tween_property(mi, "scale", Vector3.ZERO, 0.4)
 		tw.tween_callback(mi.queue_free)
-		mi.create_tween().tween_property(mi, "rotation", mi.rotation + Vector3(rng.randf_range(-8, 8), rng.randf_range(-8, 8), 0), t)
+		var spin := mi.rotation + Vector3(rng.randf_range(-8, 8), rng.randf_range(-8, 8), 0)
+		if gore:
+			spin = Vector3(TAU * rng.randi_range(-1, 1), spin.y, 0)  # upright by the time it lands
+		mi.create_tween().tween_property(mi, "rotation", spin, t)
 
 
 ## Loot lying on a tile: a little heap of gold coins or a health potion, bobbing and glinting until picked up.

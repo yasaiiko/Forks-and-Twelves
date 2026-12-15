@@ -57,26 +57,23 @@ static func _shrink() -> CurveTexture:
 static func fire(scale: float = 1.0) -> Node3D:
 	var root := Node3D.new()
 	root.name = "Fire"
-	var flames := GPUParticles3D.new()
-	flames.amount = int(28 * scale)
-	flames.lifetime = 0.55
-	flames.local_coords = false
-	var pm := ParticleProcessMaterial.new()
-	pm.emission_shape = ParticleProcessMaterial.EMISSION_SHAPE_SPHERE
-	pm.emission_sphere_radius = 0.035 * scale
-	pm.direction = Vector3(0, 1, 0)
-	pm.spread = 12.0
-	pm.initial_velocity_min = 0.25 * scale
-	pm.initial_velocity_max = 0.45 * scale
-	pm.gravity = Vector3(0, 0.6, 0)
-	pm.damping_min = 0.5
-	pm.damping_max = 1.0
-	pm.scale_curve = _shrink()
-	pm.color_ramp = _ramp([Color(1.0, 0.85, 0.4, 0.9), Color(1.0, 0.45, 0.1, 0.75), Color(0.6, 0.1, 0.02, 0.0)],
-			[0.0, 0.45, 1.0])
-	flames.process_material = pm
-	flames.draw_pass_1 = _particle_mesh(0.16 * scale)
-	root.add_child(flames)
+	if _flame_strip == null:
+		_flame_strip = ImageTexture.create_from_image(flame_image())
+	var flame := Sprite3D.new()
+	flame.texture = _flame_strip
+	flame.hframes = FLAME_FRAMES
+	flame.pixel_size = 0.22 * scale / FLAME_SIZE.y
+	flame.offset = Vector2(0, FLAME_SIZE.y * 0.5 - 5.0)
+	flame.billboard = BaseMaterial3D.BILLBOARD_FIXED_Y
+	flame.shaded = false
+	flame.texture_filter = BaseMaterial3D.TEXTURE_FILTER_LINEAR
+	flame.visibility_range_begin = 0.25  # not when the camera stands in it
+	root.add_child(flame)
+	var first := randi() % FLAME_FRAMES  # neighbouring torches never burn in step
+	flame.frame = first
+	flame.ready.connect(func():
+		var tw := flame.create_tween().set_loops()
+		tw.tween_method(func(i: float): flame.frame = (first + int(i)) % FLAME_FRAMES, 0.0, float(FLAME_FRAMES), 1.1))
 
 	var embers := GPUParticles3D.new()
 	embers.amount = int(10 * scale)
@@ -296,3 +293,193 @@ static func bubbles(color := Color(0.9, 0.8, 1.0, 0.8)) -> GPUParticles3D:
 	(quad.material as StandardMaterial3D).blend_mode = BaseMaterial3D.BLEND_MODE_ADD
 	p.draw_pass_1 = quad
 	return p
+
+
+## What flies out of something smashed. Colours run from the crevices to the crests; `size` is in metres.
+const DEBRIS := {
+	"gore": {"colors": [Color(0.03, 0.07, 0.02), Color(0.13, 0.27, 0.05), Color(0.36, 0.52, 0.13), Color(0.66, 0.74, 0.34)],
+		"stain": Color(0.24, 0.07, 0.04), "size": Vector3(0.055, 0.038, 0.045), "lumps": 0.4, "detail": 0.45, "roughness": 0.22, "wet": true},
+	"bone": {"colors": [Color(0.12, 0.07, 0.04), Color(0.36, 0.25, 0.14), Color(0.58, 0.45, 0.28), Color(0.8, 0.69, 0.5)],
+		"stain": Color(0.22, 0.13, 0.07), "size": Vector3(0.075, 0.017, 0.02), "lumps": 0.35, "roughness": 0.75, "wet": false},
+	"wood": {"colors": [Color(0.1, 0.05, 0.02), Color(0.3, 0.17, 0.08), Color(0.48, 0.3, 0.15), Color(0.66, 0.46, 0.26)],
+		"stain": Color(0.16, 0.09, 0.05), "size": Vector3(0.08, 0.014, 0.026), "lumps": 0.3, "roughness": 0.9, "wet": false},
+	"stone": {"colors": [Color(0.11, 0.1, 0.09), Color(0.29, 0.26, 0.23), Color(0.45, 0.41, 0.36), Color(0.62, 0.58, 0.52)],
+		"stain": Color(0.2, 0.17, 0.12), "size": Vector3(0.05, 0.036, 0.042), "lumps": 0.45, "roughness": 0.92, "wet": false},
+}
+const DEBRIS_SHAPES := 6
+
+static var _debris := {}
+
+
+## The lumpy meshes of one kind of debris (made once, then shared by every burst), shaded per vertex.
+static func debris_meshes(kind: String) -> Array:
+	if not _debris.has(kind):
+		var made := []
+		for i in DEBRIS_SHAPES:
+			made.append(_lump(DEBRIS[kind], i))
+		_debris[kind] = made
+	return _debris[kind]
+
+
+static func _lump(look: Dictionary, shape: int) -> ArrayMesh:
+	var noise := FastNoiseLite.new()
+	noise.seed = 100 + shape * 17
+	noise.frequency = look.get("detail", 0.9)  # low: rounded blobs; high: broken edges
+	noise.fractal_octaves = 3
+	var tint := Gradient.new()
+	tint.colors = PackedColorArray(look["colors"])
+	tint.offsets = PackedFloat32Array([0.0, 0.35, 0.7, 1.0])
+	var size: Vector3 = look["size"]
+	var rings := 12
+	var sides := 18
+	var points := []
+	var colors := []
+	for r in rings + 1:
+		for s in sides:
+			var polar := PI * r / rings
+			var around := TAU * s / sides
+			var dir := Vector3(sin(polar) * cos(around), cos(polar), sin(polar) * sin(around))
+			var bump: float = clampf(noise.get_noise_3dv(dir * 1.6) * 1.8, -1.0, 1.0)
+			points.append(dir * size * (1.0 + bump * float(look["lumps"])))
+			# Crevices stay dark and crests catch the light; one end is always darker; fine noise mottles it.
+			var fine: float = noise.get_noise_3dv(dir * 6.0 + Vector3(40, 0, 0))
+			var t: float = clampf(0.45 + bump * 0.5 + dir.y * 0.2 + fine * 0.35, 0.0, 1.0)
+			var c: Color = tint.sample(t)
+			var stain: float = smoothstep(0.1, 0.45, noise.get_noise_3dv(dir * 2.2 + Vector3(0, 70, 0)))
+			colors.append(c.lerp(look["stain"], stain * 0.6))
+	var st := SurfaceTool.new()
+	st.begin(Mesh.PRIMITIVE_TRIANGLES)
+	for r in rings:
+		for s in sides:
+			var a := r * sides + s
+			var b := r * sides + (s + 1) % sides
+			for k in [a, a + sides, b, b, a + sides, b + sides]:
+				st.set_color(colors[k])
+				st.add_vertex(points[k])
+	st.generate_normals()
+	var mat := StandardMaterial3D.new()
+	mat.vertex_color_use_as_albedo = true
+	mat.vertex_color_is_srgb = true
+	mat.roughness = look["roughness"]
+	if look["wet"]:
+		mat.metallic_specular = 0.7
+		mat.rim_enabled = true
+		mat.rim = 0.35
+		mat.rim_tint = 0.6
+	st.set_material(mat)
+	return st.commit()
+
+
+const FLAME_FRAMES := 14
+const FLAME_SIZE := Vector2i(40, 64)
+
+static var _flame_strip: ImageTexture
+
+
+## A looping strip of a burning flame: a teardrop torn by noise that streams upwards, pale at the heart, orange
+## outside, with dark red tips.
+static func flame_image() -> Image:
+	var noise := FastNoiseLite.new()
+	noise.seed = 7
+	noise.frequency = 0.055
+	noise.fractal_octaves = 2
+	var tint := Gradient.new()
+	tint.offsets = PackedFloat32Array([0.0, 0.18, 0.45, 0.75, 1.0])
+	tint.colors = PackedColorArray([Color(0.4, 0.05, 0.01, 0.0), Color(0.72, 0.16, 0.02, 0.75),
+			Color(0.96, 0.42, 0.06, 0.95), Color(1.0, 0.72, 0.22), Color(1.0, 0.92, 0.6)])
+	var w := FLAME_SIZE.x
+	var h := FLAME_SIZE.y
+	var img := Image.create(w * FLAME_FRAMES, h, false, Image.FORMAT_RGBA8)
+	for f in FLAME_FRAMES:
+		var t := float(f) / FLAME_FRAMES
+		for y in h:
+			var up := 1.0 - (y + 0.5) / h  # 0 at the foot, 1 at the tip
+			for x in w:
+				# Two streams half a loop apart, cross-faded, so the last frame runs into the first.
+				var a := noise.get_noise_2d(x, y + t * 60.0)
+				var b := noise.get_noise_2d(x + 300.0, y + fposmod(t + 0.5, 1.0) * 60.0)
+				var n := lerpf(a, b, absf(t * 2.0 - 1.0))
+				var across := (x + 0.5) / w * 2.0 - 1.0 + n * 0.85 * up
+				var width := 1.05 * pow(up + 0.03, 0.3) * pow(maxf(1.0 - up, 0.0), 0.8)
+				var heat := 1.0 - absf(across) / maxf(width, 0.001)
+				heat = clampf(heat * 1.15 - up * 0.5 + n * 0.8 * up, 0.0, 1.0) * smoothstep(0.0, 0.14, 1.0 - up)
+				heat *= smoothstep(-0.02, 0.08, up)  # a rounded foot, sunk in the bowl
+				img.set_pixel(f * w + x, y, tint.sample(heat))
+	return img
+
+
+## The standing torch of the original (a splayed bronze foot, a thin iron shaft, a clawed bowl with coals), as a
+## model. Its bowl is at TORCH_TOP above the floor.
+const TORCH_TOP := 0.6
+
+static var _torch_parts := []
+
+
+static func torch_stand() -> Node3D:
+	if _torch_parts.is_empty():
+		var iron := StandardMaterial3D.new()
+		iron.albedo_color = Color(0.13, 0.11, 0.1)
+		iron.metallic = 0.6
+		iron.roughness = 0.55
+		var bronze := StandardMaterial3D.new()
+		bronze.albedo_color = Color(0.36, 0.22, 0.11)
+		bronze.metallic = 0.65
+		bronze.roughness = 0.5
+		var coals := StandardMaterial3D.new()
+		coals.albedo_color = Color(0.1, 0.04, 0.02)
+		coals.emission_enabled = true
+		coals.emission = Color(0.9, 0.25, 0.04)
+		coals.emission_energy_multiplier = 0.9
+		# Outlines turned round the axis: (radius, height).
+		_torch_parts = [
+			[_turned([Vector2(0.105, 0.0), Vector2(0.11, 0.014), Vector2(0.085, 0.026), Vector2(0.06, 0.034),
+				Vector2(0.045, 0.06), Vector2(0.024, 0.075), Vector2(0.017, 0.095)]), bronze, Transform3D.IDENTITY],
+			[_turned([Vector2(0.013, 0.08), Vector2(0.012, 0.29), Vector2(0.022, 0.3), Vector2(0.022, 0.315),
+				Vector2(0.012, 0.325), Vector2(0.011, 0.5), Vector2(0.024, 0.51)]), iron, Transform3D.IDENTITY],
+			[_turned([Vector2(0.018, 0.5), Vector2(0.045, 0.52), Vector2(0.064, 0.55), Vector2(0.07, TORCH_TOP),
+				Vector2(0.076, TORCH_TOP), Vector2(0.076, TORCH_TOP + 0.012), Vector2(0.06, TORCH_TOP + 0.012),
+				Vector2(0.056, TORCH_TOP - 0.02)]), iron, Transform3D.IDENTITY],
+			[_turned([Vector2(0.06, TORCH_TOP - 0.012), Vector2(0.035, TORCH_TOP + 0.004),
+				Vector2(0.0, TORCH_TOP + 0.01)]), coals, Transform3D.IDENTITY],
+		]
+		var claw := CylinderMesh.new()
+		claw.top_radius = 0.0
+		claw.bottom_radius = 0.012
+		claw.height = 0.07
+		claw.radial_segments = 6
+		claw.rings = 1
+		for i in 4:
+			var turn := Basis(Vector3.UP, TAU * i / 4.0 + 0.4)
+			_torch_parts.append([claw, bronze, Transform3D(turn * Basis(Vector3.BACK, -0.25),
+					turn * Vector3(0.08, TORCH_TOP + 0.03, 0))])
+			_torch_parts.append([claw, bronze, Transform3D(turn * Basis(Vector3.BACK, -1.75),
+					turn * Vector3(0.12, 0.014, 0))])
+	var root := Node3D.new()
+	root.name = "TorchStand"
+	for part in _torch_parts:
+		var mi := MeshInstance3D.new()
+		mi.mesh = part[0]
+		mi.material_override = part[1]
+		mi.transform = part[2]
+		mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF  # its own flame would cast it on every wall
+		mi.visibility_range_begin = 0.25
+		root.add_child(mi)
+	return root
+
+
+## A surface of revolution from an outline of (radius, height) points, bottom to top on the outside.
+static func _turned(outline: Array) -> ArrayMesh:
+	var sides := 16
+	var st := SurfaceTool.new()
+	st.begin(Mesh.PRIMITIVE_TRIANGLES)
+	for r in outline.size() - 1:
+		for s in sides:
+			var q := []
+			for c in [[r, s], [r, s + 1], [r + 1, s], [r + 1, s + 1]]:
+				var around := TAU * (int(c[1]) % sides) / sides
+				var o: Vector2 = outline[c[0]]
+				q.append(Vector3(o.x * cos(around), o.y, o.x * sin(around)))
+			for k in [0, 1, 2, 1, 3, 2]:
+				st.add_vertex(q[k])
+	st.generate_normals()
+	return st.commit()
