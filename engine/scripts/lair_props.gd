@@ -134,7 +134,7 @@ static func hoard(root: Node3D, dir: String, rng: RandomNumberGenerator, quality
 	st.generate_normals()
 	_add(root, st.commit(), gold, Transform3D.IDENTITY)
 	# Loose coins over and around it.
-	var coin := _rod(0.034, 0.034, 0.009, 10)
+	var coin := _rod(0.034, 0.034, 0.009, 7)
 	coin.rings = 0
 	var places := []
 	var wanted: int = [500, 1100, 1900, 3000][quality]
@@ -179,6 +179,8 @@ static func _treasure(root: Node3D, rng: RandomNumberGenerator, top: Callable) -
 	var pommel := SphereMesh.new()
 	pommel.radius = 0.022
 	pommel.height = 0.044
+	pommel.radial_segments = 8
+	pommel.rings = 4
 	for i in 9:
 		var at := _spot(rng, top)
 		var lean := Transform3D(Basis.from_euler(Vector3(rng.randfn(0, 0.3), rng.randf() * TAU, rng.randfn(0, 0.3))), at)
@@ -261,7 +263,7 @@ static func bones(root: Node3D, dir: String, rng: RandomNumberGenerator) -> void
 	old.vertex_color_use_as_albedo = true
 	old.vertex_color_is_srgb = true
 	old.roughness = 0.85
-	many(root, _skull(), old, drifts, true)
+	many(root, _skull(), old, drifts)
 	var loose := []
 	for i in 46:
 		var t: Transform3D = drifts[rng.randi() % drifts.size()]
@@ -272,8 +274,8 @@ static func bones(root: Node3D, dir: String, rng: RandomNumberGenerator) -> void
 
 ## A cranium with sunken sockets and cheeks, facing +z.
 static func _skull() -> ArrayMesh:
-	var rings := 16
-	var sides := 22
+	var rings := 11
+	var sides := 16
 	var pts := []
 	var cols := []
 	for r in rings + 1:
@@ -336,12 +338,12 @@ static func ruins(root: Node3D, dir: String, rng: RandomNumberGenerator, level_d
 		var x := 11.5 + side * ((2.5 if z > 16.0 else 3.1) + rng.randfn(0, 0.22))
 		var big := rng.randf_range(0.6, 2.6) if rng.randf() < 0.85 else rng.randf_range(3.0, 4.5)
 		rocks.append(_at(x, 0.02 * big, z, Vector3(rng.randf() * TAU, rng.randf() * TAU, 0), big))
-	many(root, Fx.debris_meshes("stone")[2], stone, rocks, true)
+	many(root, Fx.debris_meshes("stone")[2], stone, rocks)
 	var link := TorusMesh.new()
 	link.inner_radius = 0.018
 	link.outer_radius = 0.034
-	link.rings = 10
-	link.ring_segments = 6
+	link.rings = 8
+	link.ring_segments = 4
 	var links := []
 	for c in [[9.9, 15.75, 1.5], [13.1, 15.6, 1.2], [10.5, 16.4, 2.5], [12.95, 16.9, 1.9], [9.0, 16.7, 1.3], [12.2, 15.3, 2.4]]:
 		for i in int((6.0 - float(c[2])) / 0.052):

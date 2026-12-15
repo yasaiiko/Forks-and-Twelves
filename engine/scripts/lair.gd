@@ -193,7 +193,11 @@ static func _gaya(root: Node3D, dir: String) -> Node3D:
 	mat.set_shader_parameter("relief", texture(dir.path_join("gaya_n.png")))
 	var mi := MeshInstance3D.new()
 	mi.name = "GayaModel"
-	mi.mesh = st.commit()
+	# Simpler versions for when she is small on screen (the engine picks by distance).
+	var detail := ImporterMesh.new()
+	detail.add_surface(Mesh.PRIMITIVE_TRIANGLES, st.commit_to_arrays())
+	detail.generate_lods(25.0, 60.0, [])
+	mi.mesh = detail.get_mesh()
 	mi.material_override = mat
 	mi.extra_cull_margin = 1.0
 	mi.layers = 1 | GAYA_LAYER
