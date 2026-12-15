@@ -141,6 +141,8 @@ func grid() -> Grid:
 		g.stand[Vector2i(int(rc[0]), int(rc[1]))] = Vector2(float(o[0]), float(o[1])) / 64.0
 	# Iron gates and stake fences close the tile edge they stand on (you talk through the bars, you don't pass).
 	for t in fences():
+		if int(t["type"]) == GOLDEN_FENCE:
+			continue
 		var e := fence_edge(t)
 		var a: Vector2i = e[0]
 		var b: Vector2i = e[1]
@@ -155,10 +157,18 @@ func grid() -> Grid:
 ## Gates, grilles and fences: panel things with no kind, standing on a tile edge (flags 0x20: the panel runs
 ## north-south along x; 0xA0: east-west along y), one tile long, centred on (x, y). Panel 168 is the iron gate of
 ## level 1, 166 a golden fence, 169 a row of stakes.
+## Panels 0 (a white blob) and 241 (blank) are markers: never drawn, and they close nothing (they stood on the only
+## way to the exits of levels 2 and 8). The golden fence of level 3 is drawn but stands on the only way on, where
+## the original has no blocking line: you walk through.
+const MARKERS := [0, 241]
+const GOLDEN_FENCE := 166
+
+
 func fences() -> Array:
 	var out: Array = []
 	for t in data.get("things", []):
-		if t.has("panel") and not t.has("z") and str(t.get("kind", "")) == "" and int(t.get("flags", 0)) & 0x20:
+		if t.has("panel") and not t.has("z") and str(t.get("kind", "")) == "" and int(t.get("flags", 0)) & 0x20 \
+				and not int(t["type"]) in MARKERS:
 			out.append(t)
 	return out
 

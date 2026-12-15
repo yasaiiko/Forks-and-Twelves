@@ -152,14 +152,14 @@ which tiles a block closes could cut the campaign path.
 The grid alone lets the player walk through pillars and diagonal corners. The original also collides with BSP
 lines: a step between two tiles is blocked when a line crosses the segment joining the tile centres (touching only
 a line end does not count). Lines with bit 3 of flag byte 2 (`8`) do not block: they frame exits and doorways (their
-flag byte 1, 8/16/32/64, names the tile edge). Doors are handled by the door logic. Open tiles whose centre (where the camera
-stands) is within 30 units of a diagonal wall (a 45-degree corner chamfer sits at 22.6, deeper cuts at 28.3) cannot be
-entered either, unless closing one would cut off part of the level (some corridor bends are the only way through,
+flag byte 1, 8/16/32/64, names the tile edge). Doors are handled by the door logic. Open tiles with a diagonal wall
+within 12 units of their centre cannot be entered either (beside a 45-degree corner chamfer, at 22.6, you can stand: the
+engine shifts the camera away from it), unless closing one would cut off part of the level (some corridor bends are the only way through,
 map_m02 (27, 26)) or it holds a script event; closing repeats until stable so no dead end is left. The engine
 also lets the player out of any tile with no allowed step (teleports, arrivals, old saves). Some columns have no BSP
 lines at all, only level geometry (map_m01 (6, 8) and (9, 8), map_m03 (16, 4), several in the hub, lava and m08): a
 walkable tile whose centre is surrounded in all 8 compass sectors by vertical faces at least 48 units tall, within
-20 units of the centre, is closed (never the spawn tile or a tile with a script event).
+20 units of the centre, is closed (never where that cuts off part of the level, nor the spawn tile or a tile with a script event).
 
 The level mesh adds three more rules (`tools/collision.py`), none of which may cut off part of the level, close a
 tile with a script event, the spawn tile or a tile holding a pick-up: a tile whose centre stands within 12 units of

@@ -15,6 +15,7 @@ func _initialize() -> void:
 	test_four_turns_is_identity()
 	test_spawn_is_walkable()
 	test_level_loads_all_triangles()
+	test_levels_are_walkable()
 	test_rules()
 	test_lever_states()
 	test_required_item()
@@ -24,7 +25,7 @@ func _initialize() -> void:
 	test_audio_map()
 	test_m01_doors_and_hints()
 	# A script error aborts a test silently, so also require every check to have run.
-	var expected := 42 + (0 if skipped_levels else 4) + (0 if skipped_levels else 10)
+	var expected := 42 + (0 if skipped_levels else 5) + (0 if skipped_levels else 10)
 	if passed + failures != expected:
 		failures += 1
 		printerr("FAIL: %d of %d checks ran (script error?)" % [passed + failures - 1, expected])
@@ -128,6 +129,38 @@ func test_level_loads_all_triangles() -> void:
 					and g.can_step(gallery[0], 3) and g.can_step(gallery[1], 0), "map_m01 exit gallery is level and open")
 		if node:
 			node.free()
+
+
+## Walks every level's grid from its start (doors open, gates and fences shut): every exit must be within reach, and
+## so must nearly all of the level (tiles wrongly closed by the collision export show up here).
+func test_levels_are_walkable() -> void:
+	if skipped_levels:
+		return
+	var levels := ProjectSettings.globalize_path("res://").path_join("../gamedata/levels").simplify_path()
+	var least := {"map_m01": 330, "map_m02": 380, "map_m03": 400, "map_m04": 465, "map_m05": 480, "map_m06": 500,
+			"map_m07": 435, "map_m08": 485, "map_forge": 430, "map_hub": 225}
+	var bad := []
+	for map_name in least:
+		var loader := LevelLoader.new()
+		loader.data = JSON.parse_string(FileAccess.get_file_as_string(levels.path_join(map_name + "/level.json")))
+		var g := loader.grid()
+		var start := Vector2i(int(loader.data["spawn"]["row"]), int(loader.data["spawn"]["col"]))
+		var seen := {start: true}
+		var todo := [start]
+		while not todo.is_empty():
+			var c: Vector2i = todo.pop_back()
+			for d in 4:
+				var n: Vector2i = c + Grid.DIRS[d]
+				if not seen.has(n) and g.can_step(c, d):
+					seen[n] = true
+					todo.append(n)
+		if seen.size() < least[map_name]:
+			bad.append("%s: only %d tiles within reach" % [map_name, seen.size()])
+		for e in loader.data["events"]:
+			for i in range(int(e["start"]), int(e["start"]) + int(e["count"])):
+				if int(loader.data["commands"][i]["op"]) == 2 and not seen.has(Vector2i(int(e["row"]), int(e["col"]))):
+					bad.append("%s: exit %d,%d out of reach" % [map_name, e["row"], e["col"]])
+	check(bad.is_empty(), "levels walkable %s" % [bad])
 
 
 func test_rules() -> void:

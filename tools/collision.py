@@ -69,7 +69,8 @@ def move_blocks(lines, tiles, door_ids, grid: int = 32, tile: int = 64, start=No
     return mask
 
 
-DIAGONAL_REACH = 30  # a 45-degree corner chamfer sits 22.6 units from the tile centre (where the camera stands); 28.3 for deeper cuts
+DIAGONAL_REACH = 12  # only a diagonal through the middle of the tile closes it: beside a chamfered corner (22.6 units
+                     # from the centre) you can stand, as in the original; stand_offsets keeps the camera off it
 
 
 def _seg_dist(px, py, a, b) -> float:
@@ -512,7 +513,12 @@ def main():
         events, _ = export_level.read_scripts(bsp)
         protect = event_cells(events) | {spawn_cell(bsp)} | item_cells(level.get("things", []))
         pillars = mesh_pillars(level.get("surfaces", []), level["tiles"], protect=protect)
-        close_tiles(mask, pillars)
+        # A column never cuts off part of the level (in the last one they stood on the only way to half of it).
+        for cell in sorted(pillars):
+            if _cuts_off(mask, level["tiles"], cell, spawn_cell(bsp), pillars):
+                pillars.discard(cell)
+            else:
+                close_tiles(mask, [cell])
         if name not in DYNAMIC_FLOORS:
             stacked = stacked_floors(level.get("surfaces", []), level["tiles"], level["floor"], mask, spawn_cell(bsp))
             if stacked:
