@@ -39,7 +39,7 @@ def main() -> int:
         with open(OVERRIDE, "w", encoding="utf-8") as f:
             f.write(SETTINGS)
     try:
-        cmd = [GODOT, *godot_args, "--path", ENGINE, "--", *user_args]
+        cmd = [GODOT, "--audio-driver", "Dummy", *godot_args, "--path", ENGINE, "--", *user_args]
         return subprocess.run(cmd, timeout=600).returncode
     finally:
         if not headless and os.path.exists(OVERRIDE):
