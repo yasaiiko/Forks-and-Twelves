@@ -360,6 +360,7 @@ func test_lair() -> void:
 	var loader := LevelLoader.new()
 	loader.data = JSON.parse_string(FileAccess.get_file_as_string(levels.path_join("map_hub/level.json")))
 	loader.lair = true
+	Lair.move_loot(loader.data)
 	var g := loader.grid()
 	var seen := {Vector2i(12, 7): true}
 	var todo := [Vector2i(12, 7)]

@@ -6,13 +6,17 @@ extends RefCounted
 ## stays. Positions are in tiles: x = column, z = row. The props are in lair_props.gd.
 
 const MAP := "map_hub"
-const GAYA_AT := Vector3(11.5, 0.05, 16.95)  # her claws; the body lies south of them
-const GAYA_SIZE := 5.6
-const GAYA_TURN := 0.32  # towards whoever stands before her
+const GAYA_AT := Vector3(11.35, 0.06, 18.1)  # her claws; the body lies south of them, the head reaches out north
+const GAYA_SIZE := 5.35
+const GAYA_TURN := 0.0
 const GAYA_LAYER := 1 << 5  # render layer of her own lights
-## Tiles under her body.
-const GAYA_TILES := [Vector2i(17, 11), Vector2i(18, 10), Vector2i(18, 11), Vector2i(18, 12), Vector2i(19, 9),
-		Vector2i(19, 10), Vector2i(19, 11), Vector2i(20, 9)]
+## Tiles under her body, and those she cuts off.
+const GAYA_TILES := [Vector2i(17, 11), Vector2i(18, 10), Vector2i(18, 11), Vector2i(18, 12), Vector2i(19, 9), Vector2i(19, 10),
+		Vector2i(19, 11), Vector2i(19, 12), Vector2i(20, 9), Vector2i(20, 10), Vector2i(20, 11), Vector2i(21, 9),
+		Vector2i(21, 10), Vector2i(21, 11), Vector2i(21, 12), Vector2i(22, 9), Vector2i(22, 10), Vector2i(22, 11),
+		Vector2i(22, 12), Vector2i(23, 9), Vector2i(23, 10), Vector2i(23, 11), Vector2i(23, 12)]
+## Tiles that must stay empty: the ways round her.
+const KEEP_CLEAR := [Vector2i(17, 11), Vector2i(19, 13), Vector2i(20, 13)]
 ## The original's thirteen heaps of gold (things of type 184): row, column, height of their foot above the floor.
 const HOARD := [[17.8, 10.8, 0.0], [17.8, 12.2, 0.0], [19.8, 10.8, -0.19], [19.8, 11.6, -0.19], [20.5, 12.6, 0.0],
 		[20.8, 10.8, 0.12], [20.8, 13.2, -0.19], [21.2, 13.5, 0.0], [21.8, 9.8, 0.44], [21.8, 12.8, 0.44],
@@ -35,6 +39,7 @@ static func _bump(x: float, z: float) -> float:
 ## Raises the cavern over the nest into a dome and widens the passage she lies in. Works on level.json positions
 ## (64 units per tile) before the mesh is built.
 static func reshape(data: Dictionary) -> void:
+	move_loot(data)
 	for s in data["surfaces"]:
 		var p: Array = s["pos"]
 		for i in range(0, p.size(), 3):
@@ -45,11 +50,12 @@ static func reshape(data: Dictionary) -> void:
 				p[i + 2] = float(p[i + 2]) + (float(p[i + 2]) - 60.0) * b * 3.3
 			# The passage's side walls (rows 17-18) give way outwards; the far faces of the rock stay put.
 			var row := smoothstep(15.5, 16.0, z) * (1.0 - smoothstep(18.8, 19.6, z))
-			if row > 0.0:
-				if x > 8.2 and x < 10.9:
-					p[i] = float(p[i]) - 64.0 * row * 1.55 * smoothstep(8.2, 9.9, x) * (1.0 - smoothstep(10.3, 10.9, x))
-				elif x > 12.3 and x < 14.4:
-					p[i] = float(p[i]) + 64.0 * row * 0.95 * smoothstep(12.3, 12.8, x) * (1.0 - smoothstep(13.1, 14.4, x))
+			var left := maxf(row, smoothstep(15.5, 16.0, z) * (1.0 - smoothstep(21.6, 22.6, z)))  # room for her wing
+			if left > 0.0:
+				if x > 7.7 and x < 10.9:
+					p[i] = float(p[i]) - 64.0 * left * 1.85 * smoothstep(7.7, 9.9, x) * (1.0 - smoothstep(10.3, 10.9, x))
+				elif x > 12.3 and x < 15.0:
+					p[i] = float(p[i]) + 64.0 * row * 1.5 * smoothstep(12.3, 12.8, x) * (1.0 - smoothstep(13.1, 15.0, x))
 
 
 ## Flat walls the original hides inside the rock of the passage, bare once it is widened.
@@ -69,6 +75,34 @@ static func hoard_height(x: float, z: float) -> float:
 	var out := sum / weight * clampf(weight * 1.6, 0.0, 1.0)
 	out *= smoothstep(16.7, 18.2, z) * smoothstep(8.6, 9.6, x) * (1.0 - smoothstep(13.6, 14.8, x))
 	return maxf(out, 0.0)
+
+
+## What lay where she now lies (pick-ups and chests) moves to the nearest free tile of the hoard.
+static func move_loot(data: Dictionary) -> void:
+	var taken := {}
+	var buried := []
+	for t in data["things"]:
+		if not str(t.get("kind", "")) in ["item", "breakable"]:
+			continue
+		var at := Vector2i(int(t["y"]) / 64, int(t["x"]) / 64)
+		if at in GAYA_TILES:
+			buried.append(t)
+		else:
+			taken[at] = true
+	for t in buried:
+		var at := Vector2i(int(t["y"]) / 64, int(t["x"]) / 64)
+		var best := Vector2i(-1, -1)
+		for r in range(17, 24):
+			for c in range(9, 16):
+				var cell := Vector2i(r, c)
+				var open: bool = (int(data["tiles"][r * 32 + c]) & Grid.SOLID_BIT) == 0
+				if open and not taken.has(cell) and not cell in GAYA_TILES and not cell in KEEP_CLEAR \
+						and (best.x < 0 or (cell - at).length_squared() < (best - at).length_squared()):
+					best = cell
+		if best.x >= 0:
+			taken[best] = true
+			t["x"] = best.y * 64 + 32
+			t["y"] = best.x * 64 + 32
 
 
 static func on_hoard(cell: Vector2i) -> bool:
@@ -193,8 +227,8 @@ static func _fires(root: Node3D, lights: Array, rng: RandomNumberGenerator) -> v
 		lights.append(l)
 	# Two beams on her alone, so she stands out from the dark rock: a cold one from a crack in the dome along her
 	# horns and back, a warm one from the braziers' side on her face and chest.
-	for b in [[Vector3(12.2, 5.9, 17.3), Vector3(11.6, 3.2, 18.4), 42.0, 5.0, Color(0.5, 0.66, 1.0)],
-			[Vector3(11.0, 1.7, 14.6), Vector3(11.6, 3.1, 18.2), 38.0, 7.0, Color(1.0, 0.86, 0.68)]]:
+	for b in [[Vector3(12.6, 6.0, 21.2), Vector3(11.35, 3.2, 18.6), 46.0, 3.2, Color(0.5, 0.66, 1.0)],
+			[Vector3(10.3, 1.9, 14.6), Vector3(11.35, 2.9, 18.2), 38.0, 5.5, Color(1.0, 0.8, 0.58)]]:
 		var beam := SpotLight3D.new()
 		beam.light_color = b[4]
 		beam.light_energy = b[3]
@@ -202,7 +236,7 @@ static func _fires(root: Node3D, lights: Array, rng: RandomNumberGenerator) -> v
 		beam.spot_angle = b[2]
 		beam.spot_angle_attenuation = 1.6
 		beam.spot_attenuation = 0.5
-		beam.light_specular = 0.7
+		beam.light_specular = 0.3
 		beam.light_volumetric_fog_energy = 0.25
 		beam.light_cull_mask = GAYA_LAYER
 		beam.transform = Transform3D(Basis.IDENTITY, b[0]).looking_at(b[1])
