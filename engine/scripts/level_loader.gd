@@ -189,6 +189,20 @@ func _soften_clusters() -> void:
 			l.set_meta("base_energy", l.light_energy)
 
 
+## The part of a model that sits highest (its lowest point is the highest): the roast on its spit, above the
+## wooden stand, which must stay still.
+func _highest_part(parts: Array, cache: Dictionary) -> String:
+	var best := ""
+	var best_y := -INF
+	for part in parts:
+		if cache.has(part) and cache[part]:
+			var y: float = cache[part].get_aabb().position.y
+			if y > best_y:
+				best_y = y
+				best = part
+	return best
+
+
 func _build_things(dir: String, scale: float) -> Node3D:
 	var layer := Node3D.new()
 	layer.name = "Things"
@@ -284,11 +298,12 @@ func _build_things(dir: String, scale: float) -> Node3D:
 			for part in props[key]:
 				if not prop_cache.has(part):
 					prop_cache[part] = _prop_mesh(dir, data["prop_meshes"][part], scale)
+			for part in props[key]:
 				var mi := MeshInstance3D.new()
 				mi.mesh = prop_cache[part]
 				if holder:
 					holder.add_child(mi)
-				elif str(t.get("name", "")) == "Roasting Meat":
+				elif str(t.get("name", "")) == "Roasting Meat" and part == _highest_part(props[key], prop_cache):
 					# The roast turns on its spit over the fire: spin it about its long axis, through its middle.
 					var box: AABB = mi.mesh.get_aabb()
 					var spit := Node3D.new()

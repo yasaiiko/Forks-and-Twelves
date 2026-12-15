@@ -433,13 +433,19 @@ func _smash_remains(cell: Vector2i) -> void:
 	var where := Grid.cell_to_world(cell, grid.floor_at(cell) + 0.2)
 	for n in r["nodes"]:
 		if is_instance_valid(n):
-			n.queue_free()
+			if r.get("corpse", false):
+				n.visible = false  # a monster's sprite: its record still refers to it
+			else:
+				n.queue_free()
 	var puff := Fx.dust()
 	puff.position = where
 	puff.one_shot = true
 	puff.emitting = true
 	add_child(puff)
 	get_tree().create_timer(2.0).timeout.connect(puff.queue_free)
+	# Bones crumble into brown splinters; a corpse bursts in green gore.
+	var bones: bool = not r.get("corpse", false) and ("Skeleton" in str(r["name"]) or "Bone" in str(r["name"]))
+	_burst(where + Vector3(0, 0.15, 0), Color(0.42, 0.32, 0.2) if bones else Color(0.25, 0.55, 0.12), 14)
 	_wsfx("hit_solid", where)
 	_sfx("breakable", where)
 	_say(UiText.code(140, "%1 destroyed!").replace("%1", UiText.item(str(r["name"]))))
@@ -480,6 +486,17 @@ func set_entity_visible(index: int, value: bool) -> void:
 	var e = _entity(index)
 	if e == null:
 		return
+	if not value:
+		# A character still walking (it turns first, then glides) vanishes once it has arrived: the intro ghost
+		# fades out after passing through the door, not in front of it.
+		var until := 0
+		for n in e["nodes"]:
+			if is_instance_valid(n):
+				until = max(until, int(n.get_meta("walking_until", 0)))
+		var left := until - Time.get_ticks_msec()
+		if left > 0:
+			get_tree().create_timer(left / 1000.0).timeout.connect(func(): set_entity_visible(index, false))
+			return
 	for n in e["nodes"]:
 		n.visible = value
 	var t: Dictionary = e["thing"]
@@ -1419,6 +1436,9 @@ func _kill(m: Dictionary) -> void:
 	var sp = m["sprite"]
 	sp.set_meta("idle_frames", 1)
 	sp.frame = min(FRAME_CORPSE, sp.hframes - 1)
+	# The body stays on the floor and can be hacked apart like other remains (green gore).
+	if not remains.has(m["cell"]):
+		remains[m["cell"]] = {"name": str(m["name"]), "nodes": [sp], "corpse": true}
 	_say(UiText.msg("killed", [UiText.item(m["name"])]))
 	if not _msfx(m, "death"):
 		_sfx("kill", sp.position)
