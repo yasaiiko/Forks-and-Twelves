@@ -77,6 +77,7 @@ var heavy_combat := false
 ## Real pauses between blow, impact and answer; tests turn them off.
 var paced := true
 var _striking := false
+var techniques := Techniques.new(self)
 var _guard_turn := -10
 var _marks: Array = []
 
@@ -141,6 +142,7 @@ func setup(level_grid: Grid, p: GridPlayer, entities: Array, seed_value: int = 1
 	player.block_requested.connect(block)
 	player.door_bumped.connect(open_door)
 	player.cast_requested.connect(cast_spell)
+	player.technique_requested.connect(use_technique)
 	player.wait_requested.connect(wait)
 
 
@@ -177,7 +179,8 @@ func cast_spell() -> void:
 	if dead:
 		return
 	_lower_guard()
-	if wand_energy < GameRules.SPELL_COST:
+	var cost := GameRules.MAGE_SPELL_COST if techniques.hero == "mage" else GameRules.SPELL_COST
+	if wand_energy < cost:
 		_say(UiText.code(27, "Not enough energy to cast spells."))
 		return
 	var spec: Dictionary = GameRules.SPELLS[spell]
@@ -189,7 +192,7 @@ func cast_spell() -> void:
 	if t.x < 0:
 		_say(UiText.msg("no_target"))
 		return
-	wand_energy -= GameRules.SPELL_COST
+	wand_energy -= cost
 	_cast_this_turn = true
 	var m: Dictionary = monsters[t]
 	var targets := [m]
@@ -203,6 +206,11 @@ func cast_spell() -> void:
 		var dmg := GameRules.spell_damage(rng, spell, int(mm.get("family", -1)))
 		if k > 0:
 			dmg = dmg / 2
+		if heavy_combat:
+			dmg = int(dmg * GameRules.HV_SPELL)
+			if spell == "Stun":
+				mm["winding"] = false  # cuts short the blow that was coming
+			_hit_posture(mm, float(GameRules.HV_SPELL_POSTURE[spell]) * (GameRules.HV_POSTURE_HEAVY if mm["heavy"] else 1.0))
 		mm["awake"] = true
 		mm["stats"]["health"] -= dmg
 		_spell_flash(mm["sprite"].position)
@@ -356,6 +364,22 @@ func figures() -> Array:
 
 # --- heavy combat ---------------------------------------------------------------
 
+func use_technique() -> void:
+	if dead or _striking or not heavy_combat:
+		return
+	_lower_guard()
+	techniques.use()
+	_refresh_hud()
+
+
+## A foe's blow hits whatever else stands on the tiles it was aimed at.
+func _sweep(m: Dictionary) -> void:
+	for c in m.get("aim", []):
+		if c != player.cell and is_occupied(c) and not is_same(monsters[c], m):
+			_say(UiText.msg("friendly", [UiText.item(m["name"]), UiText.item(monsters[c]["name"])]))
+			_hurt(monsters[c], int(m["stats"]["damage"] * GameRules.HV_FRIENDLY), Color(1.0, 0.6, 0.3), 40.0)
+
+
 ## The player's blow under the heavy rules: more on a foe recovering from its own, a finishing blow on a broken one.
 func _heavy_blow(m: Dictionary, damage: int) -> int:
 	if int(m.get("broken", 0)) > 0:
@@ -363,11 +387,13 @@ func _heavy_blow(m: Dictionary, damage: int) -> int:
 		m["posture"] = 0.0
 		m["stunned"] = 1
 		_say(UiText.msg("finisher"))
+		techniques.gain("finisher")
 		_sfx("finisher", m["sprite"].position)
 		_impact(1.6)
 		return int(round(damage * GameRules.HV_FINISHER))
 	if int(m.get("recover", 0)) > 0:
 		damage = int(round(damage * GameRules.HV_OPENING))
+	techniques.gain("hit")
 	_hit_posture(m, GameRules.posture_damage(weapon, bool(m["heavy"])))
 	_impact(1.0)
 	return damage
@@ -429,6 +455,7 @@ func _heavy_turn(m: Dictionary, d: int) -> bool:
 		if player.cell in m.get("aim", []):
 			var health_before := health
 			_monster_attack(m)
+			_sweep(m)
 			if m["alive"] and m["heavy"] and health < health_before:
 				m["recover"] = 1
 		else:
@@ -437,6 +464,7 @@ func _heavy_turn(m: Dictionary, d: int) -> bool:
 			_attack_anim(m)
 			_sfx("whiff", m["sprite"].position)
 			_say(UiText.msg("whiff", [UiText.item(m["name"])]))
+			_sweep(m)
 		return true
 	if d == 1 and not effects.has_flag("invisible"):
 		m["winding"] = true
@@ -456,6 +484,7 @@ func _parry(m: Dictionary) -> bool:
 	_attack_anim(m)
 	_sfx("parry" if perfect else "block", m["sprite"].position)
 	_impact(1.3 if perfect else 0.8)
+	techniques.gain("parry" if perfect else "block")
 	_hit_posture(m, (GameRules.HV_PERFECT_PARRY if perfect else GameRules.HV_PARRY) * (GameRules.HV_POSTURE_HEAVY if m["heavy"] else 1.0))
 	if perfect:
 		m["recover"] = 1
@@ -500,12 +529,13 @@ func _wield(item: String) -> void:
 
 
 ## Damage from something other than a plain blow: blasts, breath, the hammer's spin.
-func _hurt(m: Dictionary, damage: int, color: Color) -> void:
+func _hurt(m: Dictionary, damage: int, color: Color, posture := -1.0) -> void:
 	m["awake"] = true
 	if m.get("stone", false):
 		damage = int(m["stats"]["health"])
 	if heavy_combat:
-		_hit_posture(m, GameRules.posture_damage(weapon, bool(m.get("heavy", false))))
+		_hit_posture(m, GameRules.posture_damage(weapon, bool(m.get("heavy", false))) if posture < 0.0
+				else posture * (GameRules.HV_POSTURE_HEAVY if m.get("heavy", false) else 1.0))
 		_impact(0.6)
 	m["stats"]["health"] -= damage
 	_damage_number(m["sprite"].position, damage, color)
@@ -644,9 +674,11 @@ func _strike(m: Dictionary) -> void:
 		_wsfx("hit_tough", m["sprite"].position)
 		_hurt(m, int(m["stats"]["health"]), Color(0.8, 0.8, 0.8))
 		return
+	var ambushed := bool(m.get("ambushed", false))  # the rogue stepped behind it
+	m["ambushed"] = false
 	var acc_bonus: int = (GameRules.RING_ACCURACY if ring == "Ring of Accuracy" else 0) + effects.accuracy() + level_acc
 	if heavy_combat:
-		acc_bonus += 100 if int(m.get("broken", 0)) > 0 else GameRules.HV_ACCURACY
+		acc_bonus += 100 if int(m.get("broken", 0)) > 0 or ambushed else GameRules.HV_ACCURACY
 	var r := GameRules.weapon_damage(rng, weapon, acc_bonus)
 	if ring == "Ring of Strength" and r["hit"]:
 		r["damage"] = int(round(r["damage"] * GameRules.RING_STRENGTH))
@@ -655,14 +687,14 @@ func _strike(m: Dictionary) -> void:
 		r["damage"] = max(1, int(round(r["damage"] * (1.0 + (effects.strength() + level_str) / 100.0))))
 	effects.break_invisibility()  # attacking reveals you
 	var where: Vector3 = m["sprite"].position
-	var sneak: bool = not m["awake"]
+	var sneak: bool = not m["awake"] or ambushed
 	var fam: int = int(m.get("family", -1))
-	if r["hit"] and m["awake"] and GameRules.DODGE.has(fam) and rng.randf() < float(GameRules.DODGE[fam]):
+	if r["hit"] and not sneak and GameRules.DODGE.has(fam) and rng.randf() < float(GameRules.DODGE[fam]):
 		r["hit"] = false
 		_say(UiText.code(100, "%1 dodged!").replace("%1", UiText.item(m["name"])))
 	var finishing: bool = heavy_combat and int(m.get("broken", 0)) > 0  # never a weak blow, however tired
 	if r["hit"]:
-		r["damage"] = GameRules.outgoing_damage(r["damage"], GameRules.STAMINA_MAX if finishing else stamina, m["awake"])
+		r["damage"] = GameRules.outgoing_damage(r["damage"], GameRules.STAMINA_MAX if finishing or ambushed else stamina, not sneak)
 		r["damage"] = GameRules.fire_damage(weapon, r["damage"], fam)
 		if heavy_combat:
 			r["damage"] = _heavy_blow(m, int(r["damage"]))
@@ -1252,7 +1284,7 @@ func snapshot() -> Dictionary:
 	for f in flats:
 		water[str(f)] = [flats[f].position.y, flats[f].visible]
 	return {"player": [player.cell.x, player.cell.y, player.facing], "turn": turn, "kills": kills, "secrets": secrets,
-			"cleared": cleared, "stamina": stamina, "wand_energy": wand_energy, "weapon": weapon, "spell": spell,
+			"cleared": cleared, "stamina": stamina, "wand_energy": wand_energy, "weapon": weapon, "spell": spell, "techniques": techniques.to_dict(),
 			"monsters": mons, "pickups": kept_pickups, "breakables": kept_breakables, "remains": kept_remains,
 			"boulders": boulder_cells, "shown": shown, "cells": cells, "water": water,
 			"closed_doors": grid.closed_doors.keys().map(func(c): return [c.x, c.y]),
@@ -1269,6 +1301,7 @@ func apply_snapshot(s: Dictionary) -> void:
 	wand_energy = int(s.get("wand_energy", wand_energy))
 	weapon = str(s.get("weapon", weapon))
 	spell = str(s.get("spell", spell))
+	techniques.from_dict(s.get("techniques", {}))
 	var shown: Array = s.get("shown", [])
 	var cells: Dictionary = s.get("cells", {})
 	for i in entity_list.size():
@@ -1569,9 +1602,14 @@ func _on_player_acted() -> void:
 	if heavy_combat:
 		for m in monsters.values():
 			if m["alive"] and m["winding"] and player.last_cell in m.get("aim", []) and not player.cell in m["aim"]:
+				if techniques.hero == "rogue":
+					techniques.gain("dodge")
+					break
 				if stamina < GameRules.HV_DODGE_STAMINA:
 					m["aim"].append(player.cell)  # too tired to get clear
 					_say(UiText.msg("too_tired_dodge"))
+				else:
+					techniques.gain("dodge")
 				stamina = max(0, stamina - GameRules.HV_DODGE_STAMINA)
 				break
 	if hazards.has(player.cell) and not dead:
@@ -1616,7 +1654,7 @@ func _end_player_turn() -> void:
 	if not _cast_this_turn:
 		wand_energy = min(GameRules.WAND_MAX, wand_energy + GameRules.WAND_REGEN)
 	_cast_this_turn = false
-	max_health = int((GameRules.PLAYER_HEALTH + (level - 1) * GameRules.LEVEL_UP_HEALTH)
+	max_health = int((GameRules.PLAYER_HEALTH + (GameRules.WARRIOR_HEALTH if techniques.hero == "warrior" else 0) + (level - 1) * GameRules.LEVEL_UP_HEALTH)
 			* (GameRules.RING_FORTITUDE if ring == "Ring of Fortitude" else 1.0))
 	if ring == "Ring of Regeneration" and not dead:
 		health = min(max_health, health + GameRules.RING_REGEN)
@@ -1709,6 +1747,7 @@ func _monsters_act() -> void:
 			var sp = m["sprite"]
 			var target := Grid.cell_to_world(best, grid.floor_at(best))
 			sp.create_tween().tween_property(sp, "position", target, MONSTER_STEP_TIME)
+	techniques.check_runes()
 	_refresh_marks()
 
 
@@ -2141,6 +2180,7 @@ func _refresh_hud() -> void:
 		hud.progress_text = "%s %d · XP %d/%d" % [UiText.menu(157).trim_suffix(":"), level, xp, GameRules.xp_for_next(level)]
 		hud.update_stats(health, max_health, gold, potions, large_potions, kills, monsters_alive())
 		hud.set_stamina(stamina, GameRules.STAMINA_MAX)
+		hud.set_focus(techniques.focus if techniques.hero != "" else -1)
 		if hud.has_method("set_armor"):
 			hud.set_armor(armor_durability, armor_max())
 		var label := UiText.menu(int(GameRules.SPELLS[spell]["text"])).get_slice(":", 0).capitalize()

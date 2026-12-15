@@ -14,6 +14,7 @@ var stamina := 100
 var stamina_max := 100
 var wand := 100
 var wand_max := 100
+var focus := -1  # the class technique: 50 pays for one use; below 0 not shown
 var target_name := ""
 var target_ratio := 0.0
 var target_posture := -1.0  # heavy combat: 0 steady .. 1 broken; below 0 not shown
@@ -159,6 +160,14 @@ func _draw() -> void:
 	draw_rect(Rect2(sb.position, Vector2(sb.size.x * float(stamina) / max(1, stamina_max), sb.size.y)),
 			Color(0.4, 0.8, 0.3))
 	_gauge(sb, u)
+	if focus >= 0:
+		# Focus: two halves, each one use of the technique; a half lights up when it is ready.
+		for i in 2:
+			var fr := Rect2(sb.position + Vector2(i * 43, 17) * u, Vector2(41, 7) * u)
+			draw_rect(fr.grow(1.5 * u), Color(0.05, 0.04, 0.03, 0.9))
+			var part := clampf((focus - i * 50) / 50.0, 0.0, 1.0)
+			draw_rect(Rect2(fr.position, Vector2(fr.size.x * part, fr.size.y)),
+					Color(1.0, 0.72, 0.2) if part >= 1.0 else Color(0.5, 0.36, 0.16))
 	# Ellon, the golden wand, in a box of old dark wood with forged iron corners (tools/ui_frame.py); it glows
 	# and sways while it speaks. The energy gauge hangs below in an iron rail.
 	var frame := Rect2(Vector2(16 * u, view.y * 0.5 - 8 * u), Vector2(120, 120) * u)

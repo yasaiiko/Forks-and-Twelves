@@ -3,7 +3,7 @@ extends Control
 ## menu waits. Entries and the difficulty choice use the game's own MenuStrings (all 6 languages).
 ## Keyboard (arrows / W S, Enter / Space, Esc), gamepad (D-pad, A, B) and mouse (hover, click).
 
-signal new_game(difficulty: int)
+signal new_game(difficulty: int, hero: String)
 signal continue_game
 signal options
 signal quit_game
@@ -14,6 +14,8 @@ const DIM := Color(0.62, 0.56, 0.46)
 
 var audio = null          # GameAudio, for the original menu sounds
 var can_continue := false
+var _notes: Array = []     # one line under the list about the chosen entry
+var _note: Label
 
 var _page := "main"       # main, difficulty, help, about
 var _items: Array = []    # [text, Callable]
@@ -143,8 +145,33 @@ func show_main() -> void:
 
 func show_difficulty() -> void:
 	_page = "difficulty"
-	_set_items([[UiText.menu(28), func(): new_game.emit(0)], [UiText.menu(29), func(): new_game.emit(1)],
-			[UiText.menu(30), func(): new_game.emit(2)], [UiText.menu(21), show_main]], UiText.menu(27))
+	_set_items([[UiText.menu(28), func(): _chosen(0)], [UiText.menu(29), func(): _chosen(1)],
+			[UiText.menu(30), func(): _chosen(2)], [UiText.menu(21), show_main]], UiText.menu(27))
+
+
+func _chosen(difficulty: int) -> void:
+	if _combat_setting() == "heavy":  # the heavy rules start by choosing a class
+		show_class(difficulty)
+	else:
+		new_game.emit(difficulty, "")
+
+
+## Read again here: the options may have changed since the title opened.
+func _combat_setting() -> String:
+	var cfg := ConfigFile.new()
+	return str(cfg.get_value("game", "combat", "heavy")) if cfg.load(PauseMenu.SETTINGS_PATH) == OK else "heavy"
+
+
+func show_class(difficulty: int) -> void:
+	_page = "class"
+	var items: Array = []
+	var notes: Array = []
+	for hero: String in Techniques.HEROES:
+		items.append([UiText.msg("class_" + hero), func(): new_game.emit(difficulty, hero)])
+		notes.append(UiText.msg("about_" + hero))
+	items.append([UiText.menu(21), show_difficulty])
+	notes.append("")
+	_set_items(items, UiText.msg("choose_class"), notes)
 
 
 func _show_page(heading: String, body: String) -> void:
@@ -157,7 +184,9 @@ func _show_page(heading: String, body: String) -> void:
 	_play("ui_select")
 
 
-func _set_items(items: Array, heading := "") -> void:
+func _set_items(items: Array, heading := "", notes: Array = []) -> void:
+	_notes = notes
+	_note = null
 	_page_box.visible = false
 	_panel.visible = true
 	for h in _heading:
@@ -182,6 +211,12 @@ func _set_items(items: Array, heading := "") -> void:
 				_activate())
 		_list.add_child(l)
 		_labels.append(l)
+	if not notes.is_empty():
+		_note = _make_label("", _text_font, 20, DIM)
+		_note.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+		_note.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+		_note.custom_minimum_size = Vector2(440, 104)
+		_list.add_child(_note)
 	_refresh()
 
 
@@ -202,6 +237,8 @@ func _select(i: int) -> void:
 
 
 func _refresh() -> void:
+	if _note:
+		_note.text = str(_notes[_sel])
 	for i in _labels.size():
 		var l := _labels[i]
 		var on := i == _sel

@@ -463,6 +463,10 @@ func _fit_vitals() -> void:
 	_vitals.offset_right = _vitals.offset_left + w
 
 
+func set_focus(value: int) -> void:
+	_ds.focus = value
+
+
 ## Second bar: stamina (green). The wand energy bar arrives with spells.
 func set_stamina(value: int, max_value: int) -> void:
 	_ds.stamina = value

@@ -26,12 +26,13 @@ func _initialize() -> void:
 	test_xp_curve()
 	test_special_weapons()
 	test_heavy_combat()
+	test_techniques()
 	test_audio_map()
 	test_wall_normals()
 	test_lair()
 	test_m01_doors_and_hints()
 	# A script error aborts a test silently, so also require every check to have run.
-	var expected := 59 + extra_checks + (0 if skipped_levels else 5) + (0 if skipped_levels else 10)
+	var expected := 70 + extra_checks + (0 if skipped_levels else 5) + (0 if skipped_levels else 10)
 	if passed + failures != expected:
 		failures += 1
 		printerr("FAIL: %d of %d checks ran (script error?)" % [passed + failures - 1, expected])
@@ -410,6 +411,98 @@ func test_special_weapons() -> void:
 
 
 ## Heavy combat with two players against an orc: one only swings, the other steps aside, parries and finishes.
+func test_techniques() -> void:
+	var game = preload("res://scripts/game.gd").new()
+	root.add_child(game)
+	current_scene = game
+	game.heavy_combat = true
+	game.paced = false
+	var tiles := []
+	tiles.resize(32 * 32)
+	tiles.fill(0)
+	game.grid = Grid.new(tiles)
+	game.player = GridPlayer.new()
+	game.add_child(game.player)
+	game.player.grid = game.grid
+	var cam := Camera3D.new()
+	game.player.add_child(cam)
+	game.player.camera = cam
+	var foe := func(cell: Vector2i, health := 200) -> Dictionary:
+		var sp := Sprite3D.new()
+		sp.hframes = 9
+		game.add_child(sp)
+		var m := {"cell": cell, "name": "Orc", "family": 0, "alive": true, "awake": true, "hidden": false, "sprite": sp,
+				"heavy": false, "winding": false, "stunned": 99, "fear": 0, "heal_cd": 0, "fled": false,
+				"stats": {"health": health, "max_health": health, "damage": 10, "accuracy": 100, "xp": 1}}
+		game.monsters[cell] = m
+		return m
+	var ready := func(hero: String) -> void:
+		for m in game.monsters.values():
+			m["sprite"].free()
+		game.monsters.clear()
+		game.player.cell = Vector2i(10, 10)
+		game.player.facing = 0
+		game.health = 100
+		game.stamina = 100
+		game.techniques.hero = hero
+		game.techniques.focus = 50
+	# Warrior: closes in and throws the foe back; against another foe it is crushed.
+	ready.call("warrior")
+	var a: Dictionary = foe.call(Vector2i(7, 10))
+	game.use_technique()
+	check(game.player.cell == Vector2i(8, 10) and a["cell"] == Vector2i(6, 10) and a["stats"]["health"] < 200,
+			"charge: lands beside the foe and throws it back")
+	check(game.techniques.focus == 0, "a technique costs its focus")
+	game.use_technique()
+	check(game.player.cell == Vector2i(8, 10), "no focus, no technique")
+	ready.call("warrior")
+	a = foe.call(Vector2i(9, 10))
+	var b: Dictionary = foe.call(Vector2i(8, 10))
+	game.use_technique()
+	check(a["cell"] == Vector2i(9, 10) and a["posture"] >= 90.0 and b["stats"]["health"] < 200, "charge: crushed between foes")
+	# Rogue: behind it, looking at its back; the next blow always lands, three times as hard.
+	ready.call("rogue")
+	a = foe.call(Vector2i(8, 10))
+	game.use_technique()
+	check(game.player.cell == Vector2i(7, 10) and game.player.facing == 2, "shadow step: behind the foe, facing it")
+	game.player_attack()
+	check(200 - a["stats"]["health"] >= 24, "the ambush hits hard (%d)" % (200 - a["stats"]["health"]))
+	# Mage: the rune waits for whoever steps on it, and reaches the next tile.
+	ready.call("mage")
+	game.use_technique()
+	check(game.techniques.runes.has(Vector2i(9, 10)), "a rune lies on the tile ahead")
+	a = foe.call(Vector2i(9, 10))
+	b = foe.call(Vector2i(8, 10))
+	game.wait()
+	var da: int = 200 - a["stats"]["health"]
+	var db: int = 200 - b["stats"]["health"]
+	check(da >= 26 and db >= 13 and da > db and game.techniques.runes.is_empty(), "the rune bursts (%d, %d)" % [da, db])
+	# A blow the player stepped out of lands on the foe standing there.
+	ready.call("warrior")
+	a = foe.call(Vector2i(9, 10))
+	a["stunned"] = 0
+	a["winding"] = true
+	a["aim"] = [Vector2i(10, 10)]
+	b = foe.call(Vector2i(10, 10))
+	game.player.cell = Vector2i(12, 10)
+	game.wait()
+	check(b["stats"]["health"] == 185, "foes strike each other (%d)" % b["stats"]["health"])
+	# Stun cuts a blow short.
+	ready.call("mage")
+	a = foe.call(Vector2i(9, 10))
+	a["winding"] = true
+	game.spell = "Stun"
+	game.wand_energy = 100
+	game.cast_spell()
+	check(not a["winding"] and game.wand_energy == 80, "Stun interrupts, and costs a mage less")
+	var saved: Dictionary = game.techniques.to_dict()
+	game.techniques.focus = 0
+	game.techniques.from_dict(JSON.parse_string(JSON.stringify(saved)))
+	check(game.techniques.focus == int(saved["focus"]), "focus is saved")
+	current_scene = null
+	game.free()
+
+
 func test_heavy_combat() -> void:
 	var game = preload("res://scripts/game.gd").new()
 	root.add_child(game)

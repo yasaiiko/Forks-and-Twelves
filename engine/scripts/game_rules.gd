@@ -100,6 +100,12 @@ const HV_POSTURE_RECOVERY := 6  # per turn
 const HV_BROKEN_TURNS := 2
 const HV_OPENING := 1.4  # damage to a foe caught recovering from its own blow
 const HV_FINISHER := 2.5
+const HV_SPELL := 2.0  # foes have more health: the wand keeps up
+const HV_SPELL_POSTURE := {"Force": 45, "Fire": 25, "Lightning": 20, "Stun": 15}
+const HV_FRIENDLY := 1.5  # a blow that lands on another foe, times its damage
+## Starting classes (techniques.gd): what each one has besides its technique.
+const WARRIOR_HEALTH := 20
+const MAGE_SPELL_COST := 20
 
 
 static func posture_damage(weapon: String, heavy: bool) -> float:

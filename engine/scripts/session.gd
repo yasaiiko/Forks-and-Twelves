@@ -24,6 +24,9 @@ var quest_log: Array = []
 var dragon_mood := 128
 ## Original settings (MenuStrings 27-30): 0 Normal, 1 Difficult, 2 Nightmare.
 var difficulty := 0
+## Starting class under the heavy rules (Techniques.HEROES).
+var hero := "warrior"
+var new_hero := false  # just chosen: its technique is explained once
 
 
 func fired_for(map_name: String) -> Dictionary:
@@ -50,14 +53,16 @@ func has_next() -> bool:
 	return level_index + 1 < CAMPAIGN.size()
 
 
-func new_campaign(setting: int = 0) -> void:
+func new_campaign(setting: int = 0, chosen := "") -> void:
+	hero = chosen if chosen != "" else "warrior"
+	new_hero = chosen != ""
 	in_title = false
 	difficulty = clampi(setting, 0, 2)
 	level_index = 0
 	next_map = ""
 	arrival_tile = Vector2i(-1, -1)
-	health = GameRules.PLAYER_HEALTH
-	max_health = GameRules.PLAYER_HEALTH
+	health = GameRules.PLAYER_HEALTH + (GameRules.WARRIOR_HEALTH if chosen == "warrior" else 0)
+	max_health = health
 	gold = 0
 	potions = 1
 	large_potions = 0
@@ -161,7 +166,7 @@ func _state(game = null) -> Dictionary:
 			"gold": gold, "potions": potions, "large_potions": large_potions, "kills": kills,
 			"inventory": inventory, "fired": fired, "ring": ring, "effects": effects,
 			"armor_durability": armor_durability, "progress": progress,
-			"quest_log": quest_log, "dragon_mood": dragon_mood, "difficulty": difficulty,
+			"quest_log": quest_log, "dragon_mood": dragon_mood, "difficulty": difficulty, "hero": hero,
 			"previous_map": previous_map}
 	if game:
 		d.merge({"health": game.health, "max_health": game.max_health, "gold": game.gold, "potions": game.potions,
@@ -227,6 +232,7 @@ func load_slot(slot: String) -> bool:
 	quest_log = data.get("quest_log", [])
 	dragon_mood = int(data.get("dragon_mood", 128))
 	difficulty = int(data.get("difficulty", 0))
+	hero = str(data.get("hero", "warrior"))
 	snapshot = data.get("level", {})
 	if snapshot.has("player"):
 		var p: Array = snapshot["player"]

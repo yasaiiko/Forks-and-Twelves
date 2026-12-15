@@ -153,6 +153,7 @@ func _ready() -> void:
 		get_tree().reload_current_scene())
 	# --combat=classic|heavy overrides the setting (tests, captures).
 	game.heavy_combat = str(options.get("combat", cfg.get_value("game", "combat", "heavy"))) == "heavy"
+	game.techniques.hero = str(options.get("hero", Session.hero)) if game.heavy_combat else ""
 	if player.viewmodel:
 		player.viewmodel.pace = 1.5 if game.heavy_combat else 1.0
 	game.setup(grid, player, loader.entities, int(options.get("seed", "1")))
@@ -164,6 +165,9 @@ func _ready() -> void:
 		if Session.snapshot.is_empty():
 			Session.save()  # autosave at the start of a level (not when a save from mid-level is being loaded)
 	game.level_cleared.connect(_on_level_cleared)
+	if Session.new_hero and game.heavy_combat and not title_mode:
+		Session.new_hero = false
+		game._say(UiText.msg("hint_" + game.techniques.hero))
 	var vm := ScriptVM.new()
 	vm.setup(loader.data, game)
 	game.light_portals(vm)
@@ -445,6 +449,7 @@ func _setup_input() -> void:
 		"attack": [[KEY_SPACE, KEY_F], [JOY_BUTTON_A]],
 		"use_potion": [[KEY_H], []],
 		"cast": [[KEY_G], [JOY_BUTTON_Y]],
+		"technique": [[KEY_V, KEY_X], []],
 		"next_spell": [[KEY_T], [JOY_BUTTON_LEFT_STICK]],
 		"block": [[KEY_C, KEY_SHIFT], [JOY_BUTTON_X]],
 		"wait": [[KEY_Z, KEY_PERIOD], [JOY_BUTTON_B]],
@@ -482,7 +487,7 @@ func _setup_input() -> void:
 	}
 	# Mouse: left attack, right block, middle cast, wheel changes spell.
 	var mouse := {"attack": MOUSE_BUTTON_LEFT, "block": MOUSE_BUTTON_RIGHT, "cast": MOUSE_BUTTON_MIDDLE,
-			"next_spell": MOUSE_BUTTON_WHEEL_UP}
+			"next_spell": MOUSE_BUTTON_WHEEL_UP, "technique": MOUSE_BUTTON_XBUTTON1}
 	for action in mouse:
 		var mb := InputEventMouseButton.new()
 		mb.button_index = mouse[action]
@@ -630,8 +635,8 @@ func _enter_title() -> void:
 	menu.continue_game.connect(func():
 		if Session.load_save():
 			get_tree().reload_current_scene())
-	menu.new_game.connect(func(d: int):
-		Session.new_campaign(d)
+	menu.new_game.connect(func(d: int, hero: String):
+		Session.new_campaign(d, hero)
 		get_tree().reload_current_scene())
 	menu.options.connect(func():
 		pause_menu.open(true))
@@ -639,6 +644,7 @@ func _enter_title() -> void:
 	if options.has("menu-page"):
 		match str(options["menu-page"]):
 			"difficulty": menu.show_difficulty()
+			"class": menu.show_class(0)
 			"help": menu.items_call(2)
 			"about": menu.items_call(3)
 			"options": pause_menu.open(true)
@@ -715,7 +721,7 @@ func _benchmark() -> void:
 func _autoplay(keys: String) -> void:
 	var map := {"w": "move_forward", "s": "move_back", "a": "strafe_left", "d": "strafe_right",
 			"q": "turn_left", "e": "turn_right", "x": "attack", "h": "use_potion", "b": "block", "z": "wait",
-			"g": "cast", "m": "map"}
+			"g": "cast", "m": "map", "v": "technique", "t": "next_spell"}
 	for k in keys:
 		await get_tree().create_timer(0.3).timeout
 		if k == "n" and game_hud:
@@ -734,6 +740,8 @@ func _autoplay(keys: String) -> void:
 		elif k == "m" and automap:
 			automap.visible = true
 			automap.queue_redraw()
+		elif k == "t":
+			game.cycle_spell()
 		elif map.has(k):
 			player.request(map[k])
 	await get_tree().create_timer(0.5).timeout
