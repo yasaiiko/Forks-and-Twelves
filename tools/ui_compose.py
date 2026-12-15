@@ -104,6 +104,30 @@ def medallion(ui: str, bg: Image.Image) -> None:
     strip.save(os.path.join(ui, "gaya_medallion.png"))
 
 
+def wand_glow(ui: str) -> None:
+    """Ellon's cyan aura while it speaks (the DS draws one round the wand): a blurred glow of the golden wand alone
+    (saturated yellow pixels, not the hand) of wand_0_hd.png -> wand_glow_hd.png, same size, drawn under it."""
+    from PIL import ImageFilter
+    im = Image.open(os.path.join(ui, "wand_0_hd.png")).convert("RGBA")
+    a = np.asarray(im).astype(float)
+    r, g, b, al = a[..., 0], a[..., 1], a[..., 2], a[..., 3]
+    hi = np.maximum(np.maximum(r, g), b)
+    sat = (hi - np.minimum(np.minimum(r, g), b)) / np.maximum(hi, 1)
+    wand = (al > 100) & (sat > 0.6) & (g > 0.55 * r) & (b < 0.45 * g)
+    m = Image.fromarray((wand * 255).astype(np.uint8)).filter(ImageFilter.MinFilter(3))
+    k = im.width // 40
+    glow = m.filter(ImageFilter.MaxFilter(2 * (k // 2) + 1)).filter(ImageFilter.GaussianBlur(k * 1.6))
+    out = np.zeros(a.shape, np.uint8)
+    out[..., 0], out[..., 1], out[..., 2] = 60, 220, 255
+    alpha = np.clip(np.asarray(glow).astype(float) * 2.2, 0, 255)
+    # Fade towards the picture's edges (the wand's tip touches the top): no hard cut in the aura.
+    h, w = alpha.shape
+    edge = np.minimum.outer(np.minimum(np.arange(h), np.arange(h)[::-1]), np.minimum(np.arange(w), np.arange(w)[::-1]))
+    alpha *= np.clip(edge / (k * 3.0), 0, 1)
+    out[..., 3] = alpha.astype(np.uint8)
+    Image.fromarray(out).save(os.path.join(ui, "wand_glow_hd.png"))
+
+
 def main() -> None:
     ui = sys.argv[1] if len(sys.argv) > 1 else os.path.join("gamedata", "ui")
     bg = seamless(Image.open(os.path.join(ui, "panel_bg_source.jpg")))
@@ -116,6 +140,8 @@ def main() -> None:
     framed(load("ui_dialog_frame"), bg, (302, 136)).save(os.path.join(ui, "ui_dialog_box.png"))
     if os.path.exists(os.path.join(ui, "ui_medallion_ring.png")) and os.path.exists(os.path.join(ui, "gaya_head_hd.png")):
         medallion(ui, bg)
+    if os.path.exists(os.path.join(ui, "wand_0_hd.png")):
+        wand_glow(ui)
     # The old HD versions would win over the new pieces (loaders prefer <name>_hd.png).
     for n in ("wood_frame", "wood_bar"):
         hd = os.path.join(ui, n + "_hd.png")

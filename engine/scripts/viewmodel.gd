@@ -18,6 +18,11 @@ var _offset := Vector2.ZERO  # pose offset, in view heights
 var _rot := 0.0
 var _swinging := false
 var _casting := false
+## Ellon speaking (a party line on screen): the weapon drops away and the hand rises holding the wand in its
+## cyan aura, as on the DS. Set every frame by main.gd.
+var talking := false
+var _talk := 0.0  # 0 weapon in hand .. 1 wand raised
+var _glow: Sprite2D
 
 ## Art per weapon (gamedata/ui/<name>_<frame>.png) and a tint (Vorpal Sword: blue glow, as the DS shows it).
 const ART := {"Sword": "sword", "Flaming Sword": "flaming_sword", "Vorpal Sword": "sword", "War Hammer": "war_hammer"}
@@ -38,6 +43,15 @@ func _ready() -> void:
 	_sprite.texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS
 	_layer.add_child(_sprite)
 	_wand = _load_frames("wand")
+	_glow = Sprite2D.new()
+	_glow.centered = false
+	_glow.texture = _load("wand_glow")
+	var add := CanvasItemMaterial.new()
+	add.blend_mode = CanvasItemMaterial.BLEND_MODE_ADD
+	_glow.material = add
+	_glow.visible = false
+	_layer.add_child(_glow)
+	_layer.move_child(_glow, 0)  # under the hand
 	set_weapon("Sword")
 
 
@@ -151,6 +165,13 @@ func _process(delta: float) -> void:
 		tex = _swing_frame
 	if _casting and _wand.size() > 1:
 		tex = _wand[1]
+	# Ellon speaks: lower the weapon (first half), then raise the hand and wand (second half).
+	_talk = move_toward(_talk, 1.0 if talking else 0.0, delta * 3.0)
+	var wand_up := _talk > 0.5 and not _wand.is_empty()
+	if wand_up:
+		tex = _wand[0]
+	var drop: float = (1.0 - (_talk - 0.5) * 2.0) if wand_up else _talk * 2.0  # 0 in place .. 1 off screen
+	drop = drop * drop * (3.0 - 2.0 * drop)
 	_sprite.texture = tex
 	_sprite.modulate = Color.WHITE if _casting else TINT.get(weapon, Color.WHITE)
 	var view := get_viewport().get_visible_rect().size
@@ -161,5 +182,21 @@ func _process(delta: float) -> void:
 	_sprite.rotation = _rot
 	var bob := sin(_bob * PI) * 0.012
 	var x: float = view.x * 0.5 + (REST.x + _offset.x - _sway.x) * view.y
-	var y: float = view.y * 1.02 - (REST.y + _offset.y + _sway.y - bob) * view.y
+	var y: float = view.y * 1.02 - (REST.y + _offset.y + _sway.y - bob) * view.y + drop * view.y * 0.7
+	if wand_up:
+		# The hand comes up a little left of centre, wand leaning right; the aura breathes.
+		s = view.y * 0.62 / float(tex.get_height())
+		_sprite.scale = Vector2(s, s)
+		_sprite.offset = -Vector2(tex.get_width() * 0.45, tex.get_height() * 1.0)
+		_sprite.rotation = 0.0
+		x = view.x * 0.5 - 0.12 * view.y - _sway.x * view.y
+		y = view.y * 1.0 + drop * view.y * 0.7 + sin(Time.get_ticks_msec() / 500.0) * 0.006 * view.y
+		_sprite.modulate = Color.WHITE
 	_sprite.position = Vector2(x, y)
+	if _glow and _glow.texture:
+		_glow.visible = wand_up
+		if wand_up:
+			_glow.scale = Vector2(s, s) * (float(tex.get_width()) / _glow.texture.get_width())
+			_glow.offset = _sprite.offset * (float(_glow.texture.get_width()) / tex.get_width())
+			_glow.position = _sprite.position
+			_glow.modulate = Color(1, 1, 1, 0.55 + 0.35 * sin(Time.get_ticks_msec() / 260.0))

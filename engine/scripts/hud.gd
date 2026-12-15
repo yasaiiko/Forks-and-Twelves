@@ -40,6 +40,7 @@ var target_provider: Callable
 var _dialog_text: RichTextLabel
 var _dialog_title: Label
 var _dialog_queue: Array = []  # {text, who, style}
+var _dialog_style := 0  # style of the line on screen
 var _dialog_who: Label
 var _dialog_icon: TextureRect
 var _inventory: PanelContainer
@@ -525,6 +526,11 @@ func show_dialog(who: String, text: String, style: int = 2) -> void:
 		_next_dialog()
 
 
+## A line of your party (you and Ellon, dialog style 1) is on screen: the viewmodel raises the wand.
+func party_speaking() -> bool:
+	return _dialog.visible and _dialog_style == 1
+
+
 func dialog_open() -> bool:
 	return _dialog.visible or _rune_lock.visible or _belt.visible or _store.visible or _script_waits > 0
 
@@ -615,6 +621,7 @@ func _next_dialog() -> void:
 	var line: Dictionary = _dialog_queue.pop_front()
 	var text: String = str(line["text"]).strip_edges()
 	var style := int(line["style"])
+	_dialog_style = style
 	var who := str(line["who"])
 	var audio = get_tree().current_scene.get_node_or_null("Audio") if get_tree().current_scene else null
 	var spoken := 0.0

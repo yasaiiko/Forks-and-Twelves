@@ -314,6 +314,8 @@ func _unhandled_input(event: InputEvent) -> void:
 
 
 func _process(delta: float) -> void:
+	if player and player.viewmodel and game_hud:
+		player.viewmodel.talking = game_hud.party_speaking()
 	if title_mode and player and not _title_path.is_empty():
 		_title_fly(delta)
 	_update_shadow_budget(delta)

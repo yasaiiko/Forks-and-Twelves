@@ -416,7 +416,7 @@ func _run(c: Dictionary) -> bool:
 				# 4 silent. The DS picks the box and the sound from it (dialog routine at ARM9 0x0201ABE4).
 				var style := int(a[0])
 				var who := ""
-				if style in [1, 6] and game.has_method("speaker_name"):
+				if style == 6 and game.has_method("speaker_name"):  # style 1 is your own party: no one else's name
 					who = game.speaker_name(_current_cell)
 				game.hud.show_dialog(who, t, style)
 		"EV_WANDCHAT":
