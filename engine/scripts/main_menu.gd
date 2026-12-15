@@ -168,7 +168,7 @@ func show_class(difficulty: int) -> void:
 	var notes: Array = []
 	for hero: String in Techniques.HEROES:
 		items.append([UiText.msg("class_" + hero), func(): new_game.emit(difficulty, hero)])
-		notes.append(UiText.msg("about_" + hero))
+		notes.append(HeroKit.sheet(hero) + "\n" + UiText.msg("about_" + hero))
 	items.append([UiText.menu(21), show_difficulty])
 	notes.append("")
 	_set_items(items, UiText.msg("choose_class"), notes)
@@ -215,7 +215,7 @@ func _set_items(items: Array, heading := "", notes: Array = []) -> void:
 		_note = _make_label("", _text_font, 20, DIM)
 		_note.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 		_note.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-		_note.custom_minimum_size = Vector2(440, 104)
+		_note.custom_minimum_size = Vector2(560, 120)
 		_list.add_child(_note)
 	_refresh()
 

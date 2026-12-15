@@ -57,7 +57,7 @@ func _ready() -> void:
 	if Session.in_title and options.has("load"):
 		Session.load_slot(str(options["load"]))
 	elif Session.in_title and options.has("campaign"):
-		Session.new_campaign(0)
+		Session.new_campaign(0, str(options.get("hero", "")))
 	var map_name := str(options.get("map", ""))
 	if map_name == "":
 		if Session.in_title:
@@ -165,6 +165,14 @@ func _ready() -> void:
 		if Session.snapshot.is_empty():
 			Session.save()  # autosave at the start of a level (not when a save from mid-level is being loaded)
 	game.level_cleared.connect(_on_level_cleared)
+	game.level_name = Session.area_title if Session.area_title != "" else Session.level_title(map_name)
+	game.cinematic_ended.connect(func():
+		# The ghost of the intro has left: how to fight and what the keys do, once per campaign.
+		if current_map == "map_m01" and not Session.fired_for("guide").has("seen"):
+			Session.fired_for("guide")["seen"] = true
+			while game_hud._dialog.visible:
+				await get_tree().process_frame
+			game_hud.show_guide(game))
 	if Session.new_hero and game.heavy_combat and not title_mode:
 		Session.new_hero = false
 		game._say(UiText.msg("hint_" + game.techniques.hero))
@@ -313,6 +321,10 @@ func _unhandled_input(event: InputEvent) -> void:
 		automap.player_facing = player.facing
 		automap.visible = not automap.visible
 		automap.queue_redraw()
+	elif event.is_action_pressed("scrolls") and game and not game.dead:
+		game_hud.toggle_scrolls(game)
+	elif event.is_action_pressed("guide") and game and not game.dead:
+		game_hud.show_guide(game)
 	elif event.is_action_pressed("inventory") and game:
 		game_hud.toggle_tool_belt(game)
 	elif event.is_action_pressed("debug"):
@@ -459,6 +471,8 @@ func _setup_input() -> void:
 		"debug": [[KEY_F3], []],
 		"quit": [[KEY_ESCAPE], []],
 		"inventory": [[KEY_I, KEY_TAB], []],
+		"scrolls": [[KEY_J], []],
+		"guide": [[KEY_F1], []],
 		"map": [[KEY_M], [JOY_BUTTON_BACK]],
 		"pause": [[KEY_P], [JOY_BUTTON_START]],
 		"next_weapon": [[KEY_R], [JOY_BUTTON_RIGHT_STICK]],
@@ -724,7 +738,10 @@ func _autoplay(keys: String) -> void:
 			"g": "cast", "m": "map", "v": "technique", "t": "next_spell"}
 	for k in keys:
 		await get_tree().create_timer(0.3).timeout
-		if k == "n" and game_hud:
+		if k == "n" and game_hud and game_hud._guide.visible:
+			print("Guide page %d: %s" % [game_hud._guide.page + 1, game_hud._guide.pages[game_hud._guide.page]["title"]])
+			game_hud._guide.next()
+		elif k == "n" and game_hud:
 			game_hud.advance_dialog()
 		elif k == "i" and game_hud:
 			game_hud.toggle_tool_belt(game)

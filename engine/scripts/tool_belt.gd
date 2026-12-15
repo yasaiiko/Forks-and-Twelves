@@ -5,12 +5,12 @@ extends Control
 ## the chosen item's sheet on the right, with a Use button. Art: tools/ui_frame.py (wood, parchment) and the
 ## game's own item icons (tools/ui_assets.py).
 ## Mouse: click a pocket or an item, double-click or "Use" to use, wheel to scroll, hover highlights.
-## Keyboard: Left/Right or Q/E pocket, 1-5 pocket, Up/Down item, Enter use, I / Esc close. Gamepad: D-pad, A, B.
+## Keyboard: Left/Right or Q/E pocket, 1-6 pocket, Up/Down item, Enter use, I / Esc close. Gamepad: D-pad, A, B.
 
 signal use_requested(item: String)
 
 const RING_NAMES := ["Family Ring", "Sarbok's Ring"]
-const POCKET_ICONS := ["icon_sword", "icon_item_health_potion", "icon_item_dwarven_ale", "icon_ring", "icon_scroll"]
+const POCKET_ICONS := ["icon_sword", "icon_item_health_potion", "icon_item_dwarven_ale", "icon_ring", "shield", "icon_scroll"]
 ## Potion colours, so each drink reads at a glance (the DS uses one bottle icon).
 const TINTS := {"Potion of Strength": Color(1.0, 0.45, 0.4), "Potion of Accuracy": Color(1.0, 0.95, 0.45),
 	"Potion of Defense": Color(0.75, 0.8, 0.9), "Potion of Haste": Color(0.5, 1.0, 0.55),
@@ -34,6 +34,8 @@ var _hover_tab := -1
 var _hover_row := -1
 var _hover_use := false
 var _game  # Game
+const SCROLLS := 5  # the last pocket: every note found, newest first
+var _notes: Array = []  # [note, place, the words it came from]
 var _tabs: Array = []  # [title, [[item, count_text, mark]]]
 var _tex := {}
 var _styles := {}
@@ -126,7 +128,7 @@ func refresh() -> void:
 	for n in names:
 		var count: int = int(_game.inventory[n])
 		var c := "x%d" % count if count > 1 else ""
-		if GameRules.WEAPONS.has(n) or n == "Sword":
+		if GameRules.WEAPONS.has(n) or n == "Sword" or n == "Quest Log":  # the log is the last pocket
 			continue
 		if Effects.is_effect_item(n):
 			var e: Dictionary = Effects.ITEMS[n]
@@ -140,6 +142,13 @@ func refresh() -> void:
 			other.append([n, c, mark])
 	_tabs = [[UiText.menu(102), weapons], [UiText.menu(104), potions], [UiText.msg("tab_ale"), ale],
 			[UiText.menu(106), rings], [UiText.menu(108), other]]
+	_notes.clear()
+	var scrolls: Array = []
+	for e in _game.quest_log:
+		var note: Array = e if e is Array else [str(e), "", ""]  # saves from before notes kept their place
+		_notes.push_front(note)
+		scrolls.push_front([str(note[0]), "", ""])
+	_tabs.append([UiText.msg("tab_scrolls"), scrolls])
 	tab = clampi(tab, 0, _tabs.size() - 1)
 	row = clampi(row, 0, max(0, _entries().size() - 1))
 	_scroll = clampi(_scroll, 0, max(0, _entries().size() - ROWS))
@@ -175,7 +184,17 @@ func _set_row(i: int) -> void:
 	queue_redraw()
 
 
+## J: straight to the notes.
+func show_scrolls() -> void:
+	tab = SCROLLS
+	row = 0
+	_scroll = 0
+	queue_redraw()
+
+
 func _use() -> void:
+	if tab == SCROLLS:
+		return
 	var entries := _entries()
 	if row < entries.size():
 		_ui("ui_select")
@@ -200,7 +219,7 @@ func _input(event: InputEvent) -> void:
 		_set_row(row - 1)
 	elif _pressed(event, [KEY_ENTER, KEY_KP_ENTER, KEY_SPACE, KEY_F], JOY_BUTTON_A):
 		_use()
-	elif event is InputEventKey and event.pressed and not event.echo and event.keycode >= KEY_1 and event.keycode <= KEY_5:
+	elif event is InputEventKey and event.pressed and not event.echo and event.keycode >= KEY_1 and event.keycode <= KEY_6:
 		_set_tab(event.keycode - KEY_1)
 	elif event is InputEventMouseMotion:
 		_hover(event.position)
@@ -277,7 +296,7 @@ func _board() -> Rect2:
 func _tab_rect(i: int) -> Rect2:
 	var b := _board()
 	var u := _u()
-	return Rect2(b.position + Vector2(44, 96 + i * 78) * u, Vector2(210, 66) * u)
+	return Rect2(b.position + Vector2(44, 92 + i * 68) * u, Vector2(210, 60) * u)
 
 
 func _list_page() -> Rect2:
@@ -318,6 +337,9 @@ func _icon_for(item: String) -> Array:  # [texture name, tint]
 	var own := item_icon(item)
 	if own != "":
 		return [own, Color.WHITE]
+	item = HeroKit.look(item)  # the starters borrow their icon
+	if item == "Wand":
+		return ["icon_wand", Color.WHITE]
 	var key := "icon_" + item.to_lower().replace(" ", "_")
 	if GameRules.WEAPONS.has(item) or item == "Sword":
 		return [key if _t(key) else "icon_sword", Color.WHITE]
@@ -370,10 +392,10 @@ func _draw() -> void:
 			if on:
 				draw_rect(r.grow(-6 * u), Color(GOLD, 0.16))
 				draw_rect(r.grow(-3 * u), GOLD, false, 2.0 * u)
-		_draw_icon(POCKET_ICONS[i], Rect2(r.position + Vector2(34, 9) * u, Vector2(48, 48) * u),
+		_draw_icon(POCKET_ICONS[i], Rect2(r.position + Vector2(34, 8) * u, Vector2(44, 44) * u),
 				Color.WHITE)
-		draw_string(tf, r.position + Vector2(92, 41) * u, "%d  %s" % [i + 1, str(_tabs[i][0]).strip_edges()],
-				HORIZONTAL_ALIGNMENT_LEFT, r.size.x - 100 * u, int(19 * u), GOLD if on else PALE)
+		draw_string(tf, r.position + Vector2(90, 38) * u, "%d  %s" % [i + 1, str(_tabs[i][0]).strip_edges()],
+				HORIZONTAL_ALIGNMENT_LEFT, r.size.x - 94 * u, int(17 * u), GOLD if on else PALE)
 	# The hero's own figures, under the pockets: levels, brews and rings added up.
 	var at := _tab_rect(_tabs.size() - 1)
 	var figures: Array = _game.figures()
@@ -399,6 +421,9 @@ func _draw() -> void:
 			draw_rect(Rect2(r.position, Vector2(4 * u, r.size.y)), RUBRIC)
 		elif i == _hover_row:
 			draw_rect(r, Color(0.45, 0.25, 0.1, 0.1))
+		if tab == SCROLLS:
+			_note_row(f, r, i)
+			continue
 		var ic: Array = _icon_for(str(e[0]))
 		_draw_icon(ic[0], Rect2(r.position + Vector2(10, 3) * u, Vector2(36, 36) * u), ic[1])
 		var label := ("%s %s" % [UiText.item(str(e[0])), str(e[1])]).strip_edges()
@@ -415,7 +440,10 @@ func _draw() -> void:
 	# The chosen item's sheet: icon, name, description, effects, Use.
 	var sp := _sheet_page()
 	draw_style_box(_style("parchment", Vector4(48, 48, 48, 48), 0, true), sp)
-	if row < entries.size():
+	if tab == SCROLLS:
+		if row < _notes.size():
+			_note_sheet(tf, f, sp)
+	elif row < entries.size():
 		var name := str(entries[row][0])
 		var ic: Array = _icon_for(name)
 		var disc := Vector2(sp.get_center().x, sp.position.y + 82 * u)
@@ -425,11 +453,7 @@ func _draw() -> void:
 		_ink_text(tf, Rect2(Vector2(sp.position.x, disc.y + 50 * u), Vector2(sp.size.x, 32 * u)), UiText.item(name),
 				int(22 * u), RUBRIC, true)
 		var desc := UiText.item_desc(name)
-		if name == "Quest Log":
-			var notes: Array = _game.quest_log.duplicate()
-			notes.reverse()
-			desc = "\n\n".join(notes.slice(0, 4)) if not notes.is_empty() else UiText.msg("belt_empty")
-		var lines := 8 if name == "Quest Log" else 7
+		var lines := 7
 		var top := disc.y + 108 * u
 		if int(GameRules.WEAPONS.get(name, [0, 0])[1]) > 0:
 			var w: Array = GameRules.WEAPONS[name]
@@ -458,6 +482,41 @@ func _draw() -> void:
 				Color(0.85, 0.9, 1.0))
 	draw_string(f, Vector2(b.position.x, b.end.y - 30 * u), UiText.msg("belt_hint"), HORIZONTAL_ALIGNMENT_CENTER,
 			b.size.x, int(16 * u), PALE)
+
+
+## A note in the list: how it begins and, for a rune door, its code in colour.
+func _note_row(f: Font, r: Rect2, i: int) -> void:
+	var u := _u()
+	var text := str(_notes[i][0])
+	var code := RuneText.code(text)
+	var images: Array = RuneLock.rune_textures()
+	var right := 4.0 * u
+	if not code.is_empty() and images.size() == 4:
+		right = (code.size() * 27 + 8) * u
+		for k in code.size():
+			draw_texture_rect(images[code[k]], Rect2(Vector2(r.end.x - right + (4 + k * 27) * u, r.position.y + 9 * u),
+					Vector2(24, 24) * u), false)
+	draw_multiline_string(f, r.position + Vector2(12, 17) * u, RuneText.plain(text), HORIZONTAL_ALIGNMENT_LEFT,
+			r.size.x - right - 16 * u, int(15 * u), 2, INK)
+
+
+## The chosen note: where it was found, the note, and the scroll's own words.
+func _note_sheet(tf: Font, f: Font, sp: Rect2) -> void:
+	var u := _u()
+	var note: Array = _notes[row]
+	var left := sp.position + Vector2(36, 34) * u
+	var width := sp.size.x - 72 * u
+	var bottom := sp.size.y - 70 * u
+	var y := 0.0
+	if str(note[1]) != "":
+		_ink_text(tf, Rect2(left, Vector2(width, 30 * u)), str(note[1]), int(21 * u), RUBRIC, true)
+		y = 46 * u
+	y += RuneText.draw(self, f, left + Vector2(0, y), str(note[0]), width, int(20 * u), INK, bottom - y)
+	if str(note[2]) != "":
+		y += 12 * u
+		draw_line(left + Vector2(width * 0.2, y), left + Vector2(width * 0.8, y), Color(RUBRIC, 0.5), 1.5 * u)
+		y += 12 * u
+		RuneText.draw(self, f, left + Vector2(0, y), str(note[2]), width, int(16 * u), Color(INK, 0.85), bottom - y)
 
 
 ## Centred text with a soft dark under-stroke, so gold reads on wood and ink stays crisp on parchment.

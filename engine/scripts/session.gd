@@ -26,6 +26,8 @@ var dragon_mood := 128
 var difficulty := 0
 ## Starting class under the heavy rules (Techniques.HEROES).
 var hero := "warrior"
+var weapon := ""  # in hand, and the spell ready, between levels
+var spell := "Force"
 var new_hero := false  # just chosen: its technique is explained once
 
 
@@ -61,18 +63,20 @@ func new_campaign(setting: int = 0, chosen := "") -> void:
 	level_index = 0
 	next_map = ""
 	arrival_tile = Vector2i(-1, -1)
-	health = GameRules.PLAYER_HEALTH + (GameRules.WARRIOR_HEALTH if chosen == "warrior" else 0)
+	health = int(HeroKit.value(chosen, "health", GameRules.PLAYER_HEALTH))
+	weapon = ""
+	spell = str(HeroKit.value(chosen, "spell", "Force"))
 	max_health = health
 	gold = 0
 	potions = 1
 	large_potions = 0
 	kills = 0
-	inventory = GameRules.STARTING_KIT.duplicate()
+	inventory = HeroKit.inventory(chosen)
 	fired = {}
 	ring = ""
 	effects = {}
 	armor_durability = -1
-	progress = [1, 0, 0, 0, 0]
+	progress = HeroKit.progress(chosen)
 	quest_log = []
 	dragon_mood = 128
 
@@ -91,6 +95,8 @@ func store(game) -> void:
 	progress = [game.level, game.xp, game.level_str, game.level_def, game.level_acc]
 	quest_log = game.quest_log.duplicate()
 	dragon_mood = game.dragon_mood
+	weapon = game.weapon
+	spell = game.spell
 
 
 func restore(game) -> void:
@@ -105,6 +111,8 @@ func restore(game) -> void:
 	game.update_armor()
 	game.quest_log = quest_log.duplicate()
 	game.dragon_mood = dragon_mood
+	game.weapon = weapon if weapon in game.weapons_owned() else game.weapons_owned()[0]
+	game.spell = spell
 	game.level = int(progress[0])
 	game.xp = int(progress[1])
 	game.level_str = int(progress[2])
@@ -166,14 +174,15 @@ func _state(game = null) -> Dictionary:
 			"gold": gold, "potions": potions, "large_potions": large_potions, "kills": kills,
 			"inventory": inventory, "fired": fired, "ring": ring, "effects": effects,
 			"armor_durability": armor_durability, "progress": progress,
-			"quest_log": quest_log, "dragon_mood": dragon_mood, "difficulty": difficulty, "hero": hero,
+			"quest_log": quest_log, "dragon_mood": dragon_mood, "difficulty": difficulty, "hero": hero, "weapon": weapon, "spell": spell,
 			"previous_map": previous_map}
 	if game:
 		d.merge({"health": game.health, "max_health": game.max_health, "gold": game.gold, "potions": game.potions,
 				"large_potions": game.large_potions, "inventory": game.inventory, "ring": game.ring,
 				"effects": game.effects.to_dict(), "armor_durability": game.armor_durability,
 				"progress": [game.level, game.xp, game.level_str, game.level_def, game.level_acc],
-				"quest_log": game.quest_log, "dragon_mood": game.dragon_mood}, true)
+				"quest_log": game.quest_log, "dragon_mood": game.dragon_mood, "weapon": game.weapon,
+				"spell": game.spell}, true)
 	return d
 
 
@@ -233,6 +242,8 @@ func load_slot(slot: String) -> bool:
 	dragon_mood = int(data.get("dragon_mood", 128))
 	difficulty = int(data.get("difficulty", 0))
 	hero = str(data.get("hero", "warrior"))
+	weapon = str(data.get("weapon", ""))
+	spell = str(data.get("spell", "Force"))
 	snapshot = data.get("level", {})
 	if snapshot.has("player"):
 		var p: Array = snapshot["player"]

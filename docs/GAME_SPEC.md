@@ -60,6 +60,7 @@ from start to finish, with no blockers) comes before **Part B** (the PC upgrade:
 | Death | Monsters drop gold and items | 🟡 |
 | Heavy combat (ours; pause menu, "Combat", classic kept) | Not in the original: tougher foes show their blow a turn ahead (red tiles); step out, guard or parry; blows and parries fill a posture bar, then a finishing blow | ✅ (`GameRules.HV_*`) |
 | Classes (ours; heavy combat only) | Warrior (charge), Rogue (shadow step), Mage (rune): one technique on V, paid with focus earned by parrying, dodging and finishing; spells hurt posture, Stun interrupts, foes strike each other | ✅ (`techniques.gd`) |
+| Class kits and tutorial (ours) | Own weapon, health, stats and first spell per class (`hero_kit.gd`); two tutorial pages after the intro, F1 reopens them (`guide.gd`); found notes keep their level and coloured rune codes in the tool belt, J | ✅ |
 
 ## 5. Weapons
 

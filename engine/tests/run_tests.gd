@@ -27,12 +27,13 @@ func _initialize() -> void:
 	test_special_weapons()
 	test_heavy_combat()
 	test_techniques()
+	test_kits_and_notes()
 	test_audio_map()
 	test_wall_normals()
 	test_lair()
 	test_m01_doors_and_hints()
 	# A script error aborts a test silently, so also require every check to have run.
-	var expected := 70 + extra_checks + (0 if skipped_levels else 5) + (0 if skipped_levels else 10)
+	var expected := 82 + extra_checks + (0 if skipped_levels else 5) + (0 if skipped_levels else 10)
 	if passed + failures != expected:
 		failures += 1
 		printerr("FAIL: %d of %d checks ran (script error?)" % [passed + failures - 1, expected])
@@ -375,6 +376,7 @@ func test_special_weapons() -> void:
 	check(game.wand_energy == 50 - GameRules.SPIN_COST, "the spin uses the wand's energy")
 
 	reset.call()
+	game.inventory["Sword"] = 1
 	game.weapon = "Dragon's Breath"
 	game.inventory["Gaya's Breath"] = 1
 	foes = [put.call(Vector2i(9, 10), 0), put.call(Vector2i(9, 9), 0), put.call(Vector2i(9, 11), 0)]
@@ -405,12 +407,55 @@ func test_special_weapons() -> void:
 	check(not orc["alive"], "one blow shatters the statue")
 	check(not GameRules.can_petrify(11) and not GameRules.can_petrify(20), "wraiths and bosses do not turn to stone")
 	check(GameRules.fire_damage("Flaming Sword", 10, 7) == 15 and GameRules.fire_damage("Sword", 10, 7) == 10, "flaming sword burns trolls more")
-	check(GayaStore.stock({}, 0).size() == GayaStore.GOODS.size() and GayaStore.stock({"War Bow": 1}, 9).size() \
+	check(GayaStore.stock({}, 0).size() == GayaStore.GOODS.size() + 1 and GayaStore.stock({"War Bow": 1}, 9).size() \
 			== GayaStore.GOODS.size() + GayaStore.ARMOURY.size() - 1, "Gaya sells a weapon once, as the campaign advances")
 	game.free()
 
 
 ## Heavy combat with two players against an orc: one only swings, the other steps aside, parries and finishes.
+func test_kits_and_notes() -> void:
+	for hero in Techniques.HEROES:
+		var kit := HeroKit.inventory(hero)
+		var weapon := str(HeroKit.value(hero, "weapon", ""))
+		check(kit.has(weapon) and not kit.has("Sword") and GameRules.WEAPONS.has(weapon) and kit.has("Wand"), "%s starts with %s" % [hero, weapon])
+	var game = preload("res://scripts/game.gd").new()
+	root.add_child(game)
+	check(game.weapons_owned() == ["Sword"], "never empty-handed")
+	game.inventory = HeroKit.inventory("rogue")
+	check(game.weapons_owned() == ["Short Blade"], "the rogue carries only the short blade")
+	var code := "Red Rune Door \u16a8 \u16a2 \u16a6 \u16a0"
+	game.level_name = "Level 1"
+	game.add_note(code, "Log of Davak")
+	game.add_note(code, "Log of Davak")
+	game.level_name = "Level 2"
+	game.add_note(code)
+	check(game.quest_log.size() == 2 and game.quest_log[0] == [code, "Level 1", "Log of Davak"], "notes keep their level, once each")
+	check(RuneText.code(code) == [3, 1, 2, 0] and RuneText.plain(code) == "Red Rune Door", "a rune code is read in order")
+	game.free()
+	# Every page of the guide fits its parchment, in both languages and for every class.
+	var guide := Guide.new()
+	guide.title_font = load("res://fonts/fell_title.tres")
+	guide.text_font = load("res://fonts/IMFellEnglish-Regular.ttf")
+	var tallest := [0.0, 0.0]
+	var widest := 0.0
+	for hero in Techniques.HEROES:
+		for spanish in [false, true]:
+			guide.pages = GuideText.pages(hero, spanish, true)
+			for i in 2:
+				var column := 250.0 if i == 1 else 0.0
+				tallest[i] = maxf(tallest[i], guide.content_height(i, 1000.0 - 52 - 108 - column, 1.0))
+				for r in guide.pages[i]["rows"]:
+					widest = maxf(widest, guide.caps_width(r[0], 1.0))
+	check(tallest[0] <= 480.0 and tallest[0] > 100.0, "guide page 1 fits (%d)" % tallest[0])
+	check(tallest[1] <= 480.0 and tallest[1] > 100.0, "guide page 2 fits (%d)" % tallest[1])
+	check(widest <= 250.0, "the key caps fit their column (%d)" % widest)
+	guide.free()
+	check(GayaStore.stock({}, 0).any(func(g): return g[0] == "Sword") and not GayaStore.stock({}, 0).any(func(g): return g[0] == "Flaming Sword"),
+			"Gaya sells a plain sword first")
+	var flame: Array = GayaStore.stock({}, 2).filter(func(g): return g[0] == "Flaming Sword")[0]
+	check(int(flame[1]) <= 100, "the flaming sword is within reach of two levels' gold")
+
+
 func test_techniques() -> void:
 	var game = preload("res://scripts/game.gd").new()
 	root.add_child(game)

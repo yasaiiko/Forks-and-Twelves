@@ -26,7 +26,8 @@ var _glow: Sprite2D
 
 ## Art per weapon (gamedata/ui/<name>_<frame>.png) and a tint (Vorpal Sword: blue glow, as the DS shows it).
 const ART := {"Sword": "sword", "Flaming Sword": "flaming_sword", "Vorpal Sword": "sword", "War Hammer": "war_hammer"}
-const TINT := {"Vorpal Sword": Color(0.75, 0.9, 1.35)}
+const SMALL := {"Short Blade": 0.74}  # size next to the weapon whose picture it borrows
+const TINT := {"Worn Hammer": Color(0.78, 0.72, 0.66), "Vorpal Sword": Color(0.75, 0.9, 1.35)}
 ## Size and place at rest, in view heights: the hilt low near the centre, blade up to the right (DS top screen).
 const HEIGHT := 0.56
 const REST := Vector2(0.06, 0.0)  # x from the centre (to the right), y up from the bottom
@@ -101,13 +102,16 @@ func set_weapon(name: String) -> void:
 		return
 	weapon = name
 	_arm = []
-	var painted: Texture2D = _load("arm_%s_0" % ARMS[name][0]) if ARMS.has(name) else null
+	var look := HeroKit.look(name)
+	var painted: Texture2D = _load("arm_%s_0" % ARMS[look][0]) if ARMS.has(look) else null
 	if painted:
-		_arm = ARMS[name]
+		_arm = ARMS[look]
 		_frames = [painted]
 		_swing_frame = null
 		return
-	var all := _load_frames(ART.get(name, "sword"))
+	var all := _load_frames("wand" if look == "Wand" else str(ART.get(look, "sword")))
+	if look == "Wand" and all.size() > 2:
+		all = [all[0], all[1]]  # the hand with the wand, then the spell leaving it
 	if all.is_empty():
 		all = _load_frames("sword")
 	_swing_frame = all[-1] if all.size() > 1 else null
@@ -240,7 +244,7 @@ func _process(delta: float) -> void:
 	_sprite.texture = tex
 	_sprite.modulate = Color.WHITE if _casting else TINT.get(weapon, Color.WHITE)
 	var view := get_viewport().get_visible_rect().size
-	var s: float = view.y * HEIGHT / float(tex.get_height())
+	var s: float = view.y * HEIGHT * (1.0 if _casting else float(SMALL.get(weapon, 1.0))) / float(tex.get_height())
 	_sprite.scale = Vector2(s, s)
 	# Pivot at the hilt (low, left in the art) so the guard turns about the hand.
 	_sprite.offset = -Vector2(tex.get_width() * 0.2, tex.get_height() * 0.95)
@@ -264,7 +268,7 @@ func _process(delta: float) -> void:
 		_sprite.scale = Vector2(s, s)
 		_sprite.offset = -Vector2(tex.get_width() * anchor.x, tex.get_height() * anchor.y)
 		_sprite.rotation = float(_arm[4]) + _rot
-		_sprite.modulate = Color.WHITE
+		_sprite.modulate = TINT.get(weapon, Color.WHITE)
 		x = view.x * 0.5 + (at.x + _offset.x - _sway.x) * view.y
 		y = view.y * (1.0 + at.y) - (_offset.y + _sway.y - bob) * view.y + drop * view.y * 0.9
 	_sprite.position = Vector2(x, y)

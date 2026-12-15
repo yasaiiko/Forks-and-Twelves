@@ -27,6 +27,7 @@ var _sub: Label
 var _hurt: ColorRect
 var _dialog: PanelContainer
 var _rune_lock: RuneLock
+var _guide: Guide
 var _belt: ToolBelt
 var _store: GayaStore
 var _effects_label: Label
@@ -171,10 +172,14 @@ func _ready() -> void:
 	_store.text_font = dialog_font
 	_root.add_child(_store)
 
+	_guide = Guide.new()
+	_guide.title_font = title_font
+	_guide.text_font = text_font
 	_belt = ToolBelt.new()
 	_belt.title_font = title_font
 	_belt.text_font = text_font
 	_root.add_child(_belt)
+	_root.add_child(_guide)
 
 	# Active effects, right side (the original lists them at the right of the top screen).
 	_effects_label = _label("", text_font, 17)
@@ -536,7 +541,7 @@ func party_speaking() -> bool:
 
 
 func dialog_open() -> bool:
-	return _dialog.visible or _rune_lock.visible or _belt.visible or _store.visible or _script_waits > 0
+	return _dialog.visible or _rune_lock.visible or _guide.visible or _belt.visible or _store.visible or _script_waits > 0
 
 
 ## Paused script blocks (script_vm.gd): run `then` once every queued line has been read.
@@ -560,6 +565,22 @@ func open_store(game) -> void:
 	while _dialog.visible:
 		await get_tree().process_frame
 	_store.open(game)
+
+
+## The tutorial pages: after the intro, and with F1.
+func show_guide(game) -> void:
+	_guide.board = _belt._style("wood_frame", Vector4(44, 44, 44, 44), 0, true)
+	_guide.paper = _belt._style("parchment", Vector4(48, 48, 48, 48), 0, true)
+	_guide.sound = func(role: String): if game.audio: game.audio.play(role)
+	_guide.open(GuideText.pages(game.techniques.hero, UiText.language == "Spanish", game.heavy_combat))
+
+
+## J: the belt open at the scrolls.
+func toggle_scrolls(game) -> void:
+	var was := _belt.visible
+	toggle_tool_belt(game)
+	if not was:
+		_belt.show_scrolls()
 
 
 ## Tool belt (I / Tab): items by tab; using one goes through game.use_item.

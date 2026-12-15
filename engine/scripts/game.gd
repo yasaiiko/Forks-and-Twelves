@@ -40,6 +40,8 @@ var hazards := {}
 var portals := {}  # Fire Portal cells
 ## Quest Log entries (EV_NOTE), oldest first.
 var quest_log: Array = []
+var level_name := ""  # shown beside the notes found here
+signal cinematic_ended
 ## Gaya the dragon's mood, 0-255 (EV_SETDRAGONMOOD; 128 at the start).
 var dragon_mood := 128
 var ring := ""  # the one ring worn ("" = none), as the original's Rings menu
@@ -84,7 +86,16 @@ var _marks: Array = []
 
 func setup(level_grid: Grid, p: GridPlayer, entities: Array, seed_value: int = 1) -> void:
 	if inventory.is_empty():
-		inventory = GameRules.STARTING_KIT.duplicate()  # direct --map runs start with the kit too
+		# Direct --map runs start with the kit too.
+		inventory = HeroKit.inventory(techniques.hero)
+		var stats := HeroKit.progress(techniques.hero)
+		level_str = stats[2]
+		level_def = stats[3]
+		level_acc = stats[4]
+		max_health = int(HeroKit.value(techniques.hero, "health", GameRules.PLAYER_HEALTH))
+		health = max_health
+		spell = str(HeroKit.value(techniques.hero, "spell", spell))
+		weapon = weapons_owned()[0]
 		potions = max(potions, 1)
 	update_armor()
 	grid = level_grid
@@ -160,11 +171,11 @@ func is_occupied(cell: Vector2i) -> bool:
 
 # --- player actions -----------------------------------------------------------
 func weapons_owned() -> Array:
-	var out := ["Sword"]
+	var out := []
 	for w in GameRules.WEAPONS:
-		if w != "Sword" and inventory.has(w):
+		if inventory.has(w):
 			out.append(w)
-	return out
+	return out if not out.is_empty() else ["Sword"]
 
 
 func cycle_spell() -> void:
@@ -207,7 +218,7 @@ func cast_spell() -> void:
 		if k > 0:
 			dmg = dmg / 2
 		if heavy_combat:
-			dmg = int(dmg * GameRules.HV_SPELL)
+			dmg = int(dmg * GameRules.HV_SPELL * float(HeroKit.value(techniques.hero, "magic", 1.0)))
 			if spell == "Stun":
 				mm["winding"] = false  # cuts short the blow that was coming
 			_hit_posture(mm, float(GameRules.HV_SPELL_POSTURE[spell]) * (GameRules.HV_POSTURE_HEAVY if mm["heavy"] else 1.0))
@@ -309,13 +320,14 @@ func player_attack() -> void:
 		return
 	if weapon == "War Hammer" and _spin_attack():
 		return
-	if ranged:
+	if ranged and not (weapon == "Ellon's Spark" and (breakables.has(ahead) or remains.has(ahead) or boulders.has(ahead)) and not is_occupied(ahead)):
 		var ammo: String = w[3]
-		if inventory.get(ammo, 0) <= 0:
+		if ammo != "" and inventory.get(ammo, 0) <= 0:
 			_out_of_ammo(ammo)
 			return
 		var t := _target_in_line(int(w[2]))
-		inventory[ammo] = inventory[ammo] - 1
+		if ammo != "":
+			inventory[ammo] = inventory[ammo] - 1
 		if t.x < 0:
 			_wsfx("fire")
 			player.swing()
@@ -516,9 +528,17 @@ func _refresh_marks() -> void:
 				_marks.append(mark)
 
 
+## The weapon to fall back on: the first carried that needs no ammunition.
+func _trusty() -> String:
+	for w in weapons_owned():
+		if GameRules.WEAPONS[w][3] == "" and int(GameRules.WEAPONS[w][1]) > 0:
+			return w
+	return "Sword"
+
+
 func _out_of_ammo(ammo: String) -> void:
 	_say(UiText.msg("no_ammo", [UiText.item(ammo)]))
-	_wield("Sword")
+	_wield(_trusty())
 
 
 func _wield(item: String) -> void:
@@ -601,7 +621,7 @@ func _special_attack(w: Array) -> void:
 						var dmg := rng.randi_range(int(w[0]), int(w[1]))
 						_hurt(monsters[c], GameRules.fire_damage(used, dmg, int(monsters[c].get("family", -1))), SPELL_COLORS["Fire"])
 	if not weapon in weapons_owned():
-		_wield("Sword")  # the last egg
+		_wield(_trusty())  # the last egg
 	_end_player_turn()
 
 
@@ -679,7 +699,8 @@ func _strike(m: Dictionary) -> void:
 	var acc_bonus: int = (GameRules.RING_ACCURACY if ring == "Ring of Accuracy" else 0) + effects.accuracy() + level_acc
 	if heavy_combat:
 		acc_bonus += 100 if int(m.get("broken", 0)) > 0 or ambushed else GameRules.HV_ACCURACY
-	var r := GameRules.weapon_damage(rng, weapon, acc_bonus)
+	var r := GameRules.weapon_damage(rng, weapon, acc_bonus,
+			int(HeroKit.value(techniques.hero, "crit", 0)))
 	if ring == "Ring of Strength" and r["hit"]:
 		r["damage"] = int(round(r["damage"] * GameRules.RING_STRENGTH))
 	if r["hit"] and effects.strength() + level_str != 0:
@@ -954,10 +975,13 @@ func buy(item: String, amount: int) -> void:
 
 
 ## EV_NOTE: a new Quest Log entry (shown once, kept for the Quest Log in the tool belt).
-func add_note(text: String) -> void:
-	if text in quest_log:
-		return
-	quest_log.append(text)
+## Each entry keeps where it was found and the words just read there (the scroll itself): [note, place, words].
+func add_note(text: String, words := "") -> void:
+	var place: String = level_name
+	for e in quest_log:
+		if e is Array and e[0] == text and e[1] == place or e is String and e == text:
+			return
+	quest_log.append([text, place, words if words != text else ""])
 	_say(UiText.code(200, "An entry has been added to the Quest Log.").get_slice("\n", 0))
 
 
@@ -1654,7 +1678,7 @@ func _end_player_turn() -> void:
 	if not _cast_this_turn:
 		wand_energy = min(GameRules.WAND_MAX, wand_energy + GameRules.WAND_REGEN)
 	_cast_this_turn = false
-	max_health = int((GameRules.PLAYER_HEALTH + (GameRules.WARRIOR_HEALTH if techniques.hero == "warrior" else 0) + (level - 1) * GameRules.LEVEL_UP_HEALTH)
+	max_health = int((int(HeroKit.value(techniques.hero, "health", GameRules.PLAYER_HEALTH)) + (level - 1) * GameRules.LEVEL_UP_HEALTH)
 			* (GameRules.RING_FORTITUDE if ring == "Ring of Fortitude" else 1.0))
 	if ring == "Ring of Regeneration" and not dead:
 		health = min(max_health, health + GameRules.RING_REGEN)
@@ -2134,7 +2158,7 @@ func _sfx(role: String, at = null) -> void:
 ## Original weapon sounds (miss, hit, hit_tough, hit_solid, fire) for the weapon in hand.
 func _wsfx(kind: String, at = null) -> void:
 	if audio:
-		audio.play_weapon(weapon, kind, at)
+		audio.play_weapon(HeroKit.look(weapon), kind, at)
 
 
 ## Monster voice from its family's sound set (idle, alert, attack, pain, death), positioned at the monster.

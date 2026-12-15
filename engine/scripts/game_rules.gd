@@ -91,7 +91,7 @@ const HV_HEALTH := 3.4
 const HV_DAMAGE := 1.45
 const HV_ACCURACY := 12  # added to the player's: whiffs feel bad when a blow costs this much
 const HV_DODGE_STAMINA := 15
-const HV_POSTURE := {"Sword": 22, "Flaming Sword": 22, "Vorpal Sword": 20, "War Hammer": 45, "Crossbow": 12,
+const HV_POSTURE := {"Worn Hammer": 34, "Short Blade": 16, "Ellon's Spark": 12, "Sword": 22, "Flaming Sword": 22, "Vorpal Sword": 20, "War Hammer": 45, "Crossbow": 12,
 		"Heavy Crossbow": 25, "War Bow": 20, "Phoenix Eggs": 40, "Dragon's Breath": 18}
 const HV_POSTURE_HEAVY := 0.55  # trolls, gargoyles, lava dwellers and bosses lose this share of it
 const HV_PARRY := 45
@@ -104,7 +104,6 @@ const HV_SPELL := 2.0  # foes have more health: the wand keeps up
 const HV_SPELL_POSTURE := {"Force": 45, "Fire": 25, "Lightning": 20, "Stun": 15}
 const HV_FRIENDLY := 1.5  # a blow that lands on another foe, times its damage
 ## Starting classes (techniques.gd): what each one has besides its technique.
-const WARRIOR_HEALTH := 20
 const MAGE_SPELL_COST := 20
 
 
@@ -187,6 +186,9 @@ static func outgoing_damage(base: int, stamina: int, monster_awake: bool) -> int
 ## Weapons the player can carry: name -> [min damage, max damage, range in tiles, ammo item or ""].
 ## Base values provisional; the sword matches SWORD_DAMAGE.
 const WEAPONS := {
+	"Worn Hammer": [10, 17, 1, ""],  # class starters (hero_kit.gd)
+	"Short Blade": [7, 11, 1, ""],
+	"Ellon's Spark": [7, 12, 4, ""],
 	"Sword": [8, 14, 1, ""],
 	"Flaming Sword": [12, 19, 1, ""],
 	"Vorpal Sword": [15, 24, 1, ""],
@@ -246,12 +248,12 @@ const RING_REGEN := 2
 const RING_FORTITUDE := 1.5
 
 
-static func weapon_damage(rng: RandomNumberGenerator, weapon: String, accuracy_bonus: int) -> Dictionary:
+static func weapon_damage(rng: RandomNumberGenerator, weapon: String, accuracy_bonus: int, crit_bonus := 0) -> Dictionary:
 	var w: Array = WEAPONS.get(weapon, WEAPONS["Sword"])
 	if rng.randi_range(1, 100) > PLAYER_ACCURACY + accuracy_bonus:
 		return {"hit": false, "crit": false, "damage": 0}
 	var dmg := rng.randi_range(int(w[0]), int(w[1]))
-	var crit := rng.randi_range(1, 100) <= CRIT_CHANCE
+	var crit := rng.randi_range(1, 100) <= CRIT_CHANCE + crit_bonus
 	return {"hit": true, "crit": crit, "damage": dmg * (2 if crit else 1)}
 
 

@@ -8,6 +8,7 @@ extends RefCounted
 const LEVELS := {0: "map_m01", 1: "map_m02", 2: "map_m03", 3: "map_hub", 4: "map_hub", 5: "map_m04",
 		6: "map_m05", 7: "map_forge", 8: "map_m06", 9: "map_m07", 10: "map_m08", 11: "map_lava", 12: "map_bug"}
 
+var _last_words := ""  # the line read last: a note that follows it keeps it
 var events := {}  # Vector2i -> Array of event dicts
 var commands: Array = []
 var strings: Array = []
@@ -406,11 +407,13 @@ func _run(c: Dictionary) -> bool:
 				else:
 					game.hud.show_dialog("", t, 3)
 			if c["name"] == "EV_NOTE" and t != "" and game.has_method("add_note"):
-				game.add_note(t)
+				game.add_note(t, _last_words)
 		"EV_DIALOG":
 			var t := text(int(a[2]))
 			if debug:
 				print("  dialog ", a.slice(0, 4), " -> ", t.left(40))
+			if t != "":
+				_last_words = t
 			if t != "" and game.hud:
 				# Style (args[0]): 1 your party (you, Ellon), 2 tutorial, 3 note / journal, 6 another character,
 				# 4 silent. The DS picks the box and the sound from it (dialog routine at ARM9 0x0201ABE4).
@@ -509,7 +512,10 @@ func _run(c: Dictionary) -> bool:
 			var v := int(a[0]) | (int(a[1]) << 8) | (int(a[2]) << 16) | (int(a[3]) << 24)
 			if game.has_method("move_entity"):
 				game.move_entity((v >> 7) & 0x3ff, Vector2i((v >> 22) & 31, (v >> 17) & 31), float(v & 0x7f) / 10.0)
-		"EV_WAIT", "EV_CAMERAKEY", "EV_CAMERATIME", "EV_STARTCINEMATIC", "EV_ENDCINEMATIC":
+		"EV_ENDCINEMATIC":
+			if game.has_signal("cinematic_ended"):
+				game.cinematic_ended.emit()
+		"EV_WAIT", "EV_CAMERAKEY", "EV_CAMERATIME", "EV_STARTCINEMATIC":
 			pass  # EV_WAIT pauses the block (_run_block); the camera keys are not staged yet
 		_:
 			unknown[c["name"]] = unknown.get(c["name"], 0) + 1

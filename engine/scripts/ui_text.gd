@@ -60,6 +60,11 @@ const MESSAGES := {
 	"rune_set": ["The rune is set.", "La runa está lista."],
 	"rune_burst": ["The rune bursts!", "¡La runa estalla!"],
 	"friendly": ["%s strikes %s!", "¡%s golpea a %s!"],
+	"hero_sheet": ["%s  ·  Health %d  ·  Strength %+d  ·  Defense %+d  ·  Accuracy %+d",
+			"%s  ·  Vida %d  ·  Fuerza %+d  ·  Defensa %+d  ·  Puntería %+d"],
+	"guide_next": ["Click or Enter: next", "Clic o Intro: siguiente"],
+	"guide_close": ["Click or Enter: to the dungeon", "Clic o Intro: a la mazmorra"],
+	"tab_scrolls": ["Scrolls", "Pergaminos"],
 	"finisher": ["FINISHING BLOW!", "¡GOLPE DE GRACIA!"],
 	"whiff": ["%s strikes the empty floor.", "%s golpea el suelo vacío."],
 	"opt_mouse": ["Mouse: %d%%", "Ratón: %d%%"],
@@ -67,8 +72,8 @@ const MESSAGES := {
 	"menu_subtitle": ["An Orcs & Elves remaster", "Una remasterización de Orcs & Elves"],
 	"menu_hint": ["Arrows / D-pad: choose  ·  Enter / A: accept  ·  Esc / B: back",
 			"Flechas / cruceta: elegir  ·  Intro / A: aceptar  ·  Esc / B: volver"],
-	"menu_help": ["[b]Moving[/b]\nW S / arrows: step forward and back  ·  Q E / arrows: turn  ·  A D: sidestep  ·  mouse: look\n\n[b]Fighting[/b]\nClick, Space or F: attack  ·  right click, C or Shift: raise your guard (it holds until you act)\nV: class technique  ·  G: cast with Ellon  ·  T: next spell  ·  R or 1-4: weapons  ·  Z: wait a turn\nHeavy foes wind up before they strike: block then to parry.\n\n[b]Items[/b]\nI or Tab: tool belt  ·  H: health potion  ·  M: map  ·  P or Esc: pause  ·  F5 / F9: quick save / load\n\n[b]Gamepad[/b]\nA / RT attack  ·  X block  ·  B wait  ·  Y spell  ·  LT potion  ·  LB RB sidestep  ·  Start pause",
-			"[b]Moverse[/b]\nW S / flechas: avanzar y retroceder  ·  Q E / flechas: girar  ·  A D: paso lateral  ·  ratón: mirar\n\n[b]Combate[/b]\nClic, Espacio o F: atacar  ·  clic derecho, C o Mayús: guardia (se mantiene hasta que actúes)\nV: técnica de clase  ·  G: hechizo con Ellon  ·  T: siguiente hechizo  ·  R o 1-4: armas  ·  Z: esperar un turno\nLos enemigos pesados cargan el golpe: bloquea entonces para desviarlo.\n\n[b]Objetos[/b]\nI o Tab: cinturón  ·  H: poción de vida  ·  M: mapa  ·  P o Esc: pausa  ·  F5 / F9: guardado / carga rápida\n\n[b]Mando[/b]\nA / RT atacar  ·  X bloquear  ·  B esperar  ·  Y hechizo  ·  LT poción  ·  LB RB paso lateral  ·  Start pausa"],
+	"menu_help": ["[b]Moving[/b]\nW S / arrows: step forward and back  ·  Q E / arrows: turn  ·  A D: sidestep  ·  mouse: look\n\n[b]Fighting[/b]\nClick, Space or F: attack  ·  right click, C or Shift: raise your guard (it holds until you act)\nV: class technique  ·  G: cast with Ellon  ·  T: next spell  ·  R or 1-4: weapons  ·  Z: wait a turn\nHeavy foes wind up before they strike: block then to parry.\n\n[b]Items[/b]\nI or Tab: tool belt  ·  H: health potion  ·  J: scrolls and rune codes  ·  M: map  ·  F1: tutorial  ·  P or Esc: pause  ·  F5 / F9: quick save / load\n\n[b]Gamepad[/b]\nA / RT attack  ·  X block  ·  B wait  ·  Y spell  ·  LT potion  ·  LB RB sidestep  ·  Start pause",
+			"[b]Moverse[/b]\nW S / flechas: avanzar y retroceder  ·  Q E / flechas: girar  ·  A D: paso lateral  ·  ratón: mirar\n\n[b]Combate[/b]\nClic, Espacio o F: atacar  ·  clic derecho, C o Mayús: guardia (se mantiene hasta que actúes)\nV: técnica de clase  ·  G: hechizo con Ellon  ·  T: siguiente hechizo  ·  R o 1-4: armas  ·  Z: esperar un turno\nLos enemigos pesados cargan el golpe: bloquea entonces para desviarlo.\n\n[b]Objetos[/b]\nI o Tab: cinturón  ·  H: poción de vida  ·  J: pergaminos y códigos de runas  ·  M: mapa  ·  F1: tutorial  ·  P o Esc: pausa  ·  F5 / F9: guardado / carga rápida\n\n[b]Mando[/b]\nA / RT atacar  ·  X bloquear  ·  B esperar  ·  Y hechizo  ·  LT poción  ·  LB RB paso lateral  ·  Start pausa"],
 	"menu_about": ["Forks and Twelves is a free, fan-made engine that plays [i]Orcs & Elves[/i] (Nintendo DS, 2007) on PC, remastered: higher resolution, new lighting, cleaned-up sound.\n\nIt reads your own copy of the game: no original art, sound or text is included.\n\n[b]Orcs & Elves[/b]\nby id Software and Fountainhead Entertainment, published by EA Mobile. All rights to the original game belong to their owners.\n\n[b]This remaster[/b]\nGPL-3.0, github.com/yasaiiko/Forks-and-Twelves",
 			"Forks and Twelves es un motor libre, hecho por aficionados, que ejecuta [i]Orcs & Elves[/i] (Nintendo DS, 2007) en PC, remasterizado: más resolución, nueva iluminación, sonido limpio.\n\nLee tu propia copia del juego: no incluye arte, sonido ni texto originales.\n\n[b]Orcs & Elves[/b]\nde id Software y Fountainhead Entertainment, publicado por EA Mobile. Todos los derechos del juego original pertenecen a sus dueños.\n\n[b]Esta remasterización[/b]\nGPL-3.0, github.com/yasaiiko/Forks-and-Twelves"],
 	"no_target": ["Ellon has no target.", "Ellon no tiene objetivo."],
@@ -181,7 +186,17 @@ static func t(key: String, fallback: String = "") -> String:
 
 
 ## Item / monster names: the same entry of EntityStrings in the chosen language.
+## Things the original does not have: name -> [Spanish name, description, its Spanish].
+const OWN_ITEMS := {
+	"Worn Hammer": ["Martillo gastado", "Heavy and blunt. Few guards last long against it.", "Pesado y romo. Pocas guardias le aguantan mucho."],
+	"Short Blade": ["Hoja corta", "Light and quick: finds the gap in the armor more often.", "Ligera y rápida: encuentra más a menudo el hueco de la armadura."],
+	"Ellon's Spark": ["Chispa de Ellon", "A spark from the wand, up to 4 tiles away. It never runs out.", "Una chispa de la varita, hasta 4 casillas. No se agota nunca."],
+}
+
+
 static func item(english_name: String) -> String:
+	if OWN_ITEMS.has(english_name):
+		return OWN_ITEMS[english_name][0] if language == "Spanish" else english_name
 	if language == "English" or _tables.is_empty():
 		return english_name
 	var table: Dictionary = _tables.get("EntityStrings", {})
@@ -192,6 +207,8 @@ static func item(english_name: String) -> String:
 
 ## Item description: in EntityStrings the description follows the item's name (e.g. "Health Potion", "Restores...").
 static func item_desc(english_name: String) -> String:
+	if OWN_ITEMS.has(english_name):
+		return OWN_ITEMS[english_name][2 if language == "Spanish" else 1]
 	if _tables.is_empty():
 		return ""
 	var table: Dictionary = _tables.get("EntityStrings", {})
