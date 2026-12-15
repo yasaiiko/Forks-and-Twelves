@@ -2,7 +2,7 @@
 
 The repaints are art made for this project (gamedata/tex_painted/<mat name>.jpg|png, e.g. mat_257_0.jpg, made with
 Gemini from the original 64 x 64 texture and keeping its layout, so the level's UVs still fit). For every level
-that has that material, this writes <mat>_hd.png (x4 the original size) and the remaster's normal, height,
+that has that material, this writes <mat>_hd.png (x16 the original size, the repaint at full resolution) and the remaster's normal, height,
 roughness and AO maps, as tools/remaster.py does for the AI upscale.
 
 Usage: python tools/tex_paint.py [gamedata/tex_painted] [gamedata/levels]
@@ -18,7 +18,7 @@ from PIL import Image
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import remaster  # noqa: E402
 
-SCALE = 4
+SCALE = 16  # keep the repaint at its full resolution (Gemini returns 1024 px for a 64 px texture)
 
 
 def wrap_edges(im: Image.Image, band: int = 6) -> Image.Image:

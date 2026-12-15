@@ -399,7 +399,7 @@ func _setup_environment() -> void:
 		env.glow_hdr_threshold = 0.9
 		env.adjustment_enabled = true
 		env.adjustment_saturation = 1.05
-		env.adjustment_contrast = 1.1
+		env.adjustment_contrast = 1.18
 		env.fog_depth_begin = 5.0
 		env.fog_depth_end = 16.0
 		env.fog_light_color = Color(0.03, 0.025, 0.02)
@@ -408,11 +408,11 @@ func _setup_environment() -> void:
 		if quality >= 2 and not options.has("no-vfog"):
 			# Volumetric fog catches the torch light: visible halos and light shafts in the dust.
 			env.volumetric_fog_enabled = true
-			env.volumetric_fog_density = 0.035
+			env.volumetric_fog_density = 0.016  # thin: halos round the torches without greying the walls
 			env.volumetric_fog_albedo = Color(0.85, 0.8, 0.72)
 			env.volumetric_fog_length = 10.0
 			env.volumetric_fog_detail_spread = 2.0
-			env.volumetric_fog_ambient_inject = 0.15
+			env.volumetric_fog_ambient_inject = 0.04
 		if quality >= 3:
 			env.sdfgi_enabled = true
 			env.sdfgi_use_occlusion = true
