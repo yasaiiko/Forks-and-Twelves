@@ -138,7 +138,41 @@ func grid() -> Grid:
 		var rc: PackedStringArray = str(key).split(",")
 		var o: Array = data["stand"][key]
 		g.stand[Vector2i(int(rc[0]), int(rc[1]))] = Vector2(float(o[0]), float(o[1])) / 64.0
+	# Iron gates and stake fences close the tile edge they stand on (you talk through the bars, you don't pass).
+	for t in fences():
+		var e := fence_edge(t)
+		var a: Vector2i = e[0]
+		var b: Vector2i = e[1]
+		var d: int = e[2]
+		for pair in [[a, d], [b, (d + 2) % 4]]:
+			var c: Vector2i = pair[0]
+			if c.x >= 0 and c.y >= 0 and c.x < g.size and c.y < g.size:
+				g.move_block[c.x * g.size + c.y] |= 1 << int(pair[1])
 	return g
+
+
+## Gates, grilles and fences: panel things with no kind, standing on a tile edge (flags 0x20: the panel runs
+## north-south along x; 0xA0: east-west along y), one tile long, centred on (x, y). Panel 168 is the iron gate of
+## level 1, 166 a golden fence, 169 a row of stakes.
+func fences() -> Array:
+	var out: Array = []
+	for t in data.get("things", []):
+		if t.has("panel") and not t.has("z") and str(t.get("kind", "")) == "" and int(t.get("flags", 0)) & 0x20:
+			out.append(t)
+	return out
+
+
+## The two tiles a fence separates and the direction from the first to the second (0 N 1 E 2 S 3 W).
+static func fence_edge(t: Dictionary) -> Array:
+	var x := float(t["x"])
+	var y := float(t["y"])
+	if int(t.get("flags", 0)) & 0x80:  # east-west, on the line y
+		var col := int(x / 64.0)
+		var row := int(round(y / 64.0))
+		return [Vector2i(row - 1, col), Vector2i(row, col), 2]
+	var row2 := int(y / 64.0)
+	var col2 := int(round(x / 64.0))
+	return [Vector2i(row2, col2 - 1), Vector2i(row2, col2), 1]
 
 
 ## Spawn tile and facing from the level header, or null when the level has none.
@@ -398,8 +432,44 @@ func _panel_hd(dir: String, png: String) -> Image:
 	return img
 
 
+## Draws the gates and fences (see fences()): a see-through quad on the tile edge, its own art from the ROM.
+func _build_fences(layer: Node3D, dir: String, scale: float, g: Grid) -> void:
+	var mats := {}
+	for t in fences():
+		var png := str(t["panel"])
+		if not mats.has(png):
+			var img := Image.load_from_file(dir.path_join(png))
+			if img == null:
+				continue
+			var hd := _panel_hd(dir, png)
+			if hd:
+				img = hd
+			else:
+				img.generate_mipmaps()
+			var m := StandardMaterial3D.new()
+			m.albedo_texture = ImageTexture.create_from_image(img)
+			m.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA_SCISSOR
+			m.alpha_scissor_threshold = 0.5
+			m.cull_mode = BaseMaterial3D.CULL_DISABLED
+			m.texture_filter = BaseMaterial3D.TEXTURE_FILTER_NEAREST_WITH_MIPMAPS if not remaster \
+					else BaseMaterial3D.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS
+			m.shading_mode = BaseMaterial3D.SHADING_MODE_PER_PIXEL if remaster else BaseMaterial3D.SHADING_MODE_UNSHADED
+			mats[png] = m
+		var quad := QuadMesh.new()
+		quad.size = Vector2(64.0 * scale, 64.0 * scale)
+		var mi := MeshInstance3D.new()
+		mi.mesh = quad
+		mi.material_override = mats[png]
+		var cell := Vector2i(int(float(t["y"]) / 64.0), int(float(t["x"]) / 64.0))
+		mi.position = Vector3(float(t["x"]) * scale, g.floor_at(cell) + 32.0 * scale, float(t["y"]) * scale)
+		# QuadMesh spans X facing Z: east-west as is, north-south turned a quarter.
+		mi.rotation.y = 0.0 if int(t.get("flags", 0)) & 0x80 else PI / 2.0
+		layer.add_child(mi)
+
+
 func _build_panels(layer: Node3D, dir: String, scale: float) -> void:
 	var g := grid()
+	_build_fences(layer, dir, scale, g)
 	# Remains on the floor (bones, "Skeleton"): a plain texture the original draws as a flat sprite lying there.
 	for rec in entities:
 		var t: Dictionary = rec["thing"]
