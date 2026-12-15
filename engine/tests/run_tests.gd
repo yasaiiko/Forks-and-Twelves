@@ -5,6 +5,7 @@ extends SceneTree
 var failures := 0
 var passed := 0
 var skipped_levels := false
+var extra_checks := 0  # tests that need optional files
 
 
 func _initialize() -> void:
@@ -24,9 +25,10 @@ func _initialize() -> void:
 	test_xp_curve()
 	test_audio_map()
 	test_wall_normals()
+	test_lair()
 	test_m01_doors_and_hints()
 	# A script error aborts a test silently, so also require every check to have run.
-	var expected := 44 + (0 if skipped_levels else 5) + (0 if skipped_levels else 10)
+	var expected := 44 + extra_checks + (0 if skipped_levels else 5) + (0 if skipped_levels else 10)
 	if passed + failures != expected:
 		failures += 1
 		printerr("FAIL: %d of %d checks ran (script error?)" % [passed + failures - 1, expected])
@@ -347,6 +349,35 @@ func test_audio_map() -> void:
 	check(absf(a.record_db(90) + 12.04) < 0.1 and a.record_db(5) == 0.0, "header volume 32 is -12 dB")
 	check(a.table["music"]["map_m02"] == a.table["music"]["map_m01"], "level 2 keeps level 1's calm music")
 	a.free()
+
+
+## The Dragon's Lair rebuilt round the 3D Gaya: her tiles are closed, everything else and its treasure within reach.
+func test_lair() -> void:
+	var levels := ProjectSettings.globalize_path("res://").path_join("../gamedata/levels").simplify_path()
+	if skipped_levels or not Lair.available(levels.path_join(Lair.MAP)):
+		print("SKIP lair test: no gamedata/models/gaya.bin")
+		return
+	var loader := LevelLoader.new()
+	loader.data = JSON.parse_string(FileAccess.get_file_as_string(levels.path_join("map_hub/level.json")))
+	loader.lair = true
+	var g := loader.grid()
+	var seen := {Vector2i(12, 7): true}
+	var todo := [Vector2i(12, 7)]
+	while not todo.is_empty():
+		var c: Vector2i = todo.pop_back()
+		for d in 4:
+			var n: Vector2i = c + Grid.DIRS[d]
+			if not seen.has(n) and g.can_step(c, d):
+				seen[n] = true
+				todo.append(n)
+	var bad := Lair.GAYA_TILES.filter(func(c: Vector2i) -> bool: return seen.has(c))
+	for t in loader.data["things"]:
+		var at := Vector2i(int(t["y"]) / 64, int(t["x"]) / 64)
+		var near: bool = seen.has(at) or Grid.DIRS.any(func(d: Vector2i) -> bool: return seen.has(at + d))
+		if Lair.on_hoard(at) and (not seen.has(at) if t.get("kind") == "item" else t.get("kind") == "breakable" and not near):
+			bad.append([t["name"], at])
+	extra_checks += 1
+	check(bad.is_empty(), "the lair can be walked and looted %s" % [bad])
 
 
 ## Walls that meet others facing the opposite way keep their own normal (they went black when averaged).

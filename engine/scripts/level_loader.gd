@@ -36,6 +36,7 @@ var remaster := true
 var quality := 2
 var lights: Array[OmniLight3D] = []
 var _niches := {}
+var lair := false  # the Dragon's Lair with its 3D Gaya (lair.gd)
 var data: Dictionary = {}
 var triangle_count := 0
 var error := ""
@@ -52,6 +53,9 @@ func load_level(levels_dir: String, map_name: String) -> Node3D:
 		error = "Invalid level.json in %s" % dir
 		return null
 	data = parsed
+	lair = remaster and map_name == Lair.MAP and Lair.available(dir)
+	if lair:
+		Lair.reshape(data)
 
 	var root := Node3D.new()
 	root.name = map_name
@@ -74,6 +78,8 @@ func load_level(levels_dir: String, map_name: String) -> Node3D:
 	root.add_child(mi)
 	root.add_child(_build_things(dir, scale))
 	_soften_clusters()
+	if lair:
+		Lair.tune(lights)
 	root.add_child(_build_doors(dir, scale))
 	return root
 
@@ -111,6 +117,8 @@ func _build_doors(dir: String, scale: float) -> Node3D:
 		doors[cell] = mi
 	# Static walls drawn from BSP lines (tools/export_level.py line_walls): one tile high, both faces.
 	for w in data.get("line_walls", []):
+		if lair and Lair.hides_wall((float(w["x1"]) + float(w["x2"])) / 128.0, (float(w["y1"]) + float(w["y2"])) / 128.0):
+			continue
 		var png: String = w["texture"]
 		# The same shader as a mesh material has the remastered HD texture and its relief maps: use that one.
 		var mesh_png := "mat_%s_0.png" % png.get_basename().get_slice("_", 2)
@@ -151,6 +159,8 @@ func grid() -> Grid:
 			var c: Vector2i = pair[0]
 			if c.x >= 0 and c.y >= 0 and c.x < g.size and c.y < g.size:
 				g.move_block[c.x * g.size + c.y] |= 1 << int(pair[1])
+	if lair:
+		Lair.shape_grid(g)
 	return g
 
 
@@ -322,6 +332,8 @@ func _build_things(dir: String, scale: float) -> Node3D:
 		# on the floor or on a pile, never a tile up in the air. Hung and wall-mounted decorations keep z as a lift.
 		if t.has("z") and str(t.get("kind", "")) in ["item", "breakable"]:
 			lift = max(0.0, (float(t["z"]) - 64.0) * scale - g.floor_at(cell0))
+		if lair and Lair.on_hoard(cell0) and str(t.get("kind", "")) in ["item", "breakable"]:
+			lift = Lair.hoard_height(base_pos.x, base_pos.z) - g.floor_at(cell0)
 		if remaster and LIGHTS.has(str(t.get("name", ""))):
 			var spec: Array = LIGHTS[str(t["name"])]
 			var light := OmniLight3D.new()
@@ -433,6 +445,9 @@ func _build_things(dir: String, scale: float) -> Node3D:
 					layer.add_child(mi)
 					record["nodes"].append(mi)
 			prop_count += 1
+		if lair and str(t.get("name", "")) == "Gaya":
+			record["nodes"].append(Lair.build(layer, dir, lights, quality))
+			continue
 		var info = t.get("sprite")
 		if info == null:
 			continue
@@ -484,6 +499,8 @@ func _build_things(dir: String, scale: float) -> Node3D:
 		var y: float = g.floor_at(cell)
 		if t.has("z"):
 			y = max(y, (float(t["z"]) - 64.0) * scale)
+		if lair and Lair.on_hoard(cell):
+			y = Lair.hoard_height(float(t["x"]) * scale, float(t["y"]) * scale)
 		sp.position = Vector3(float(t["x"]) * scale, y, float(t["y"]) * scale)
 		sp.set_meta("kind", t.get("kind", ""))
 		sp.set_meta("idle_frames", 2 if t.get("kind", "") in ["monster", "npc"] else int(info["frames"]))

@@ -6,6 +6,7 @@ extends Node3D
 ##   --facing=<0..3>          start facing (default: longest open corridor)
 ##   --screenshot=<png path>  render a few frames, save a screenshot and quit
 ##   --classic                original DS look (no dynamic lights, unshaded)
+##   --camera=x,y,z,yaw,pitch[,fov]   captures from a free camera (tiles and degrees, yaw 0 = north), no HUD
 ##   --autoplay=<keys>        scripted actions before the screenshot (see _autoplay)
 ##   --log                    print every game message (automated checks)
 ##   --vm-pose=<name>         freeze the first-person weapon in a pose (wind, strike, guard) for captures
@@ -736,6 +737,24 @@ func _autoplay(keys: String) -> void:
 
 
 func _screenshot(path: String) -> void:
+	if options.has("camera"):
+		var v := str(options["camera"]).split_floats(",")
+		var cam := Camera3D.new()
+		cam.position = Vector3(v[0], v[1], v[2])
+		cam.rotation_degrees = Vector3(v[4], -v[3], 0)
+		cam.fov = v[5] if v.size() > 5 else 70.0
+		cam.near = 0.02
+		add_child(cam)
+		cam.make_current()
+		if player:
+			player.visible = false
+			if player.viewmodel:
+				player.viewmodel._layer.hide()
+		for n in get_children():
+			if n is CanvasLayer:
+				n.visible = false
+		for i in 40:
+			await RenderingServer.frame_post_draw
 	for i in 5:
 		await RenderingServer.frame_post_draw
 	get_viewport().get_texture().get_image().save_png(path)

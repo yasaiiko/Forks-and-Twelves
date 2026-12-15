@@ -111,6 +111,7 @@ python tools/ui_frame.py gamedata/levels gamedata/ui   # wood-and-iron frames fr
 python tools/icon_sheet.py --kit gamedata/ui/ui_kit_sheet.jpg      # cut a painted UI kit (buttons, plaques)
 python tools/icon_sheet.py gamedata/ui/item_icon_sheet.jpg --pixel 40   # item icons as 90s pixel art
 python tools/export_level.py --composites gamedata/data gamedata/levels/map_hub   # Gaya, drawn whole
+python tools/gaya_model.py && python tools/nest_textures.py   # optional: Gaya in 3D and her nest, from your own art in gamedata/gaya3d
 python tools/transcribe.py                          # every text of the game, in script order (stays local)
 ```
 
