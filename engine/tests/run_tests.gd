@@ -155,6 +155,8 @@ func test_levels_are_walkable() -> void:
 				if not seen.has(n) and g.can_step(c, d):
 					seen[n] = true
 					todo.append(n)
+		if map_name == "map_hub" and not (seen.has(Vector2i(12, 9)) and seen.has(Vector2i(14, 20)) and seen.has(Vector2i(18, 1))):
+			bad.append("map_hub: tiles under hanging rock are closed")
 		if seen.size() < least[map_name]:
 			bad.append("%s: only %d tiles within reach" % [map_name, seen.size()])
 		for e in loader.data["events"]:

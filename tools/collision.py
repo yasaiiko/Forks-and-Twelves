@@ -146,9 +146,10 @@ PILLAR_MIN_HEIGHT = 48   # game units (a tile is 64): taller than a step or a ta
 PILLAR_REACH = 20        # face centres within this distance of the tile centre (x and y)
 
 
-def mesh_pillars(surfaces, tiles, grid: int = 32, tile: int = 64, protect=frozenset()) -> set:
+def mesh_pillars(surfaces, tiles, grid: int = 32, tile: int = 64, protect=frozenset(), floors=None) -> set:
     """Tiles holding a column drawn only in the level mesh: tall vertical faces near the centre that surround it
-    in all 8 compass sectors."""
+    in all 8 compass sectors. With `floors`, faces that start above body height do not count: rock hanging from the
+    ceiling is walked under (the Dragon's Lair)."""
     sectors = {}
     for surf in surfaces:
         pos = surf["pos"]
@@ -164,6 +165,8 @@ def mesh_pillars(surfaces, tiles, grid: int = 32, tile: int = 64, protect=frozen
             cx, cy = sum(p[0] for p in tri) / 3, sum(p[1] for p in tri) / 3
             c, r = int(cx // tile), int(cy // tile)
             if not (0 <= r < grid and 0 <= c < grid) or tiles[r * grid + c] & 4:
+                continue
+            if floors is not None and min(zs) >= floors[r * grid + c] + BODY_HIGH:
                 continue
             dx, dy = cx - (c + 0.5) * tile, cy - (r + 0.5) * tile
             if abs(dx) >= PILLAR_REACH or abs(dy) >= PILLAR_REACH:
@@ -512,7 +515,8 @@ def main():
             bsp = f.read()
         events, _ = export_level.read_scripts(bsp)
         protect = event_cells(events) | {spawn_cell(bsp)} | item_cells(level.get("things", []))
-        pillars = mesh_pillars(level.get("surfaces", []), level["tiles"], protect=protect)
+        pillars = mesh_pillars(level.get("surfaces", []), level["tiles"], protect=protect,
+                               floors=None if name in DYNAMIC_FLOORS else level["floor"])
         # A column never cuts off part of the level (in the last one they stood on the only way to half of it).
         for cell in sorted(pillars):
             if _cuts_off(mask, level["tiles"], cell, spawn_cell(bsp), pillars):
