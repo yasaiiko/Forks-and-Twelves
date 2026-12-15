@@ -81,6 +81,8 @@ func setup(level_grid: Grid, p: GridPlayer, entities: Array, seed_value: int = 1
 	player = p
 	rng.seed = seed_value
 	entity_list = entities
+	var session := get_tree().root.get_node_or_null("Session")  # by path: tests compile this without autoloads
+	var difficulty: int = session.difficulty if session else 0
 	for e in entities:
 		var t: Dictionary = e["thing"]
 		var kind := str(t.get("kind", ""))
@@ -99,7 +101,7 @@ func setup(level_grid: Grid, p: GridPlayer, entities: Array, seed_value: int = 1
 		if kind == "hazard" and GameRules.HAZARDS.has(tname) and int(t.get("flags", 0)) == 0:
 			hazards[cell] = tname
 		if kind == "monster" and e["sprite"] != null:
-			var stats := GameRules.monster_stats(int(t.get("subtype", 0)), int(t.get("param", 0)), Session.difficulty)
+			var stats := GameRules.monster_stats(int(t.get("subtype", 0)), int(t.get("param", 0)), difficulty)
 			var sub := int(t.get("subtype", 0))
 			var hidden := (int(t.get("flags", 0)) & FLAG_HIDDEN) != 0
 			var rec := {"name": str(t.get("name", "Monster")), "stats": stats, "sprite": e["sprite"],
@@ -266,11 +268,20 @@ func player_attack() -> void:
 	_lower_guard()
 	var w: Array = GameRules.WEAPONS.get(weapon, GameRules.WEAPONS["Sword"])
 	var ranged: bool = int(w[2]) > 1
+	var ahead := Grid.neighbor(player.cell, player.facing, 0)
+	if (ranged or weapon == "Dragon's Breath") and _target_in_line(int(w[2])).x < 0 and scripts and scripts.has_event(ahead) \
+			and not breakables.has(ahead) and not boulders.has(ahead):
+		scripts.on_use(ahead, player.facing)  # levers, notes and people do not need a short-range weapon
+		return
+	if weapon in ["Phoenix Eggs", "Medusa Scroll", "Dragon's Breath"]:
+		_special_attack(w)
+		return
+	if weapon == "War Hammer" and _spin_attack():
+		return
 	if ranged:
 		var ammo: String = w[3]
 		if inventory.get(ammo, 0) <= 0:
-			_say(UiText.msg("no_ammo", [UiText.item(ammo)]))
-			weapon = "Sword"
+			_out_of_ammo(ammo)
 			return
 		var t := _target_in_line(int(w[2]))
 		inventory[ammo] = inventory[ammo] - 1
@@ -313,7 +324,160 @@ func player_attack() -> void:
 	_end_player_turn()
 
 
+func _out_of_ammo(ammo: String) -> void:
+	_say(UiText.msg("no_ammo", [UiText.item(ammo)]))
+	_wield("Sword")
+
+
+func _wield(item: String) -> void:
+	weapon = item
+	if player and player.viewmodel:
+		player.viewmodel.set_weapon(item)
+	_refresh_hud()
+
+
+## Damage from something other than a plain blow: blasts, breath, the hammer's spin.
+func _hurt(m: Dictionary, damage: int, color: Color) -> void:
+	m["awake"] = true
+	if m.get("stone", false):
+		damage = int(m["stats"]["health"])
+	m["stats"]["health"] -= damage
+	_damage_number(m["sprite"].position, damage, color)
+	_hit_tint(m["sprite"])
+	if m["stats"]["health"] <= 0:
+		_kill(m)
+	else:
+		_say(UiText.msg("hit", [UiText.item(m["name"]), damage]))
+		_flash(m["sprite"], FRAME_PAIN)
+		_msfx(m, "pain")
+
+
+func _blast(where: Vector3) -> void:
+	var was := spell
+	spell = "Fire"
+	_spell_flash(where)
+	spell = was
+
+
+## The weapons that do not strike blows: Phoenix Eggs burst, the Medusa Scroll turns to stone, the Dragon's Breath burns
+## what stands before you.
+func _special_attack(w: Array) -> void:
+	var ammo: String = w[3]
+	if ammo != "" and int(inventory.get(ammo, 0)) <= 0:
+		_out_of_ammo(ammo)
+		return
+	var t := _target_in_line(int(w[2]))
+	if t.x < 0 and weapon != "Dragon's Breath":
+		_say(UiText.msg("no_target"))
+		return
+	if ammo != "":
+		inventory[ammo] = int(inventory[ammo]) - 1
+		if int(inventory[ammo]) <= 0:
+			inventory.erase(ammo)
+	effects.break_invisibility()
+	_wsfx("fire")
+	player.swing()
+	var used := weapon
+	match used:
+		"Phoenix Eggs":
+			# "Explosive fire damage at target and surrounding tiles": anyone beside it, you included.
+			_blast(monsters[t]["sprite"].position)
+			for x in [-1, 0, 1]:
+				for y in [-1, 0, 1]:
+					var c: Vector2i = t + Vector2i(x, y)
+					var dmg := rng.randi_range(int(w[0]), int(w[1]))
+					if c != t:
+						dmg /= 2
+					if is_occupied(c):
+						_hurt(monsters[c], GameRules.fire_damage(used, dmg, int(monsters[c].get("family", -1))), SPELL_COLORS["Fire"])
+					elif c == player.cell:
+						_burn_player(dmg / 2)
+		"Medusa Scroll":
+			_medusa(monsters[t])
+		"Dragon's Breath":
+			# "Point Blank Area of Effect": the tile ahead and those on its sides.
+			var front := Grid.neighbor(player.cell, player.facing, 0)
+			_blast(Grid.cell_to_world(front, grid.floor_at(front)))
+			if grid.can_step(player.cell, player.facing) or is_occupied(front):
+				for side in [0, 1, 3]:
+					var c: Vector2i = front if side == 0 else Grid.neighbor(front, player.facing, side)
+					if is_occupied(c) and (side == 0 or grid.can_step(front, posmod(player.facing + side, 4))):
+						var dmg := rng.randi_range(int(w[0]), int(w[1]))
+						_hurt(monsters[c], GameRules.fire_damage(used, dmg, int(monsters[c].get("family", -1))), SPELL_COLORS["Fire"])
+	if not weapon in weapons_owned():
+		_wield("Sword")  # the last egg
+	_end_player_turn()
+
+
+func _burn_player(damage: int) -> void:
+	health = max(1, health - damage)
+	_say(UiText.code(132, "It burns!"))
+	player.hurt()
+
+
+func _medusa(m: Dictionary) -> void:
+	if effects.is_drunk() and rng.randf() < GameRules.PETRIFY_BACKFIRE:
+		# The drunk reader looks at it himself: two turns as a statue.
+		_say(UiText.code(93, "Petrified!"))
+		player.hurt()
+		_monsters_act()
+		_monsters_act()
+		return
+	m["awake"] = true
+	if not GameRules.can_petrify(int(m.get("family", -1))):
+		_say(UiText.msg("no_stone", [UiText.item(m["name"])]))
+	elif rng.randf() < GameRules.PETRIFY_CHANCE:
+		_petrify(m)
+		_say("%s: %s" % [UiText.item(m["name"]), UiText.code(93, "Petrified!")])
+	else:
+		_say(UiText.msg("miss", [UiText.item(m["name"])]))
+
+
+## A statue stays where it is until a blow shatters it.
+func _petrify(m: Dictionary) -> void:
+	m["stone"] = true
+	m["awake"] = false
+	m["winding"] = false
+	var sp = m["sprite"]
+	if sp == null:
+		return
+	sp.set_meta("idle_frames", 1)
+	if sp is Sprite3D:
+		sp.modulate = Color(0.5, 0.52, 0.5)
+	elif sp is GeometryInstance3D:
+		sp.set_instance_shader_parameter("tint", Vector3(0.42, 0.46, 0.44))
+
+
+## War Hammer, surrounded (two foes or more beside you): a spin that hits and throws back all of them. Uses the energy
+## it shares with the wand; without it, the plain blow.
+func _spin_attack() -> bool:
+	var around := []
+	for d in 4:
+		var c: Vector2i = player.cell + Grid.DIRS[d]
+		if is_occupied(c) and grid.can_step(player.cell, d):
+			around.append([d, monsters[c]])
+	if around.size() < 2 or wand_energy < GameRules.SPIN_COST:
+		return false
+	wand_energy -= GameRules.SPIN_COST
+	_cast_this_turn = true
+	effects.break_invisibility()
+	_wsfx("spin")
+	player.swing()
+	var w: Array = GameRules.WEAPONS["War Hammer"]
+	for a in around:
+		var dmg := int(round(rng.randi_range(int(w[0]), int(w[1])) * GameRules.SPIN_DAMAGE))
+		_hurt(a[1], dmg, Color(1.0, 0.8, 0.4))
+		if a[1]["alive"]:
+			_knock_back(a[1], int(a[0]))
+	_end_player_turn()
+	return true
+
+
 func _strike(m: Dictionary) -> void:
+	if m.get("stone", false):
+		_wsfx("hit_tough", m["sprite"].position)
+		_hurt(m, int(m["stats"]["health"]), Color(0.8, 0.8, 0.8))
+		return
 	var acc_bonus: int = (GameRules.RING_ACCURACY if ring == "Ring of Accuracy" else 0) + effects.accuracy() + level_acc
 	var r := GameRules.weapon_damage(rng, weapon, acc_bonus)
 	if ring == "Ring of Strength" and r["hit"]:
@@ -330,6 +494,7 @@ func _strike(m: Dictionary) -> void:
 		_say(UiText.code(100, "%1 dodged!").replace("%1", UiText.item(m["name"])))
 	if r["hit"]:
 		r["damage"] = GameRules.outgoing_damage(r["damage"], stamina, m["awake"])
+		r["damage"] = GameRules.fire_damage(weapon, r["damage"], fam)
 	if stamina < GameRules.STAMINA_ATTACK:
 		_say(UiText.msg("exhausted"))
 	stamina = max(0, stamina - GameRules.STAMINA_ATTACK)
@@ -353,6 +518,8 @@ func _strike(m: Dictionary) -> void:
 			m["fear"] = rng.randi_range(3, 5)
 			_say(UiText.code(116, "%1 is intimidated!").replace("%1", UiText.item(m["name"])))
 		if m["stats"]["health"] > 0 and ring == "Ring of Force" and rng.randf() < GameRules.RING_PROC:
+			_knock_back(m)
+		elif m["stats"]["health"] > 0 and (weapon == "War Hammer" or weapon == "War Bow" and rng.randf() < GameRules.BOW_KNOCKBACK):
 			_knock_back(m)
 		if not ranged_weapon:
 			_wsfx("hit_tough" if bool(m.get("heavy", false)) else "hit", where)
@@ -886,7 +1053,8 @@ func snapshot() -> Dictionary:
 		if e.has("monster"):
 			var m: Dictionary = e["monster"]
 			mons[str(i)] = {"cell": [m["cell"].x, m["cell"].y], "alive": m["alive"], "awake": m["awake"],
-					"health": int(m["stats"]["health"]), "hidden": m.get("hidden", false), "fled": m.get("fled", false)}
+					"health": int(m["stats"]["health"]), "hidden": m.get("hidden", false), "fled": m.get("fled", false),
+					"stone": m.get("stone", false)}
 		for list in pickups.values():
 			for p in list:
 				if is_same(p["nodes"], e["nodes"]):
@@ -959,6 +1127,8 @@ func apply_snapshot(s: Dictionary) -> void:
 			m["awake"] = bool(d["awake"])
 			m["hidden"] = bool(d.get("hidden", false))
 			m["fled"] = bool(d.get("fled", false))
+			if bool(d.get("stone", false)) and m["alive"]:
+				_petrify(m)
 			m["stats"]["health"] = int(d["health"])
 			e["cell"] = m["cell"]
 		var sp = m["sprite"]
@@ -1293,7 +1463,7 @@ func _monsters_act() -> void:
 	# Snapshot of records (not cells): a monster that moves this turn must not act twice.
 	for m in monsters.values().duplicate():
 		var cell: Vector2i = m["cell"]
-		if not m["alive"] or dead:
+		if not m["alive"] or dead or m.get("stone", false):
 			continue
 		var d: int = dist.get(cell, 999)
 		if not m["awake"] and d <= WAKE_DISTANCE:
@@ -1379,9 +1549,11 @@ func _flee(m: Dictionary, dist: Dictionary) -> void:
 
 
 ## Ring of Force: push the monster one tile away from the player.
-func _knock_back(m: Dictionary) -> void:
-	var dest: Vector2i = m["cell"] + Grid.DIRS[player.facing]
-	if grid.can_step(m["cell"], player.facing) and not is_occupied(dest) and not breakables.has(dest):
+func _knock_back(m: Dictionary, dir: int = -1) -> void:
+	if dir < 0:
+		dir = player.facing
+	var dest: Vector2i = m["cell"] + Grid.DIRS[dir]
+	if grid.can_step(m["cell"], dir) and not is_occupied(dest) and not breakables.has(dest):
 		monsters.erase(m["cell"])
 		m["cell"] = dest
 		monsters[dest] = m

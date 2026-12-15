@@ -14,6 +14,10 @@ signal closed
 const GOODS := [["Crossbow Bolts", 30, 10], ["Gaya's Breath", 60, 5], ["Health Potion", 40, 1],
 	["Lg. Health Potion", 75, 1], ["Armor Kit", 60, 1], ["Dwarven Ale", 25, 1], ["Potion of Strength", 50, 1],
 	["Potion of Defense", 50, 1], ["Potion of Remedy", 45, 1], ["Potion of Avoidance", 70, 1]]
+## Weapons and their ammunition, offered as the campaign advances: [item, price, amount, from this level on].
+const ARMOURY := [["Phoenix Eggs", 75, 3, 2], ["Flaming Sword", 150, 1, 2], ["Heavy Crossbow", 180, 1, 3],
+	["War Bow", 300, 1, 5], ["Vorpal Sword", 320, 1, 5]]
+const ROWS := 10  # rows on the parchment; longer lists scroll
 const ICONS := {"Crossbow Bolts": "icon_crossbow", "Gaya's Breath": "spell_fire", "Health Potion": "icon_potion",
 	"Lg. Health Potion": "icon_large_potion", "Armor Kit": "shield"}
 const INK := Color(0.17, 0.1, 0.05)
@@ -28,6 +32,7 @@ var title_font: Font
 var text_font: Font
 var row := 0
 var offer := 0
+var _goods: Array = GOODS.duplicate()
 var _game
 var _note := ""
 var _face := FACE_FRONT
@@ -46,12 +51,33 @@ func _ready() -> void:
 
 func open(game) -> void:
 	_game = game
+	_goods = stock(_game.inventory, _progress())
 	row = 0
 	visible = true
 	_note = UiText.msg("store_hint")
 	_face = FACE_FRONT
 	offer = min(asking(), _game.gold)
 	queue_redraw()
+
+
+## What she sells: a weapon once, and only until you have it.
+static func stock(inventory: Dictionary, level: int) -> Array:
+	var out: Array = GOODS.duplicate()
+	for a in ARMOURY:
+		if level >= int(a[3]) and (str(a[0]) == "Phoenix Eggs" or not inventory.has(a[0])):
+			out.append(a.slice(0, 3))
+	return out
+
+
+func _progress() -> int:
+	var session = get_tree().root.get_node_or_null("Session") if get_tree() else null
+	return int(session.level_index) if session else 0
+
+
+## Indices of the rows on the parchment, scrolled to keep the chosen one in view.
+func _shown() -> Array:
+	var first := clampi(row - ROWS + 1, 0, maxi(0, _goods.size() - ROWS))
+	return range(first, mini(_goods.size(), first + ROWS))
 
 
 func close() -> void:
@@ -69,7 +95,7 @@ func _process(delta: float) -> void:
 
 ## Gaya's asking price for an item: up to 50 % dearer when she is cross.
 func asking(i: int = -1) -> int:
-	var base: int = int(GOODS[row if i < 0 else i][1])
+	var base: int = int(_goods[row if i < 0 else i][1])
 	var mood: float = float(_game.dragon_mood) / 255.0 if _game else 0.5
 	return int(round(base * (1.5 - 0.5 * mood)))
 
@@ -91,10 +117,12 @@ func _make_offer() -> void:
 		return
 	var ask := asking()
 	if offer >= lowest():
-		var item: Array = GOODS[row]
+		var item: Array = _goods[row]
 		_game.gold -= offer
 		_game.buy(str(item[0]), int(item[2]))
 		_game.dragon_mood = clampi(_game.dragon_mood + int(40.0 * (offer - lowest()) / max(1, ask)) + 4, 0, 255)
+		_goods = stock(_game.inventory, _progress())
+		row = mini(row, _goods.size() - 1)
 		_note = "%s %s" % [_flat(UiText.menu(134)), _flat(UiText.menu(135))]
 		_set_face(FACE_PLEASED)
 		_ui("buy")
@@ -118,7 +146,7 @@ func _ui(role: String) -> void:
 
 
 func _select(i: int) -> void:
-	row = posmod(i, GOODS.size())
+	row = posmod(i, _goods.size())
 	offer = min(asking(), _game.gold)
 	_ui("move")
 
@@ -189,7 +217,7 @@ func _hover_mouse(pos: Vector2) -> void:
 	var was := [_hover_row, _hover]
 	_hover_row = -1
 	_hover = ""
-	for i in GOODS.size():
+	for i in _shown():
 		if _row_rect(i).has_point(pos):
 			_hover_row = i
 	for k in ["less", "more", "offer"]:
@@ -200,7 +228,7 @@ func _hover_mouse(pos: Vector2) -> void:
 
 
 func _click(pos: Vector2) -> void:
-	for i in GOODS.size():
+	for i in _shown():
 		if _row_rect(i).has_point(pos):
 			_select(i)
 			return
@@ -228,6 +256,7 @@ func _list_page() -> Rect2:
 
 
 func _row_rect(i: int) -> Rect2:
+	i -= int(_shown()[0])
 	var p := _list_page()
 	var u := _u()
 	return Rect2(p.position + Vector2(30, 58 + i * 36) * u, Vector2(p.size.x - 60 * u, 34 * u))
@@ -399,8 +428,8 @@ func _draw() -> void:
 	draw_style_box(_parchment(), lp)
 	_ink_text(tf, Rect2(lp.position + Vector2(0, 20) * u, Vector2(lp.size.x, 34 * u)), UiText.msg("store_wares"),
 			int(22 * u), RUBRIC, true)
-	for i in GOODS.size():
-		var g: Array = GOODS[i]
+	for i in _shown():
+		var g: Array = _goods[i]
 		var r := _row_rect(i)
 		if i == row:
 			draw_rect(r, Color(0.45, 0.25, 0.1, 0.22))
@@ -418,7 +447,7 @@ func _draw() -> void:
 	# Right: the chosen item and the haggling.
 	var sp := _sheet_page()
 	draw_style_box(_parchment(), sp)
-	var name: String = GOODS[row][0]
+	var name: String = _goods[row][0]
 	var disc := Vector2(sp.get_center().x, sp.position.y + 74 * u)
 	draw_circle(disc, 38 * u, Color(0.25, 0.14, 0.07, 0.9))
 	draw_arc(disc, 38 * u, 0, TAU, 48, Color(0.6, 0.45, 0.2), 2.5 * u)

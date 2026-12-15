@@ -167,7 +167,33 @@ const WEAPONS := {
 	"Crossbow": [10, 16, 6, "Crossbow Bolts"],
 	"Heavy Crossbow": [14, 22, 6, "Crossbow Bolts"],
 	"War Bow": [16, 26, 6, "Crossbow Bolts"],
+	"Phoenix Eggs": [24, 34, 4, "Phoenix Eggs"],
+	"Medusa Scroll": [0, 0, 3, ""],
+	"Dragon's Breath": [20, 32, 1, "Gaya's Breath"],
 }
+## What each weapon does beyond its damage, from its sheet in the original (CodeStrings, "Special:"). Chances and
+## multipliers are provisional. Fire hurts the families the Fire spell is best against more.
+const FIRE_WEAPONS := ["Flaming Sword", "Phoenix Eggs", "Dragon's Breath"]
+const FIRE_BONUS := 1.5
+const BOW_KNOCKBACK := 0.3
+const SPIN_COST := 15  # "Ammo Usage: 15": energy shared with the wand
+const SPIN_DAMAGE := 1.5
+const PETRIFY_CHANCE := 0.6
+const PETRIFY_BACKFIRE := 0.35  # "unpredictable while under the influence of Ale"
+## Not flesh and bone, or too mighty: mimics, slimes, shadows, gargoyles, wraiths, lava dwellers (bosses: no FAMILY).
+const STONE_PROOF := [2, 4, 5, 9, 11, 13]
+
+
+static func fire_damage(weapon: String, damage: int, family: int) -> int:
+	if weapon in FIRE_WEAPONS and family in SPELLS["Fire"]["best"]:
+		return int(round(damage * FIRE_BONUS))
+	return damage
+
+
+static func can_petrify(family: int) -> bool:
+	return FAMILY.has(family) and not family in STONE_PROOF
+
+
 ## Armor damage reduction (best one carried is worn). Kept for reference; the original model is ARMOR_STATS.
 const ARMOR := {"Leather Armor": 0.1, "Chainmail Armor": 0.2, "Elven Mail Armor": 0.3, "Dragonscale Armor": 0.4}
 ## Original armor model (help page "Armor"): deflection = the most damage one hit can lose, durability = hits the

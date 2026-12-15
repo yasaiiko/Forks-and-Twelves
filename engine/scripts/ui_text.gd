@@ -43,6 +43,7 @@ const MESSAGES := {
 	"spell_hit": ["%s: %s -%d", "%s: %s -%d"],
 	"weapon": ["Weapon: %s", "Arma: %s"],
 	"no_ammo": ["No %s left.", "No te quedan %s."],
+	"no_stone": ["%s is not flesh and bone.", "%s no es de carne y hueso."],
 	"bolt_dark": ["Your bolt flies into the dark.", "Tu virote se pierde en la oscuridad."],
 	"swing_air": ["You swing at the air.", "Golpeas al aire."],
 	"exhausted": ["You are exhausted: a weak blow.", "Estás agotado: golpe débil."],

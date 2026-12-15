@@ -9,6 +9,7 @@ var extra_checks := 0  # tests that need optional files
 
 
 func _initialize() -> void:
+	await process_frame  # nodes join the tree from here on
 	test_grid_bounds_are_walls()
 	test_turns_wrap()
 	test_moves_and_blocking()
@@ -23,12 +24,13 @@ func _initialize() -> void:
 	test_rune_lock()
 	test_effects()
 	test_xp_curve()
+	test_special_weapons()
 	test_audio_map()
 	test_wall_normals()
 	test_lair()
 	test_m01_doors_and_hints()
 	# A script error aborts a test silently, so also require every check to have run.
-	var expected := 44 + extra_checks + (0 if skipped_levels else 5) + (0 if skipped_levels else 10)
+	var expected := 55 + extra_checks + (0 if skipped_levels else 5) + (0 if skipped_levels else 10)
 	if passed + failures != expected:
 		failures += 1
 		printerr("FAIL: %d of %d checks ran (script error?)" % [passed + failures - 1, expected])
@@ -325,6 +327,81 @@ func test_effects() -> void:
 	var q := Effects.new()
 	q.from_dict(e.to_dict())
 	check(q.to_dict() == e.to_dict(), "effects survive a save")
+
+
+## The special weapons on a small open floor, with bare stand-ins for player and monsters.
+func test_special_weapons() -> void:
+	var game = preload("res://scripts/game.gd").new()
+	root.add_child(game)
+	current_scene = game
+	var tiles := []
+	tiles.resize(32 * 32)
+	tiles.fill(0)
+	game.grid = Grid.new(tiles)
+	game.player = GridPlayer.new()
+	game.add_child(game.player)
+	game.player.grid = game.grid
+	var put := func(cell: Vector2i, family: int) -> Dictionary:
+		var sp := Sprite3D.new()
+		sp.hframes = 9
+		game.add_child(sp)
+		var m := {"cell": cell, "name": "Orc", "family": family, "alive": true, "awake": true, "hidden": false, "sprite": sp,
+				"heavy": false, "winding": false, "stunned": 99, "fear": 0, "heal_cd": 0, "fled": false,
+				"stats": {"health": 500, "max_health": 500, "damage": 1, "accuracy": 0}}
+		game.monsters[cell] = m
+		return m
+	var reset := func() -> void:
+		game.monsters.clear()
+		game.player.cell = Vector2i(10, 10)
+		game.player.facing = 0
+		game.health = 100
+		game.rng.seed = 5
+	for w in ["War Hammer", "Dragon's Breath", "Medusa Scroll"]:
+		game.inventory[w] = 1
+
+	reset.call()
+	game.weapon = "War Hammer"
+	game.wand_energy = 50
+	var foes := [put.call(Vector2i(9, 10), 0), put.call(Vector2i(10, 11), 0), put.call(Vector2i(11, 10), 0)]
+	game.player_attack()
+	check(foes.all(func(m): return m["stats"]["health"] < 500) and game.monsters.has(Vector2i(8, 10))
+			and game.monsters.has(Vector2i(10, 12)) and game.monsters.has(Vector2i(12, 10)), "hammer spin hits and throws back all around")
+	check(game.wand_energy == 50 - GameRules.SPIN_COST, "the spin uses the wand's energy")
+
+	reset.call()
+	game.weapon = "Dragon's Breath"
+	game.inventory["Gaya's Breath"] = 1
+	foes = [put.call(Vector2i(9, 10), 0), put.call(Vector2i(9, 9), 0), put.call(Vector2i(9, 11), 0)]
+	var behind: Dictionary = put.call(Vector2i(8, 10), 0)
+	game.player_attack()
+	check(foes.all(func(m): return m["stats"]["health"] < 500) and behind["stats"]["health"] == 500
+			and not game.inventory.has("Gaya's Breath"), "dragon's breath burns the tile ahead and its sides")
+	game.player_attack()
+	check(game.weapon == "Sword", "without breath, back to the sword")
+
+	reset.call()
+	game.inventory["Phoenix Eggs"] = 1
+	game.weapon = "Phoenix Eggs"
+	foes = [put.call(Vector2i(9, 10), 0), put.call(Vector2i(9, 11), 0)]
+	game.player_attack()
+	check(foes.all(func(m): return m["stats"]["health"] < 500) and game.health < 100, "a phoenix egg hurts its thrower up close")
+	check(game.weapon == "Sword" and not game.inventory.has("Phoenix Eggs"), "the last egg is gone")
+
+	reset.call()
+	game.weapon = "Medusa Scroll"
+	var orc: Dictionary = put.call(Vector2i(9, 10), 0)
+	for i in 12:
+		if not orc.get("stone", false):
+			game.player_attack()
+	check(orc.get("stone", false), "the Medusa Scroll turns an orc to stone")
+	game.weapon = "Sword"
+	game.player_attack()
+	check(not orc["alive"], "one blow shatters the statue")
+	check(not GameRules.can_petrify(11) and not GameRules.can_petrify(20), "wraiths and bosses do not turn to stone")
+	check(GameRules.fire_damage("Flaming Sword", 10, 7) == 15 and GameRules.fire_damage("Sword", 10, 7) == 10, "flaming sword burns trolls more")
+	check(GayaStore.stock({}, 0).size() == GayaStore.GOODS.size() and GayaStore.stock({"War Bow": 1}, 9).size() \
+			== GayaStore.GOODS.size() + GayaStore.ARMOURY.size() - 1, "Gaya sells a weapon once, as the campaign advances")
+	game.free()
 
 
 ## Experience curve: increasing, and a first level reachable with a handful of kills.

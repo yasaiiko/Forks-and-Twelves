@@ -65,13 +65,13 @@ from start to finish, with no blockers) comes before **Part B** (the PC upgrade:
 |---|---|---|
 | Wand (Ellon) | Casts spells; energy drains with use and refills while stowed; stronger near magic; talks ("wield me") | 🟡 spells, energy; no talking prompt |
 | Sword | Melee; breaks barricades, insect walls, dirt, chests | ✅ (breakables 🟡) |
-| Flaming Sword | Extra damage to fire-weak foes | 🟡 glow only |
+| Flaming Sword | Extra damage to fire-weak foes | ✅ (×1.5 provisional) |
 | Vorpal Sword | Strongest blade | ✅ |
-| Crossbow / Heavy Crossbow / War Bow | Bolts; War Bow knocks back | 🟡 no knockback |
-| Phoenix Eggs | Thrown, fire blast; hurts you if too close | ❌ |
-| Medusa Scroll | Petrifies flesh-and-bone foes; unpredictable when drunk | ❌ |
-| Dragon's Breath | Fire cone on nearby targets; ammo Gaya's Breath | ❌ |
-| War Hammer (Abraxas) | Single target: knockback; surrounded: spin attack on all adjacent; shares the wand's energy | 🟡 plain melee |
+| Crossbow / Heavy Crossbow / War Bow | Bolts; War Bow knocks back | ✅ (chance provisional) |
+| Phoenix Eggs | Thrown, fire blast; hurts you if too close | ✅ |
+| Medusa Scroll | Petrifies flesh-and-bone foes; unpredictable when drunk | ✅ (chances provisional) |
+| Dragon's Breath | Fire cone on nearby targets; ammo Gaya's Breath | ✅ |
+| War Hammer (Abraxas) | Single target: knockback; surrounded: spin attack on all adjacent; shares the wand's energy | ✅ |
 
 ## 6. Spells (wand)
 
@@ -142,7 +142,7 @@ both ways; a full start-to-finish run is not yet verified (see Part A).
 4. **Armor** deflection and durability, Armor Kits; **XP and levels**; status screen.
 5. **Potions, ale** ✅ and **status effects** from monsters (poison, drain, stun, petrify, fear) ❌.
 6. **World objects**: breakables, boulders, fire portals, moving walls, lava.
-7. **Gaya's shop** ✅ (barter, mood) and the remaining weapons (Phoenix Eggs, Medusa Scroll, Dragon's Breath, hammer spin).
+7. **Gaya's shop** ✅ (barter, mood) and the special weapons ✅ (first-person art for the bows, eggs, scroll and breath still to do).
 8. **Monster abilities**; **cutscenes**.
 9. **Front end**: save slots, difficulty, help pages, statistics, level ranking, death menu, credits.
 
