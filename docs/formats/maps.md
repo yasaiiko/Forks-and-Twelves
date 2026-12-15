@@ -165,7 +165,9 @@ height (18 or 26 units above the floor, at least 7 of 8 compass sectors within 2
 The level mesh adds three more rules (`tools/collision.py`), none of which may cut off part of the level, close a
 tile with a script event, the spawn tile or a tile holding a pick-up: a tile whose centre stands within 12 units of
 a wall rising more than a tile above its floor is inside that wall (closed); a step between two tiles is blocked
-when the line between their centres crosses a vertical face covering body height (16-44 units above the floor);
+when the line between their centres crosses a vertical face covering body height (16-44 units above the floor), measured again between the points where the
+player really stands, because a chamfer ends at the middle of the tile edge and the plain test lets you slip behind it
+(kept only where plain floor, an event or a pick-up hangs on it); corner tiles without floor are closed;
 and floors more than 40 units apart cannot be walked between (map_m01 (10, 3) is the top of a brick block, not a
 step). The lava caverns keep their steps: their floors move by script. `tools/collision.py` writes
 `move_block` per tile (bit i = engine direction i: 0 N, 1 E, 2 S, 3 W); a test checks that every campaign exit the

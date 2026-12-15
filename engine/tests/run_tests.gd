@@ -142,8 +142,10 @@ func test_levels_are_walkable() -> void:
 	if skipped_levels:
 		return
 	var levels := ProjectSettings.globalize_path("res://").path_join("../gamedata/levels").simplify_path()
-	var least := {"map_m01": 330, "map_m02": 380, "map_m03": 400, "map_m04": 465, "map_m05": 480, "map_m06": 500,
-			"map_m07": 435, "map_m08": 485, "map_forge": 430, "map_hub": 225}
+	var least := {"map_m01": 290, "map_m02": 300, "map_m03": 375, "map_m04": 460, "map_m05": 465, "map_m06": 470,
+			"map_m07": 410, "map_m08": 485, "map_forge": 410, "map_hub": 205}
+	# Behind the chamfered corners of level 1, outside the map (they opened once by mistake).
+	var outside := [Vector2i(5, 11), Vector2i(6, 19), Vector2i(7, 5), Vector2i(7, 20), Vector2i(10, 20)]
 	var bad := []
 	for map_name in least:
 		var loader := LevelLoader.new()
@@ -161,6 +163,8 @@ func test_levels_are_walkable() -> void:
 					todo.append(n)
 		if map_name == "map_hub" and not (seen.has(Vector2i(12, 9)) and seen.has(Vector2i(14, 20)) and seen.has(Vector2i(18, 1))):
 			bad.append("map_hub: tiles under hanging rock are closed")
+		if map_name == "map_m01" and outside.any(func(c: Vector2i) -> bool: return seen.has(c)):
+			bad.append("map_m01: one can walk behind a corner, out of the map")
 		if seen.size() < least[map_name]:
 			bad.append("%s: only %d tiles within reach" % [map_name, seen.size()])
 		for e in loader.data["events"]:

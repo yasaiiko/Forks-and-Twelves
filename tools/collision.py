@@ -451,6 +451,113 @@ def stand_offsets(surfaces, tiles, floors, grid: int = 32, tile: int = 64) -> di
     return out
 
 
+def wall_crossings(surfaces, tiles, floors, mask, stand, start, matters=frozenset(), grid: int = 32, tile: int = 64) -> tuple:
+    """No step may cross a wall of the mesh on the way from one stand point to the next. A chamfered corner ends exactly
+    at the middle of the tile's edge, where the plain line test (touching an end does not count) lets you slip
+    behind it and out of the map. A step stays open only where closing it would cut off a tile in `matters` (exits,
+    events, pick-ups). Returns (closed, kept)."""
+    buckets = {}
+    for surf in surfaces:
+        pos = surf["pos"]
+        for i in range(0, len(pos) - 8, 9):
+            tri = [pos[i:i + 3], pos[i + 3:i + 6], pos[i + 6:i + 9]]
+            ux, uy, uz = (tri[1][k] - tri[0][k] for k in range(3))
+            vx, vy, vz = (tri[2][k] - tri[0][k] for k in range(3))
+            nx, ny, nz = uy * vz - uz * vy, uz * vx - ux * vz, ux * vy - uy * vx
+            norm = math.sqrt(nx * nx + ny * ny + nz * nz)
+            if norm == 0 or abs(nz) / norm > 0.2:
+                continue
+            xs, ys, zs = [p[0] for p in tri], [p[1] for p in tri], [p[2] for p in tri]
+            a, b = max(((p, q) for p in tri for q in tri), key=lambda e: (e[0][0] - e[1][0]) ** 2 + (e[0][1] - e[1][1]) ** 2)
+            if math.hypot(a[0] - b[0], a[1] - b[1]) < 2:
+                continue
+            wall = ((a[0], a[1]), (b[0], b[1]), min(zs), max(zs))
+            for r in range(int(min(ys) // tile) - 1, int(max(ys) // tile) + 2):
+                for c in range(int(min(xs) // tile) - 1, int(max(xs) // tile) + 2):
+                    buckets.setdefault((r, c), []).append(wall)
+
+    def point(r, c):
+        dx, dy = stand.get(f"{r},{c}", (0, 0))
+        return (c + 0.5) * tile + dx, (r + 0.5) * tile + dy
+
+    closed, kept = [], []
+    for r in range(grid):
+        for c in range(grid):
+            if tiles[r * grid + c] & 4:
+                continue
+            for f in (1, 2):
+                r2, c2 = r + DIRS[f][0], c + DIRS[f][1]
+                if r2 >= grid or c2 >= grid or tiles[r2 * grid + c2] & 4:
+                    continue
+                back = (f + 2) % 4
+                if mask[r * grid + c] >> f & 1 and mask[r2 * grid + c2] >> back & 1:
+                    continue
+                floor = max(floors[r * grid + c], floors[r2 * grid + c2])
+                p, q = point(r, c), point(r2, c2)
+                depth = 0.0  # how far from its nearer end each crossed wall is crossed: small = only grazes a corner
+                for a, b, lo, hi in buckets.get((r, c), []) + buckets.get((r2, c2), []):
+                    if lo <= floor + BODY_LOW and hi >= floor + BODY_HIGH and segments_cross(p, q, a, b):
+                        da, db = abs(_orient(*p, *q, *a)), abs(_orient(*p, *q, *b))
+                        depth = max(depth, min(da, db) / (da + db) * math.hypot(a[0] - b[0], a[1] - b[1]), 0.01)
+                if depth > 0:
+                    closed.append((r, c, f, r2, c2, back, round(depth, 1)))
+                    mask[r * grid + c] |= 1 << f
+                    mask[r2 * grid + c2] |= 1 << back
+    # Put back what is needed to reach everything that matters.
+    closed.sort(key=lambda step: step[6])
+
+    def toggle(step, open_it):
+        r, c, f, r2, c2, back, _ = step
+        for i, bit in ((r * grid + c, 1 << f), (r2 * grid + c2, 1 << back)):
+            mask[i] = mask[i] & ~bit if open_it else mask[i] | bit
+
+    for step in closed:
+        toggle(step, True)
+    # From everything open, close the deepest crossings first and keep only what some tile that matters hangs on.
+    for step in closed[::-1]:
+        toggle(step, False)
+        if not matters <= _reachable(mask, tiles, start, grid):
+            toggle(step, True)
+            kept.append(step[:2] + step[3:5] + (step[6],))
+    return [s for s in closed if s[:2] + s[3:5] + (s[6],) not in kept], kept
+
+
+def void_tiles(surfaces, tiles, floors, mask, stand, start, matters, grid: int = 32, tile: int = 64) -> list:
+    """Corner tiles (code 1) with no surface of the mesh under the stand point: one looks out of the map from there.
+    Closed unless that would cut off a tile that matters. Returns the tiles closed."""
+    cells = {(r, c) for r, c in _reachable(mask, tiles, start, grid) - matters if tiles[r * grid + c] & 1}
+    point = {}
+    for r, c in cells:
+        dx, dy = stand.get(f"{r},{c}", (0, 0))
+        point[(r, c)] = ((c + 0.5) * tile + dx + 0.3, (r + 0.5) * tile + dy + 0.7)
+    supported = set()
+    for surf in surfaces:
+        pos = surf["pos"]
+        for i in range(0, len(pos) - 8, 9):
+            (x1, y1, z1), (x2, y2, z2), (x3, y3, z3) = pos[i:i + 3], pos[i + 3:i + 6], pos[i + 6:i + 9]
+            det = (y2 - y3) * (x1 - x3) + (x3 - x2) * (y1 - y3)
+            if abs(det) < 1:
+                continue
+            for r in range(int(min(y1, y2, y3) // tile), int(max(y1, y2, y3) // tile) + 1):
+                for c in range(int(min(x1, x2, x3) // tile), int(max(x1, x2, x3) // tile) + 1):
+                    if (r, c) not in cells or (r, c) in supported:
+                        continue
+                    x, y = point[(r, c)]
+                    u = ((y2 - y3) * (x - x3) + (x3 - x2) * (y - y3)) / det
+                    v = ((y3 - y1) * (x - x3) + (x1 - x3) * (y - y3)) / det
+                    if u >= 0 and v >= 0 and u + v <= 1 \
+                            and abs(u * z1 + v * z2 + (1 - u - v) * z3 - floors[r * grid + c]) < MAX_STEP + 5:
+                        supported.add((r, c))
+    closed = []
+    for cell in sorted(cells - supported):
+        test = list(mask)
+        close_tiles(test, [cell], grid)
+        if matters <= _reachable(test, tiles, start, grid):
+            close_tiles(mask, [cell], grid)
+            closed.append(cell)
+    return closed
+
+
 def _covers_body(tri, a, b, floor) -> bool:
     """Does vertical triangle `tri` stand across segment a-b between BODY_LOW and BODY_HIGH above `floor`?"""
     # Horizontal footprint: the two vertices farthest apart in the plane.
@@ -585,6 +692,18 @@ def main():
         walls = mesh_wall_blocks(level.get("surfaces", []), level["tiles"], level["floor"], mask, protect=protect)
         level["move_block"] = mask
         level["stand"] = stand_offsets(level.get("surfaces", []), level["tiles"], level["floor"])
+        if name not in DYNAMIC_FLOORS:
+            before_walls = _reachable(mask, level["tiles"], spawn_cell(bsp), 32)
+            # Plain floor, and whatever holds an event or a pick-up; tiles of code 1 hold walls and may go.
+            matters = {(r, c) for r, c in before_walls if not level["tiles"][r * 32 + c] & 1}
+            matters |= (walk_protect | event_cells(events)) & before_walls
+            closed, kept = wall_crossings(level.get("surfaces", []), level["tiles"], level["floor"], mask, level["stand"],
+                                          spawn_cell(bsp), matters)
+            print(f"{name}: {len(closed)} steps through mesh walls closed, kept {kept}")
+            void = void_tiles(level.get("surfaces", []), level["tiles"], level["floor"], mask, level["stand"],
+                              spawn_cell(bsp), matters)
+            if void:
+                print(f"{name}: corners without floor closed {void}")
         if walls:
             changed = [(i // 32, i % 32, before[i] ^ mask[i]) for i in range(len(mask)) if before[i] != mask[i]]
             print(f"{name}: {walls} moves through mesh walls closed {changed[:40]}")

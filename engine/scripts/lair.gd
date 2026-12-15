@@ -95,7 +95,8 @@ static func move_loot(data: Dictionary) -> void:
 		for r in range(17, 24):
 			for c in range(9, 16):
 				var cell := Vector2i(r, c)
-				var open: bool = (int(data["tiles"][r * 32 + c]) & Grid.SOLID_BIT) == 0
+				var open: bool = (int(data["tiles"][r * 32 + c]) & Grid.SOLID_BIT) == 0 \
+						and int(data["move_block"][r * 32 + c]) != 15
 				if open and not taken.has(cell) and not cell in GAYA_TILES and not cell in KEEP_CLEAR \
 						and (best.x < 0 or (cell - at).length_squared() < (best - at).length_squared()):
 					best = cell
