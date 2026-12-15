@@ -23,7 +23,8 @@ var _pulse := 0.0
 var _tex := {}
 
 const PIECES := ["heart_fill", "heart_outline", "shield", "wand_frame", "enemy_bar", "name_plate", "wand_box",
-		"wood_frame", "ui_wand_box", "ui_enemy_box", "ui_gauge", "ui_heart_full", "ui_heart_empty", "ui_shield"]
+		"wood_frame", "ui_wand_box", "ui_enemy_box", "ui_gauge", "ui_heart_full", "ui_heart_empty", "ui_shield",
+		"wand_box_glow_1", "wand_box_glow_2", "wand_box_glow_3"]
 
 
 func _ready() -> void:
@@ -171,10 +172,26 @@ func _draw() -> void:
 		var ts := tex.get_size()
 		var k: float = min(opening.size.x / ts.x, opening.size.y / ts.y) * 0.92
 		var r := Rect2(opening.get_center() - ts * k * 0.5, ts * k)
+		# The wand stays still; its magic shows as an aura in three stages (tight, wide, widest) lighting one after
+		# another: a slow breath at rest, a quick bright pulse while Ellon speaks.
 		var glow := 1.0
-		if _talk > 0.0:
-			glow = 1.25 + 0.25 * sin(_pulse * 10.0)
-			r.position += Vector2(sin(_pulse * 5.0) * 3.0, sin(_pulse * 7.0) * 4.0) * u
+		if _tex.has("wand_box_glow_3"):
+			var speed := 3.2 if _talk > 0.0 else 0.8
+			var strength := 1.0 if _talk > 0.0 else 0.7
+			var wave := fposmod(_pulse * speed, 4.0)  # 0 tight, 1 wide, 2 widest, 3 fading back
+			for i in 3:
+				var near := absf(wave - float(i))
+				near = minf(near, 4.0 - near)  # the cycle wraps round
+				var a: float = clampf(1.0 - near, 0.0, 1.0)
+				a = a * a * (3.0 - 2.0 * a) * strength
+				if a <= 0.02:
+					continue
+				var gt: Texture2D = _tex["wand_box_glow_%d" % (i + 1)]
+				var gr := Rect2(r.get_center() - gt.get_size() * k * 0.5, gt.get_size() * k)
+				var gs := gr.intersection(opening.grow(4 * u))
+				if gs.has_area():
+					draw_texture_rect_region(gt, gs, Rect2((gs.position - gr.position) / k, gs.size / k), Color(1, 1, 1, a))
+			glow = 1.0 + 0.12 * sin(_pulse * speed * PI) * strength
 		var shown := r.intersection(opening)
 		if shown.has_area():
 			var src := Rect2((shown.position - r.position) / k, shown.size / k)

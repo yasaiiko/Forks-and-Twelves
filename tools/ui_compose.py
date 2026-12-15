@@ -128,6 +128,24 @@ def wand_glow(ui: str) -> None:
     Image.fromarray(out).save(os.path.join(ui, "wand_glow_hd.png"))
 
 
+def wand_box_glow(ui: str) -> None:
+    """Three cyan auras for Ellon in its HUD box, tight to wide (wand_box_glow_1..3.png, the size of
+    wand_box_hd.png with a margin): ds_hud.gd cycles them, brighter while the wand speaks."""
+    from PIL import ImageFilter
+    im = Image.open(os.path.join(ui, "wand_box_hd.png")).convert("RGBA")
+    pad = im.width // 3
+    big = Image.new("L", (im.width + 2 * pad, im.height + 2 * pad), 0)
+    big.paste(im.getchannel("A"), (pad, pad))
+    for i, (grow, blur, gain) in enumerate([(5, 0.03, 2.0), (13, 0.08, 2.4), (23, 0.16, 2.8)], 1):
+        r = int(im.width * blur)
+        g = big.filter(ImageFilter.MaxFilter(grow)).filter(ImageFilter.GaussianBlur(max(1, r)))
+        a = np.clip(np.asarray(g).astype(float) * gain, 0, 255)
+        out = np.zeros((a.shape[0], a.shape[1], 4), np.uint8)
+        out[..., 0], out[..., 1], out[..., 2] = 90 - i * 15, 215 - i * 15, 255
+        out[..., 3] = (a * [1.0, 0.9, 0.8][i - 1]).astype(np.uint8)
+        Image.fromarray(out).save(os.path.join(ui, f"wand_box_glow_{i}.png"))
+
+
 def main() -> None:
     ui = sys.argv[1] if len(sys.argv) > 1 else os.path.join("gamedata", "ui")
     bg = seamless(Image.open(os.path.join(ui, "panel_bg_source.jpg")))
@@ -140,6 +158,8 @@ def main() -> None:
     framed(load("ui_dialog_frame"), bg, (302, 136)).save(os.path.join(ui, "ui_dialog_box.png"))
     if os.path.exists(os.path.join(ui, "ui_medallion_ring.png")) and os.path.exists(os.path.join(ui, "gaya_head_hd.png")):
         medallion(ui, bg)
+    if os.path.exists(os.path.join(ui, "wand_box_hd.png")):
+        wand_box_glow(ui)
     if os.path.exists(os.path.join(ui, "wand_0_hd.png")):
         wand_glow(ui)
     # The old HD versions would win over the new pieces (loaders prefer <name>_hd.png).
