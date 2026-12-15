@@ -58,6 +58,7 @@ from start to finish, with no blockers) comes before **Part B** (the PC upgrade:
 | Monster actions | Slam (heavy, telegraphed), Major Heal, raise dead, devour corpse, disappear, flee, dodge, steal (Filch) | 🟡 heavy attacks, poison (spiders, centipedes), drain (wraiths), Major Heal (casters), dodge (shadows, assassins), flee (rats) ✅; raise dead, devour, disappear ❌ |
 | Gibbing corpses | Corpses can be destroyed (statistics count) | ❌ |
 | Death | Monsters drop gold and items | 🟡 |
+| Heavy combat (ours; pause menu, "Combat", classic kept) | Not in the original: tougher foes show their blow a turn ahead (red tiles); step out, guard or parry; blows and parries fill a posture bar, then a finishing blow | ✅ (`GameRules.HV_*`) |
 
 ## 5. Weapons
 

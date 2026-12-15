@@ -16,6 +16,8 @@ var wand := 100
 var wand_max := 100
 var target_name := ""
 var target_ratio := 0.0
+var target_posture := -1.0  # heavy combat: 0 steady .. 1 broken; below 0 not shown
+var target_broken := false
 var _talk := 0.0
 var _quip := ""  # Ellon's quick remark, shown in a small bubble beside the frame ("Eww...", "Splat!")
 var _quip_time := 0.0
@@ -98,6 +100,8 @@ func _process(delta: float) -> void:
 		var t: Dictionary = hud.target_provider.call()
 		target_name = str(t.get("name", ""))
 		target_ratio = float(t.get("ratio", 0.0))
+		target_posture = float(t.get("posture", -1.0))
+		target_broken = bool(t.get("broken", false))
 	_talk = max(0.0, _talk - delta)
 	_quip_time = max(0.0, _quip_time - delta)
 	_pulse += delta
@@ -219,6 +223,13 @@ func _draw() -> void:
 		_text(tf, Vector2(view.x * 0.5 - w, top), target_name, int(24 * u), Color(0.96, 0.88, 0.7), w * 2.0)
 		var bar := Rect2(Vector2(view.x * 0.5 - w * 0.5, top + 10 * u), Vector2(w, h))
 		_iron_rail(bar, clampf(target_ratio, 0.0, 1.0), u)
+		if target_posture >= 0.0:
+			# Posture fills from the middle outwards, amber; white and pulsing when broken: strike now.
+			var pr := Rect2(bar.position + Vector2(0, 19 * u), Vector2(bar.size.x, 5 * u))
+			draw_rect(pr.grow(1.5 * u), Color(0.05, 0.04, 0.03, 0.9))
+			var half := pr.size.x * 0.5 * (1.0 if target_broken else clampf(target_posture, 0.0, 1.0))
+			var tone := Color(1.0, 0.95, 0.8, 0.65 + 0.35 * sin(_pulse * 12.0)) if target_broken else Color(0.95, 0.62, 0.12)
+			draw_rect(Rect2(Vector2(pr.get_center().x - half, pr.position.y), Vector2(half * 2.0, pr.size.y)), tone)
 
 ## Health rail: dark iron casing with rivets at the ends, recessed track, blood-red fill with a lit top edge and
 ## faint notches every tenth.

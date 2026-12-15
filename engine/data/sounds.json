@@ -107,6 +107,21 @@
   "block": [
    "foley/block"
   ],
+  "windup": [
+   "foley/windup"
+  ],
+  "whiff": [
+   "foley/whiff"
+  ],
+  "parry": [
+   "foley/parry"
+  ],
+  "posture_break": [
+   "foley/posture_break"
+  ],
+  "finisher": [
+   "foley/finisher"
+  ],
   "stone_grind": [
    "foley/stone_grind"
   ]

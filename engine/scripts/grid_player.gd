@@ -37,6 +37,8 @@ var viewmodel: Viewmodel
 
 var _busy := false
 var _queued := ""
+var _held := false
+var _hold_id := 0
 
 
 func setup(level_grid: Grid, start: Vector2i, start_facing: int) -> void:
@@ -76,7 +78,7 @@ func _unhandled_input(event: InputEvent) -> void:
 func request(action: String) -> void:
 	if dead:
 		return
-	if _busy:
+	if _busy or _held:
 		_queued = action
 		return
 	match action:
@@ -128,6 +130,29 @@ func swing() -> void:
 	if viewmodel:
 		viewmodel.swing()
 	_bump(0)
+
+
+## No input for a moment (the weight of a blow, the foe's answer); what is pressed meanwhile waits its turn.
+func hold(seconds: float) -> void:
+	_held = true
+	_hold_id += 1
+	var id := _hold_id
+	get_tree().create_timer(seconds).timeout.connect(func():
+		if id == _hold_id:
+			_held = false
+			if not _busy:
+				_done())
+
+
+## The view jerks when steel meets flesh.
+func jolt(strength: float) -> void:
+	if camera == null:
+		return
+	var tw := create_tween()
+	tw.tween_property(camera, "fov", 70.0 - 2.2 * strength, 0.03)
+	tw.parallel().tween_property(camera, "v_offset", -0.018 * strength, 0.03)
+	tw.tween_property(camera, "fov", 70.0, 0.18).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_OUT)
+	tw.parallel().tween_property(camera, "v_offset", 0.0, 0.18)
 
 
 ## Camera shake when hit.
@@ -184,7 +209,7 @@ func _animate(prop: String, value, time: float) -> void:
 func _done() -> void:
 	_busy = false
 	rotation.y = wrapf(rotation.y, -PI, PI)
-	if _queued != "":
+	if _queued != "" and not _held:
 		var a: String = _queued
 		_queued = ""
 		request(a)

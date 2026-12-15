@@ -483,3 +483,34 @@ static func _turned(outline: Array) -> ArrayMesh:
 				st.add_vertex(q[k])
 	st.generate_normals()
 	return st.commit()
+
+
+static var _danger: Array = []
+
+
+## A tile about to be struck: a red glow on the floor with a burning rim, pulsing.
+static func danger_tile() -> MeshInstance3D:
+	if _danger.is_empty():
+		var size := 64
+		var img := Image.create(size, size, false, Image.FORMAT_RGBA8)
+		for y in size:
+			for x in size:
+				var edge := maxf(absf(x + 0.5 - size / 2.0), absf(y + 0.5 - size / 2.0)) / (size / 2.0)
+				var rim := smoothstep(0.78, 0.9, edge) * (1.0 - smoothstep(0.93, 1.0, edge))
+				img.set_pixel(x, y, Color(1.0, 0.16 + 0.35 * rim, 0.04, clampf(0.2 + 0.8 * rim, 0.0, 1.0) if edge < 0.99 else 0.0))
+		var mat := StandardMaterial3D.new()
+		mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+		mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+		mat.albedo_texture = ImageTexture.create_from_image(img)
+		var plane := PlaneMesh.new()
+		plane.size = Vector2(0.94, 0.94)
+		plane.material = mat
+		_danger = [plane]
+	var mi := MeshInstance3D.new()
+	mi.mesh = _danger[0]
+	mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	mi.ready.connect(func():
+		var tw := mi.create_tween().set_loops()
+		tw.tween_property(mi, "transparency", 0.5, 0.35)
+		tw.tween_property(mi, "transparency", 0.0, 0.35))
+	return mi

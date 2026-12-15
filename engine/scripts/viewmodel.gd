@@ -130,11 +130,23 @@ func _set_pose(offset: Vector2, rot: float = 0.0) -> void:
 	_rot = rot
 
 
+## Heavy combat: the weapon is drawn back before the blow.
+var pace := 1.0
+
+
+func wind_up(seconds: float) -> void:
+	if _busy or _frames.is_empty():
+		return
+	var tw := create_tween().set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_OUT)
+	tw.tween_method(func(t: float): _set_pose(Vector2(0.09, -0.02) * t, 0.28 * t), 0.0, 1.0, seconds)
+
+
 func swing() -> void:
 	if _busy or _frames.is_empty():
 		return
 	_busy = true
 	var tw := create_tween().set_trans(Tween.TRANS_QUAD)
+	tw.set_speed_scale(1.0 / pace)
 	if not _arm.is_empty():
 		_gesture(tw, str(_arm[5]))
 		tw.finished.connect(func(): _busy = false)

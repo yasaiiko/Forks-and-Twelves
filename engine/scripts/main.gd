@@ -151,6 +151,10 @@ func _ready() -> void:
 		Session.in_title = true
 		Session.next_map = ""
 		get_tree().reload_current_scene())
+	# --combat=classic|heavy overrides the setting (tests, captures).
+	game.heavy_combat = str(options.get("combat", cfg.get_value("game", "combat", "heavy"))) == "heavy"
+	if player.viewmodel:
+		player.viewmodel.pace = 1.5 if game.heavy_combat else 1.0
 	game.setup(grid, player, loader.entities, int(options.get("seed", "1")))
 	game_hud.target_provider = game.target_info
 	game.echo_log = options.has("log")

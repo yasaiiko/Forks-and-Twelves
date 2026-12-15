@@ -374,6 +374,13 @@ func _draw() -> void:
 				Color.WHITE)
 		draw_string(tf, r.position + Vector2(92, 41) * u, "%d  %s" % [i + 1, str(_tabs[i][0]).strip_edges()],
 				HORIZONTAL_ALIGNMENT_LEFT, r.size.x - 100 * u, int(19 * u), GOLD if on else PALE)
+	# The hero's own figures, under the pockets: levels, brews and rings added up.
+	var at := _tab_rect(_tabs.size() - 1)
+	var figures: Array = _game.figures()
+	draw_string(f, Vector2(at.position.x, at.end.y + 22 * u), UiText.msg("hero_power", figures.slice(0, 2)),
+			HORIZONTAL_ALIGNMENT_CENTER, at.size.x, int(15 * u), PALE)
+	draw_string(f, Vector2(at.position.x, at.end.y + 42 * u), UiText.msg("hero_accuracy", [figures[2]]),
+			HORIZONTAL_ALIGNMENT_CENTER, at.size.x, int(15 * u), PALE)
 	# The pocket's contents, written on parchment.
 	var lp := _list_page()
 	draw_style_box(_style("parchment", Vector4(48, 48, 48, 48), 0, true), lp)
@@ -422,8 +429,19 @@ func _draw() -> void:
 			var notes: Array = _game.quest_log.duplicate()
 			notes.reverse()
 			desc = "\n\n".join(notes.slice(0, 4)) if not notes.is_empty() else UiText.msg("belt_empty")
-		draw_multiline_string(f, Vector2(sp.position.x + 36 * u, disc.y + 108 * u), desc, HORIZONTAL_ALIGNMENT_LEFT,
-				sp.size.x - 72 * u, int(17 * u), 8 if name == "Quest Log" else 7, INK)
+		var lines := 8 if name == "Quest Log" else 7
+		var top := disc.y + 108 * u
+		if int(GameRules.WEAPONS.get(name, [0, 0])[1]) > 0:
+			var w: Array = GameRules.WEAPONS[name]
+			var sheet := UiText.msg("weapon_sheet", w.slice(0, 3))
+			if _game.heavy_combat:
+				sheet += UiText.msg("weapon_posture", [int(GameRules.posture_damage(name, false))])
+			draw_string(f, Vector2(sp.position.x + 20 * u, top - 4 * u), sheet, HORIZONTAL_ALIGNMENT_CENTER,
+					sp.size.x - 40 * u, int(15 * u), RUBRIC)
+			top += 24 * u
+			lines = 6
+		draw_multiline_string(f, Vector2(sp.position.x + 36 * u, top), desc, HORIZONTAL_ALIGNMENT_LEFT,
+				sp.size.x - 72 * u, int(17 * u), lines, INK)
 		var ur := _use_rect()
 		var plate := _t("button_wide_hi" if _hover_use else "button_wide")
 		if plate:

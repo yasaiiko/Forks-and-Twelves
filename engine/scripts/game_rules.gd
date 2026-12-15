@@ -85,6 +85,27 @@ const HEAVY_MULTIPLIER := 2.0
 ## Families that telegraph heavy attacks: trolls, gargoyles, lava dweller; unknown families (bosses) too.
 const HEAVY_FAMILIES := [7, 9, 13]
 
+## Heavy combat (pause menu, "Combat"; the classic rules stay available). Every foe shows its blow a turn ahead on the
+## floor; you step out of it, guard or strike first. Blows and parries break its posture: then comes the finishing blow.
+const HV_HEALTH := 3.4
+const HV_DAMAGE := 1.45
+const HV_ACCURACY := 12  # added to the player's: whiffs feel bad when a blow costs this much
+const HV_DODGE_STAMINA := 15
+const HV_POSTURE := {"Sword": 22, "Flaming Sword": 22, "Vorpal Sword": 20, "War Hammer": 45, "Crossbow": 12,
+		"Heavy Crossbow": 25, "War Bow": 20, "Phoenix Eggs": 40, "Dragon's Breath": 18}
+const HV_POSTURE_HEAVY := 0.55  # trolls, gargoyles, lava dwellers and bosses lose this share of it
+const HV_PARRY := 45
+const HV_PERFECT_PARRY := 70  # guard raised on the very turn of the blow
+const HV_POSTURE_RECOVERY := 6  # per turn
+const HV_BROKEN_TURNS := 2
+const HV_OPENING := 1.4  # damage to a foe caught recovering from its own blow
+const HV_FINISHER := 2.5
+
+
+static func posture_damage(weapon: String, heavy: bool) -> float:
+	return float(HV_POSTURE.get(weapon, 15)) * (HV_POSTURE_HEAVY if heavy else 1.0)
+
+
 const POTION_HEAL := 40
 const LARGE_POTION_HEAL := 80
 

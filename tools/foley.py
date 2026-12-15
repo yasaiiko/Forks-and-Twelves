@@ -107,9 +107,73 @@ def ui_error(seed: int) -> np.ndarray:
     return knock / (np.max(np.abs(knock)) + 1e-9) + 0.6 * _mallet(165, 0.12, 40, seed)
 
 
-SOUNDS = {"block": block, "stone_grind": stone_grind, "ui_tick": ui_tick, "ui_confirm": ui_confirm,
+def _ring(n: int, base: float, partials, rng) -> np.ndarray:
+    t = np.arange(n) / RATE
+    return sum(a * np.sin(2 * np.pi * base * r * t + rng.uniform(0, 6.28)) * np.exp(-t * d) for r, a, d in partials)
+
+
+def windup(seed: int) -> np.ndarray:
+    """A foe draws back its blow: a low skin drum, felt more than heard."""
+    rng = np.random.default_rng(seed)
+    n = int(RATE * 0.6)
+    t = np.arange(n) / RATE
+    f = rng.uniform(52, 60) * (1 + 0.5 * np.exp(-t * 30))
+    skin = _band(rng.standard_normal(n), 90, 400, 2) * _env(n, 0.002, 30) * 0.5
+    return np.sin(2 * np.pi * np.cumsum(f) / RATE) * _env(n, 0.006, 8) + skin
+
+
+def whiff(seed: int) -> np.ndarray:
+    """A heavy weapon through empty air, then the floor."""
+    rng = np.random.default_rng(seed)
+    n = int(RATE * 0.6)
+    t = np.arange(n) / RATE
+    air = _band(rng.standard_normal(n), 250, 1600, 2) * np.exp(-((t - 0.13) / 0.06) ** 2)
+    late = np.clip(t - 0.24, 0, None)
+    thud = np.sin(2 * np.pi * 70 * late) * np.exp(-late * 18) * (t > 0.24)
+    return air * 1.6 + thud * 0.7
+
+
+def parry(seed: int) -> np.ndarray:
+    """Steel turned aside by steel: a clean long ring over the shield's knock."""
+    rng = np.random.default_rng(seed)
+    n = int(RATE * 1.1)
+    ring = _ring(n, rng.uniform(1150, 1300), ((1.0, 0.5, 4), (1.51, 0.3, 5), (2.76, 0.3, 7), (4.1, 0.15, 10)), rng)
+    clack = _band(rng.standard_normal(n), 1800, 6500) * _env(n, 0.0003, 70) * 0.8
+    thump = np.sin(2 * np.pi * 110 * np.arange(n) / RATE) * _env(n, 0.002, 24) * 0.6
+    return np.tanh(1.1 * (ring * _env(n, 0.001, 1.0) + clack + thump))
+
+
+def posture_break(seed: int) -> np.ndarray:
+    """Its guard gives way: a crack and a stagger."""
+    rng = np.random.default_rng(seed)
+    n = int(RATE * 0.8)
+    t = np.arange(n) / RATE
+    noise = rng.standard_normal(n)
+    x = _band(noise, 500, 3500) * _env(n, 0.0005, 35)
+    for at, amp in ((0.0, 1.0), (0.17, 0.6), (0.31, 0.35)):
+        k = np.clip(t - at, 0, None)
+        x += amp * np.sin(2 * np.pi * rng.uniform(62, 78) * k) * np.exp(-k * 16) * (t >= at)
+    return np.tanh(1.3 * x)
+
+
+def finisher(seed: int) -> np.ndarray:
+    """The last blow: a deep boom under a wet, heavy impact."""
+    rng = np.random.default_rng(seed)
+    n = int(RATE * 1.3)
+    t = np.arange(n) / RATE
+    noise = rng.standard_normal(n)
+    f = 44 + 60 * np.exp(-t * 22)
+    boom = np.sin(2 * np.pi * np.cumsum(f) / RATE) * _env(n, 0.002, 4.5)
+    flesh = _band(noise, 150, 1200) * _env(n, 0.001, 22) * 1.2
+    edge = _band(noise, 2500, 6000) * _env(n, 0.0005, 45) * 0.4
+    return np.tanh(1.5 * (boom + flesh + edge))
+
+
+SOUNDS = {"windup": windup, "whiff": whiff, "parry": parry, "posture_break": posture_break, "finisher": finisher,
+          "block": block, "stone_grind": stone_grind, "ui_tick": ui_tick, "ui_confirm": ui_confirm,
           "ui_back": ui_back, "ui_error": ui_error}
-PEAK = {"ui_tick": 0.2, "ui_confirm": 0.26, "ui_back": 0.22, "ui_error": 0.26}  # the rest: 0.8
+PEAK = {"ui_tick": 0.2, "ui_confirm": 0.26, "ui_back": 0.22, "ui_error": 0.26,
+        "windup": 0.55, "whiff": 0.5, "parry": 0.7}  # the rest: 0.8
 
 
 def write(path: str, x: np.ndarray, peak: float = 0.8) -> None:

@@ -25,12 +25,13 @@ func _initialize() -> void:
 	test_effects()
 	test_xp_curve()
 	test_special_weapons()
+	test_heavy_combat()
 	test_audio_map()
 	test_wall_normals()
 	test_lair()
 	test_m01_doors_and_hints()
 	# A script error aborts a test silently, so also require every check to have run.
-	var expected := 55 + extra_checks + (0 if skipped_levels else 5) + (0 if skipped_levels else 10)
+	var expected := 59 + extra_checks + (0 if skipped_levels else 5) + (0 if skipped_levels else 10)
 	if passed + failures != expected:
 		failures += 1
 		printerr("FAIL: %d of %d checks ran (script error?)" % [passed + failures - 1, expected])
@@ -405,6 +406,101 @@ func test_special_weapons() -> void:
 	check(GameRules.fire_damage("Flaming Sword", 10, 7) == 15 and GameRules.fire_damage("Sword", 10, 7) == 10, "flaming sword burns trolls more")
 	check(GayaStore.stock({}, 0).size() == GayaStore.GOODS.size() and GayaStore.stock({"War Bow": 1}, 9).size() \
 			== GayaStore.GOODS.size() + GayaStore.ARMOURY.size() - 1, "Gaya sells a weapon once, as the campaign advances")
+	game.free()
+
+
+## Heavy combat with two players against an orc: one only swings, the other steps aside, parries and finishes.
+func test_heavy_combat() -> void:
+	var game = preload("res://scripts/game.gd").new()
+	root.add_child(game)
+	current_scene = game
+	game.heavy_combat = true
+	game.paced = false
+	var tiles := []
+	tiles.resize(32 * 32)
+	tiles.fill(0)
+	game.grid = Grid.new(tiles)
+	game.player = GridPlayer.new()
+	game.add_child(game.player)
+	game.player.grid = game.grid
+	var fight := func(family: int, style: String, seed_value: int) -> Dictionary:
+		for m in game.monsters.values():
+			m["sprite"].free()
+		game.monsters.clear()
+		game.remains.clear()
+		game.player.cell = Vector2i(10, 10)
+		game.player.facing = 0
+		game.health = 100
+		game.dead = false
+		game.stamina = 100
+		game.xp = 0
+		game.blocking = false
+		game.rng.seed = seed_value
+		var st := GameRules.monster_stats(family, 0)
+		for k in ["health", "max_health"]:
+			st[k] = int(st[k] * GameRules.HV_HEALTH)
+		st["damage"] = int(st["damage"] * GameRules.HV_DAMAGE)
+		var sp := Sprite3D.new()
+		sp.hframes = 9
+		game.add_child(sp)
+		var m := {"cell": Vector2i(9, 10), "name": "Orc", "family": family, "alive": true, "awake": true, "hidden": false,
+				"sprite": sp, "heavy": GameRules.is_heavy(family), "winding": false, "stunned": 0, "fear": 0, "heal_cd": 0,
+				"fled": false, "stats": st}
+		game.monsters[m["cell"]] = m
+		var turns := 0
+		var broke := false
+		while m["alive"] and not game.dead and turns < 80:
+			turns += 1
+			broke = broke or int(m.get("broken", 0)) > 0
+			if style == "parry" and m["winding"] and game.stamina >= GameRules.STAMINA_BLOCK:
+				game.block()
+			elif style == "wait":
+				game.wait()
+			else:
+				game.player_attack()
+		return {"turns": turns, "won": not m["alive"], "health": game.health, "broke": broke}
+	var report := []
+	var ok := true
+	for family in [1, 0, 7]:
+		var brute := [0, 0, 0]
+		var skilled := [0, 0, 0]
+		for i in 20:
+			for pair in [["swing", brute], ["parry", skilled]]:
+				var f: Dictionary = fight.call(family, pair[0], 100 + i)
+				pair[1][0] += int(f["won"])
+				pair[1][1] += f["turns"]
+				pair[1][2] += f["health"]
+		report.append("family %d: swinging won %d/20 in %d turns, %d health left; parrying %d/20 in %d turns, %d left" % [family,
+				brute[0], brute[1] / 20, brute[2] / 20, skilled[0], skilled[1] / 20, skilled[2] / 20])
+		ok = ok and skilled[2] > brute[2] and skilled[0] >= brute[0] and skilled[0] >= 19
+	for line in report:
+		print("  ", line)
+	check(ok, "in heavy combat a guard pays better than swinging")
+	check(fight.call(7, "parry", 3)["broke"], "parries break a troll's posture")
+
+	# Stepping out of the marked tile: the blow hits the floor and the foe is left open.
+	fight.call(0, "none", 1)
+	for m in game.monsters.values():
+		m["sprite"].free()
+	game.monsters.clear()
+	game.player.cell = Vector2i(10, 10)
+	game.health = 100
+	game.dead = false
+	game.stamina = 100
+	var sp := Sprite3D.new()
+	sp.hframes = 9
+	game.add_child(sp)
+	var orc := {"cell": Vector2i(9, 10), "name": "Orc", "family": 0, "alive": true, "awake": true, "hidden": false, "sprite": sp,
+			"heavy": false, "winding": false, "stunned": 0, "fear": 0, "heal_cd": 0, "fled": false,
+			"stats": {"health": 200, "max_health": 200, "damage": 10, "accuracy": 75}}
+	game.monsters[orc["cell"]] = orc
+	game.wait()
+	check(orc["winding"] and orc["aim"] == [Vector2i(10, 10)] and game.health == 100 and game._marks.size() == 1,
+			"a foe marks the tile a turn before it strikes")
+	game.player.last_cell = game.player.cell
+	game.player.cell = Vector2i(10, 11)
+	game._on_player_acted()
+	check(game.health == 100 and orc["recover"] == 1 and game._marks.is_empty(), "stepping aside dodges the blow")
 	game.free()
 
 

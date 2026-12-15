@@ -79,6 +79,12 @@ ROLES = {
     # synthesized by tools/foley.py ("foley/<name>").
     "player_hurt": [231],
     "block": ["foley/block"],
+    # Heavy combat.
+    "windup": ["foley/windup"],
+    "whiff": ["foley/whiff"],
+    "parry": ["foley/parry"],
+    "posture_break": ["foley/posture_break"],
+    "finisher": ["foley/finisher"],
     "stone_grind": ["foley/stone_grind"],
 }
 

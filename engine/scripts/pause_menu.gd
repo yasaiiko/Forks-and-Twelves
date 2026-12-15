@@ -58,6 +58,7 @@ func _ready() -> void:
 	_add(_music_text(), _cycle_music)
 	_add(_language_text(), _cycle_language)
 	_add(_mouse_text(), _cycle_mouse)
+	_add(_combat_text(), _toggle_combat)
 	_main_button = _add(UiText.menu(48).strip_edges(), func(): quit_to_title.emit())  # "Main Menu"
 	_add(UiText.t("exit", "Quit game"), func(): get_tree().quit())
 	visible = false
@@ -219,6 +220,17 @@ func _cycle_mouse() -> void:
 	_save()
 	GridPlayer.mouse_scale = float(settings.get_value("input", "mouse", 0.35))
 	_buttons[7].text = _mouse_text()
+
+
+func _combat_text() -> String:
+	var heavy: bool = str(settings.get_value("game", "combat", "heavy")) == "heavy"
+	return UiText.msg("opt_combat", [UiText.msg("combat_heavy" if heavy else "combat_classic")])
+
+
+func _toggle_combat() -> void:
+	settings.set_value("game", "combat", "classic" if str(settings.get_value("game", "combat", "heavy")) == "heavy" else "heavy")
+	_save()
+	_buttons[8].text = _combat_text()
 
 
 const LANGUAGES := ["English", "Spanish", "French", "German", "Italian", "Dutch"]
