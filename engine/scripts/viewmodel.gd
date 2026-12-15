@@ -31,6 +31,21 @@ const TINT := {"Vorpal Sword": Color(0.75, 0.9, 1.35)}
 const HEIGHT := 0.56
 const REST := Vector2(0.06, 0.0)  # x from the centre (to the right), y up from the bottom
 
+## Painted weapons (tools/arms_sheet.py, gamedata/ui/arm_<name>_0_hd.png), used instead of the art above when present:
+## [picture, height, anchor in the picture, where the anchor sits (view heights: x from the centre, y below the bottom
+## edge), turn in radians, gesture].
+const ARMS := {
+	"Flaming Sword": ["flaming_sword", 0.6, Vector2(0.18, 0.95), Vector2(0.06, 0.03), 0.0, "chop"],
+	"War Hammer": ["war_hammer", 0.66, Vector2(0.15, 1.0), Vector2(0.1, 0.03), 0.0, "chop"],
+	"Crossbow": ["crossbow", 0.5, Vector2(0.86, 1.0), Vector2(0.4, 0.02), 0.0, "shoot"],
+	"Heavy Crossbow": ["heavy_crossbow", 0.54, Vector2(0.84, 1.0), Vector2(0.4, 0.02), 0.0, "shoot"],
+	"War Bow": ["war_bow", 1.0, Vector2(0.5, 1.0), Vector2(0.18, 0.27), 0.0, "shoot"],
+	"Phoenix Eggs": ["phoenix_eggs", 0.5, Vector2(0.35, 1.0), Vector2(0.22, 0.03), 0.0, "throw"],
+	"Medusa Scroll": ["medusa_scroll", 0.74, Vector2(0.5, 1.0), Vector2(0.12, 0.25), 0.0, "raise"],
+	"Dragon's Breath": ["dragons_breath", 0.58, Vector2(0.86, 0.94), Vector2(0.3, 0.12), 0.62, "push"],
+}
+var _arm: Array = []  # the ARMS entry in use, or empty
+
 static var _tex_cache: Dictionary = {}
 
 
@@ -85,6 +100,13 @@ func set_weapon(name: String) -> void:
 	if name == weapon:
 		return
 	weapon = name
+	_arm = []
+	var painted: Texture2D = _load("arm_%s_0" % ARMS[name][0]) if ARMS.has(name) else null
+	if painted:
+		_arm = ARMS[name]
+		_frames = [painted]
+		_swing_frame = null
+		return
 	var all := _load_frames(ART.get(name, "sword"))
 	if all.is_empty():
 		all = _load_frames("sword")
@@ -113,6 +135,10 @@ func swing() -> void:
 		return
 	_busy = true
 	var tw := create_tween().set_trans(Tween.TRANS_QUAD)
+	if not _arm.is_empty():
+		_gesture(tw, str(_arm[5]))
+		tw.finished.connect(func(): _busy = false)
+		return
 	# Draw back, then the swing frame across the view, then back to rest.
 	tw.tween_method(func(v: Vector2): _set_pose(v), Vector2.ZERO, Vector2(0.05, -0.04), 0.08).set_ease(Tween.EASE_OUT)
 	tw.tween_callback(func(): _swinging = true)
@@ -120,6 +146,33 @@ func swing() -> void:
 	tw.tween_callback(func(): _swinging = false)
 	tw.tween_method(func(v: Vector2): _set_pose(v), Vector2(0.0, -0.06), Vector2.ZERO, 0.18).set_ease(Tween.EASE_OUT)
 	tw.finished.connect(func(): _busy = false)
+
+
+## Moves the pose through keys of [offset, turn, seconds].
+func _keys(tw: Tween, keys: Array) -> void:
+	var from := [Vector2.ZERO, 0.0]
+	for k in keys:
+		var a := from
+		var b: Array = k
+		tw.tween_method(func(t: float): _set_pose(Vector2(a[0]).lerp(b[0], t), lerpf(a[1], b[1], t)), 0.0, 1.0, k[2])
+		from = [k[0], k[1]]
+
+
+func _gesture(tw: Tween, kind: String) -> void:
+	match kind:
+		"shoot":  # recoil
+			_keys(tw, [[Vector2(0.02, -0.07), 0.07, 0.05], [Vector2(0.01, -0.04), 0.03, 0.12], [Vector2.ZERO, 0.0, 0.2]])
+		"throw":  # up and away; another comes up from below
+			_keys(tw, [[Vector2(0.06, -0.08), 0.2, 0.1], [Vector2(-0.12, 0.2), -0.35, 0.09], [Vector2(0.0, -0.75), 0.0, 0.12],
+					[Vector2.ZERO, 0.0, 0.3]])
+		"raise":
+			_keys(tw, [[Vector2(0.0, 0.14), 0.0, 0.14], [Vector2(0.0, 0.14), 0.0, 0.3], [Vector2.ZERO, 0.0, 0.2]])
+		"push":
+			_keys(tw, [[Vector2(0.04, -0.06), 0.06, 0.08], [Vector2(-0.07, 0.08), -0.08, 0.1], [Vector2(-0.06, 0.07), -0.05, 0.25],
+					[Vector2.ZERO, 0.0, 0.2]])
+		_:  # chop across the view
+			_keys(tw, [[Vector2(0.08, 0.02), 0.35, 0.1], [Vector2(-0.12, 0.0), -1.15, 0.12], [Vector2(-0.14, -0.12), -1.3, 0.06],
+					[Vector2.ZERO, 0.0, 0.22]])
 
 
 ## Guard: the blade turned across the view, held until the player acts again.
@@ -192,6 +245,16 @@ func _process(delta: float) -> void:
 		x = view.x * 0.5 - 0.12 * view.y - _sway.x * view.y
 		y = view.y * 1.0 + drop * view.y * 0.7 + sin(Time.get_ticks_msec() / 500.0) * 0.006 * view.y
 		_sprite.modulate = Color.WHITE
+	elif not _arm.is_empty() and not _casting:
+		s = view.y * float(_arm[1]) / float(tex.get_height())
+		var anchor: Vector2 = _arm[2]
+		var at: Vector2 = _arm[3]
+		_sprite.scale = Vector2(s, s)
+		_sprite.offset = -Vector2(tex.get_width() * anchor.x, tex.get_height() * anchor.y)
+		_sprite.rotation = float(_arm[4]) + _rot
+		_sprite.modulate = Color.WHITE
+		x = view.x * 0.5 + (at.x + _offset.x - _sway.x) * view.y
+		y = view.y * (1.0 + at.y) - (_offset.y + _sway.y - bob) * view.y + drop * view.y * 0.9
 	_sprite.position = Vector2(x, y)
 	if _glow and _glow.texture:
 		_glow.visible = wand_up

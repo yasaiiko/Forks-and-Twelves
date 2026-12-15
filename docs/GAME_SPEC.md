@@ -142,7 +142,7 @@ both ways; a full start-to-finish run is not yet verified (see Part A).
 4. **Armor** deflection and durability, Armor Kits; **XP and levels**; status screen.
 5. **Potions, ale** ✅ and **status effects** from monsters (poison, drain, stun, petrify, fear) ❌.
 6. **World objects**: breakables, boulders, fire portals, moving walls, lava.
-7. **Gaya's shop** ✅ (barter, mood) and the special weapons ✅ (first-person art for the bows, eggs, scroll and breath still to do).
+7. **Gaya's shop** ✅ (barter, mood) and the special weapons ✅.
 8. **Monster abilities**; **cutscenes**.
 9. **Front end**: save slots, difficulty, help pages, statistics, level ranking, death menu, credits.
 
