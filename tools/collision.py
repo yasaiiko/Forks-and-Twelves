@@ -146,10 +146,9 @@ PILLAR_MIN_HEIGHT = 48   # game units (a tile is 64): taller than a step or a ta
 PILLAR_REACH = 20        # face centres within this distance of the tile centre (x and y)
 
 
-def mesh_pillars(surfaces, tiles, grid: int = 32, tile: int = 64, protect=frozenset(), floors=None) -> set:
+def mesh_pillars(surfaces, tiles, grid: int = 32, tile: int = 64, protect=frozenset()) -> set:
     """Tiles holding a column drawn only in the level mesh: tall vertical faces near the centre that surround it
-    in all 8 compass sectors. With `floors`, faces that start above body height do not count: rock hanging from the
-    ceiling is walked under (the Dragon's Lair)."""
+    in all 8 compass sectors."""
     sectors = {}
     for surf in surfaces:
         pos = surf["pos"]
@@ -166,8 +165,6 @@ def mesh_pillars(surfaces, tiles, grid: int = 32, tile: int = 64, protect=frozen
             c, r = int(cx // tile), int(cy // tile)
             if not (0 <= r < grid and 0 <= c < grid) or tiles[r * grid + c] & 4:
                 continue
-            if floors is not None and min(zs) >= floors[r * grid + c] + BODY_HIGH:
-                continue
             dx, dy = cx - (c + 0.5) * tile, cy - (r + 0.5) * tile
             if abs(dx) >= PILLAR_REACH or abs(dy) >= PILLAR_REACH:
                 continue
@@ -176,6 +173,45 @@ def mesh_pillars(surfaces, tiles, grid: int = 32, tile: int = 64, protect=frozen
             entry[1] = max(entry[1], max(zs) - min(zs))
     return {cell for cell, (secs, height) in sectors.items()
             if len(secs) == 8 and height >= PILLAR_MIN_HEIGHT and cell not in protect}
+
+
+SLICE_HEIGHTS = (18.0, 26.0)  # where standing_blocks cuts the mesh: above steps, below hanging rock
+SLICE_REACH = 28.0            # how far from the centre the cut still counts (a chamfered wall's middle is farther)
+SLICE_SECTORS = 7             # of 8 compass sectors
+
+
+def standing_blocks(surfaces, tiles, floors, grid: int = 32, tile: int = 64, protect=frozenset()) -> set:
+    """Tiles with a column, boulder or stalagmite standing in them: the mesh is cut at body height and its outline
+    there surrounds the centre. Rock hanging from the ceiling is not cut, so one walks under it (Dragon's Lair)."""
+    sectors = {}
+    for surf in surfaces:
+        pos = surf["pos"]
+        for i in range(0, len(pos) - 8, 9):
+            tri = [pos[i:i + 3], pos[i + 3:i + 6], pos[i + 6:i + 9]]
+            xs, ys, zs = [p[0] for p in tri], [p[1] for p in tri], [p[2] for p in tri]
+            for r in range(int((min(ys) - SLICE_REACH) // tile), int((max(ys) + SLICE_REACH) // tile) + 1):
+                for c in range(int((min(xs) - SLICE_REACH) // tile), int((max(xs) + SLICE_REACH) // tile) + 1):
+                    if not (0 <= r < grid and 0 <= c < grid) or tiles[r * grid + c] & 4 or (r, c) in protect:
+                        continue
+                    ox, oy = (c + 0.5) * tile, (r + 0.5) * tile
+                    for h in SLICE_HEIGHTS:
+                        z = floors[r * grid + c] + h
+                        if not min(zs) < z < max(zs):
+                            continue
+                        cut = []
+                        for a, b in ((0, 1), (1, 2), (2, 0)):
+                            if (zs[a] - z) * (zs[b] - z) < 0:
+                                k = (z - zs[a]) / (zs[b] - zs[a])
+                                cut.append((xs[a] + k * (xs[b] - xs[a]), ys[a] + k * (ys[b] - ys[a])))
+                        if len(cut) != 2:
+                            continue
+                        for step in range(9):
+                            dx = cut[0][0] + (cut[1][0] - cut[0][0]) * step / 8 - ox
+                            dy = cut[0][1] + (cut[1][1] - cut[0][1]) * step / 8 - oy
+                            if math.hypot(dx, dy) < SLICE_REACH:
+                                sectors.setdefault((r, c, h), set()).add(
+                                    int((math.degrees(math.atan2(dy, dx)) + 360) % 360 // 45))
+    return {(r, c) for (r, c, _), found in sectors.items() if len(found) >= SLICE_SECTORS}
 
 
 BODY_LOW, BODY_HIGH = 16.0, 44.0  # game units above the floor that a wall must cover to stop you
@@ -515,8 +551,9 @@ def main():
             bsp = f.read()
         events, _ = export_level.read_scripts(bsp)
         protect = event_cells(events) | {spawn_cell(bsp)} | item_cells(level.get("things", []))
-        pillars = mesh_pillars(level.get("surfaces", []), level["tiles"], protect=protect,
-                               floors=None if name in DYNAMIC_FLOORS else level["floor"])
+        pillars = mesh_pillars(level.get("surfaces", []), level["tiles"], protect=protect)
+        if name not in DYNAMIC_FLOORS:  # (no fixed body height there)
+            pillars &= standing_blocks(level.get("surfaces", []), level["tiles"], level["floor"], protect=protect)
         # A column never cuts off part of the level (in the last one they stood on the only way to half of it).
         for cell in sorted(pillars):
             if _cuts_off(mask, level["tiles"], cell, spawn_cell(bsp), pillars):

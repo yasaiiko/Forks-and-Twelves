@@ -158,8 +158,9 @@ engine shifts the camera away from it), unless closing one would cut off part of
 map_m02 (27, 26)) or it holds a script event; closing repeats until stable so no dead end is left. The engine
 also lets the player out of any tile with no allowed step (teleports, arrivals, old saves). Some columns have no BSP
 lines at all, only level geometry (map_m01 (6, 8) and (9, 8), map_m03 (16, 4), several in the hub, lava and m08): a
-walkable tile whose centre is surrounded in all 8 compass sectors by vertical faces at least 48 units tall, within
-20 units of the centre, is closed (rock hanging above body height does not count; never where that cuts off part of the level, nor the spawn tile or a tile with a script event).
+walkable tile whose centre is surrounded in all 8
+compass sectors by vertical faces at least 48 units tall, within 20 units, and also by the mesh outline cut at body
+height (18 or 26 units above the floor, at least 7 of 8 compass sectors within 28 units) is closed (rock hanging above body height does not count; never where that cuts off part of the level, nor the spawn tile or a tile with a script event).
 
 The level mesh adds three more rules (`tools/collision.py`), none of which may cut off part of the level, close a
 tile with a script event, the spawn tile or a tile holding a pick-up: a tile whose centre stands within 12 units of
