@@ -1262,7 +1262,29 @@ func _end_player_turn() -> void:
 	if ring == "Ring of Regeneration" and not dead:
 		health = min(max_health, health + GameRules.RING_REGEN)
 	_tick_effects()
+	_calm_after_fight()
 	_refresh_hud()
+
+
+const FIGHT_RANGE := 10  # tiles: an awake monster this close keeps the fight music going
+
+var _fight_seen := false
+
+
+## Ambush and boss music (map scripts start it) ends with the fight. The DS leaves it looping for the rest of the
+## level; here the level's own music returns once no awake monster is near.
+func _calm_after_fight() -> void:
+	if audio == null or audio.on_level_track():
+		_fight_seen = false
+		return
+	for m in monsters.values():
+		var off: Vector2i = m["cell"] - player.cell
+		if m["alive"] and m["awake"] and absi(off.x) + absi(off.y) <= FIGHT_RANGE:
+			_fight_seen = true
+			return
+	if _fight_seen:
+		_fight_seen = false
+		audio.calm_music()
 
 
 # --- monsters -----------------------------------------------------------------

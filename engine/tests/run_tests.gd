@@ -23,9 +23,10 @@ func _initialize() -> void:
 	test_effects()
 	test_xp_curve()
 	test_audio_map()
+	test_wall_normals()
 	test_m01_doors_and_hints()
 	# A script error aborts a test silently, so also require every check to have run.
-	var expected := 42 + (0 if skipped_levels else 5) + (0 if skipped_levels else 10)
+	var expected := 44 + (0 if skipped_levels else 5) + (0 if skipped_levels else 10)
 	if passed + failures != expected:
 		failures += 1
 		printerr("FAIL: %d of %d checks ran (script error?)" % [passed + failures - 1, expected])
@@ -342,7 +343,18 @@ func test_audio_map() -> void:
 	for i in 91:
 		a.index.append({"volume": 32 if i == 90 else 128})
 	check(absf(a.record_db(90) + 12.04) < 0.1 and a.record_db(5) == 0.0, "header volume 32 is -12 dB")
+	check(a.table["music"]["map_m02"] == a.table["music"]["map_m01"], "level 2 keeps level 1's calm music")
 	a.free()
+
+
+## Walls that meet others facing the opposite way keep their own normal (they went black when averaged).
+func test_wall_normals() -> void:
+	var a := [Vector3(0, 0, 0), Vector3(0, 1, 0), Vector3(1, 0, 0)]
+	var b := [Vector3(0, 0, 0), Vector3(-1, 0, 0), Vector3(0, -1, 0)]
+	b.reverse()
+	var v := PackedVector3Array(a + b)
+	var n := LevelLoader.new()._normals(v)
+	check(Array(n).all(func(x: Vector3) -> bool: return absf(absf(x.z) - 1.0) < 0.001), "opposed walls stay lit")
 
 
 ## Level 1 scripts: tiles beside the rune door (line 152) close it behind the player (op 16), they never open it;

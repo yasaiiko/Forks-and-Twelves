@@ -682,9 +682,43 @@ func _surface_arrays(pos: Array, uv: Array, col: Array, scale: float) -> Array:
 				c = c.lerp(Color.WHITE, BAKED_LIGHT_LIFT)
 			st.set_color(c)
 			st.add_vertex(Vector3(pos[i * 3], pos[i * 3 + 2], pos[i * 3 + 1]) * scale)
-	st.generate_normals()
+	var arrays := st.commit_to_arrays()
+	arrays[Mesh.ARRAY_NORMAL] = _normals(arrays[Mesh.ARRAY_VERTEX])
+	st.create_from_arrays(arrays)
 	st.generate_tangents()
 	return st.commit_to_arrays()
+
+
+const SMOOTH_ABOVE := 0.8  # faces that turn less than ~37 degrees blend; corners stay sharp
+
+
+## Per-vertex normals. SurfaceTool averages every face that meets at a point; in the DS meshes walls meet others
+## facing the opposite way, the sum cancels out and the wall goes black. Here only faces that nearly line up blend.
+func _normals(v: PackedVector3Array) -> PackedVector3Array:
+	var faces := PackedVector3Array()
+	var meeting := {}
+	for t in range(0, v.size() - 2, 3):
+		var f := (v[t + 2] - v[t]).cross(v[t + 1] - v[t])  # length = twice the area: big faces weigh more
+		faces.append(f)
+		for k in 3:
+			var at := Vector3i((v[t + k] * 1024.0).round())
+			if not meeting.has(at):
+				meeting[at] = PackedInt32Array()
+			meeting[at].append(t / 3)
+	var out := PackedVector3Array()
+	out.resize(v.size())
+	out.fill(Vector3.UP)
+	for t in range(0, v.size() - 2, 3):
+		var own := faces[t / 3].normalized()
+		if own == Vector3.ZERO:
+			continue
+		for k in 3:
+			var sum := Vector3.ZERO
+			for i in meeting[Vector3i((v[t + k] * 1024.0).round())]:
+				if faces[i].normalized().dot(own) > SMOOTH_ABOVE:
+					sum += faces[i]
+			out[t + k] = sum.normalized() if sum.length() > 1e-9 else own
+	return out
 
 
 func _material(dir: String, m: Dictionary) -> StandardMaterial3D:

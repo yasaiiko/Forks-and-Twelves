@@ -112,13 +112,14 @@ def monsters_from_arm9(path: str) -> dict:
 
 
 TITLE_MUSIC = 146   # started by the start-up code (playSound at 0x0201B450, looping)
-# Campaign order: a level with no music of its own keeps the track that was playing (the DS never stops it).
+# Campaign order: a level whose start-up script sets no music keeps the track that was playing.
 CAMPAIGN = ["map_m01", "map_m02", "map_m03", "map_m04", "map_forge", "map_m05", "map_m06", "map_m07", "map_m08"]
 SIDE_AREAS = {"map_lava": "map_hub", "map_bug": "map_hub"}  # reached from the Dragon's Lair
 
 
 def music_from_scripts(gamedata: str) -> dict:
-    """Level -> music record: the first music record its scripts play (EV_PLAYSOUND), else the one carried in."""
+    """Level -> music record: the one its start-up script plays (EV_PLAYSOUND in the events of tile 0,0), else the one
+    carried in. Music started anywhere else belongs to an ambush or a boss (level 2's record 145)."""
     index = json.load(open(os.path.join(gamedata, "sounds", "index.json"), encoding="utf-8"))
     music = {r["index"] for r in index if r.get("kind") == "music"}
     first = {}
@@ -128,7 +129,9 @@ def music_from_scripts(gamedata: str) -> dict:
         if not os.path.exists(path):
             continue
         level = json.load(open(path, encoding="utf-8"))
-        tracks = [c["args"][0] for c in level.get("commands", []) if c.get("op") == 42 and c["args"][0] in music]
+        commands = level.get("commands", [])
+        tracks = [c["args"][0] for e in level.get("events", []) if (e["row"], e["col"]) == (0, 0)
+                  for c in commands[e["start"]:e["start"] + e["count"]] if c.get("op") == 42 and c["args"][0] in music]
         if tracks:
             first[name] = tracks[0]
     out = {"map_menu": TITLE_MUSIC}
