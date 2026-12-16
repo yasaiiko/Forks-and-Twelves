@@ -516,35 +516,32 @@ static func danger_tile() -> MeshInstance3D:
 	return mi
 
 
-## A ball of magic light: a bright core in a soft halo, lighting the walls it passes.
-static func bolt(color: Color, size: float) -> Node3D:
+## The wand's projectile: the spell's own drawing (tools/bolt_sheet.py), turning as it flies. It faces +Z.
+static func bolt(spell: String, color: Color, size: float) -> Node3D:
 	var node := Node3D.new()
-	var fade := Gradient.new()
-	fade.set_color(0, Color.WHITE)
-	fade.set_color(1, Color(color, 0.0))
-	fade.add_point(0.25, color)
-	var tex := GradientTexture2D.new()
-	tex.gradient = fade
-	tex.fill = GradientTexture2D.FILL_RADIAL
-	tex.fill_from = Vector2(0.5, 0.5)
-	tex.fill_to = Vector2(1.0, 0.5)
-	var mat := StandardMaterial3D.new()
-	mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
-	mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
-	mat.blend_mode = BaseMaterial3D.BLEND_MODE_ADD
-	mat.billboard_mode = BaseMaterial3D.BILLBOARD_ENABLED
-	mat.billboard_keep_scale = true
-	mat.albedo_texture = tex
-	var quad := QuadMesh.new()
-	quad.size = Vector2(0.34, 0.34) * size
-	quad.material = mat
-	var mi := MeshInstance3D.new()
-	mi.mesh = quad
-	mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-	node.add_child(mi)
+	var picture := Sprite3D.new()
+	picture.name = "Picture"
+	picture.texture = Viewmodel._load("bolt_" + spell.to_lower())
+	if picture.texture:
+		picture.pixel_size = 0.62 * size / picture.texture.get_width()
+	picture.shaded = false
+	picture.double_sided = true
+	picture.texture_filter = BaseMaterial3D.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS
+	picture.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	node.add_child(picture)
+	picture.ready.connect(func():
+		var tw := picture.create_tween().set_loops()
+		if spell == "Lightning":  # it crackles instead: another turn and size every instant
+			for a in [0.0, 2.1, 4.4, 1.2]:
+				tw.tween_callback(func():
+					picture.rotation.z = a
+					picture.scale = Vector3.ONE * (0.9 + 0.06 * a))
+				tw.tween_interval(0.05)
+		else:
+			tw.tween_property(picture, "rotation:z", -TAU, 0.55).from(0.0))
 	var light := OmniLight3D.new()
 	light.light_color = color
-	light.light_energy = 2.5 * size
+	light.light_energy = 1.4 * size
 	light.omni_range = 2.5
 	node.add_child(light)
 	return node

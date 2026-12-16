@@ -201,7 +201,7 @@ func cast_spell() -> void:
 	wand_energy -= cost
 	_cast_this_turn = true
 	if paced:
-		await _bolt(SPELL_COLORS.get(spell, Color.WHITE), 1.0)
+		await _bolt(spell, SPELL_COLORS.get(spell, Color.WHITE), 1.0)
 	if t.x < 0:
 		_end_player_turn()  # it burst against the wall
 		return
@@ -246,8 +246,8 @@ func cast_spell() -> void:
 	_end_player_turn()
 
 
-## The wand's ball of light: it flies from the hand to the first foe or wall, and bursts there.
-func _bolt(color: Color, size: float) -> void:
+## The wand's projectile: it flies from the hand to the first foe or wall, and bursts there.
+func _bolt(kind: String, color: Color, size: float) -> void:
 	var c := player.cell
 	var tiles := 0
 	while tiles < 8 and grid.can_step(c, player.facing):
@@ -257,18 +257,21 @@ func _bolt(color: Color, size: float) -> void:
 			break
 	var ahead: Vector3 = Grid.cell_to_world(Grid.DIRS[player.facing], 0.0) - Grid.cell_to_world(Vector2i.ZERO, 0.0)
 	var eye := GridPlayer.EYE_HEIGHT
-	var from := Grid.cell_to_world(player.cell, grid.floor_at(player.cell) + eye - 0.13) + ahead * 0.3
+	var from := Grid.cell_to_world(player.cell, grid.floor_at(player.cell) + eye - 0.13) + ahead * 0.55
 	var to := Grid.cell_to_world(c, grid.floor_at(c) + eye - 0.1) + ahead * (-0.15 if is_occupied(c) else 0.4)
-	var ball := Fx.bolt(color, size)
+	var ball := Fx.bolt(kind, color, size)
 	add_child(ball)
 	ball.position = from
-	var time := 0.08 + 0.065 * tiles
+	ball.basis = Basis.looking_at(ahead)
+	ball.scale = Vector3.ONE * 0.45
+	var time := 0.14 + 0.09 * tiles
 	_striking = true
 	player.hold(time + 0.05)
 	var tw := ball.create_tween()
 	tw.tween_property(ball, "position", to, time)
-	tw.tween_property(ball, "scale", Vector3.ONE * 3.2, 0.07)
-	tw.tween_property(ball, "scale", Vector3.ONE * 0.01, 0.13)
+	tw.parallel().tween_property(ball, "scale", Vector3.ONE, minf(0.18, time))
+	tw.tween_property(ball, "scale", Vector3.ONE * 1.7, 0.12)
+	tw.parallel().tween_property(ball.get_node("Picture"), "modulate:a", 0.0, 0.16)
 	tw.tween_callback(ball.queue_free)
 	await get_tree().create_timer(time).timeout
 	_striking = false
@@ -359,7 +362,7 @@ func player_attack() -> void:
 		if weapon == "Ellon's Spark" and paced:
 			_wsfx("fire")
 			player.swing()
-			await _bolt(Color(0.55, 0.8, 1.0), 0.6)
+			await _bolt("Force", Color(0.55, 0.6, 1.0), 0.55)
 			if t.x >= 0:
 				_strike(monsters[t])
 			_end_player_turn()

@@ -107,6 +107,7 @@ tests/        Tool tests (python -m unittest discover tests)
 python tools/remaster.py upscale gamedata/levels   # AI x4 textures and sprites (realesrgan-ncnn-vulkan), cached
 python tools/audio_remaster.py gamedata/sounds     # 48 kHz remastered, sweetened audio
 python tools/foley.py gamedata/sounds/foley        # effects the DS never had (shield block, stone, menu taps)
+python tools/bolt_sheet.py gamedata                   # the wand's projectiles, from the ROM or your own painted sheet
 python tools/ui_frame.py gamedata/levels gamedata/ui   # wood-and-iron frames from the game's own planks
 python tools/icon_sheet.py --kit gamedata/ui/ui_kit_sheet.jpg      # cut a painted UI kit (buttons, plaques)
 python tools/icon_sheet.py gamedata/ui/item_icon_sheet.jpg --pixel 40   # item icons as 90s pixel art
