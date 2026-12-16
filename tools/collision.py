@@ -643,6 +643,10 @@ def spawn_cell(bsp: bytes):
     return (sp["row"], sp["col"]) if isinstance(sp, dict) else tuple(sp[:2])
 
 
+# Drawn over the stone, never in the way: puddles, blood, ivy, coal, cobwebs, banners, rings.
+SOFT = {132, 161, 163, 175, 176, 177, 182, 190}
+
+
 def main():
     if len(sys.argv) != 3:
         sys.exit(__doc__)
@@ -654,13 +658,14 @@ def main():
         with open(path, encoding="utf-8") as f:
             level = json.load(f)
         mask = level_move_blocks(data_root, name, level["commands"])
+        solid = [f for f in level.get("surfaces", []) if level["materials"][f["material"]].get("shader") not in SOFT]
         with open(os.path.join(data_root, "maps", name + ".bsp"), "rb") as f:
             bsp = f.read()
         events, _ = export_level.read_scripts(bsp)
         protect = event_cells(events) | {spawn_cell(bsp)} | item_cells(level.get("things", []))
-        pillars = mesh_pillars(level.get("surfaces", []), level["tiles"], protect=protect)
+        pillars = mesh_pillars(solid, level["tiles"], protect=protect)
         if name not in DYNAMIC_FLOORS:  # (no fixed body height there)
-            pillars &= standing_blocks(level.get("surfaces", []), level["tiles"], level["floor"], protect=protect)
+            pillars &= standing_blocks(solid, level["tiles"], level["floor"], protect=protect)
         # A column never cuts off part of the level (in the last one they stood on the only way to half of it).
         for cell in sorted(pillars):
             if _cuts_off(mask, level["tiles"], cell, spawn_cell(bsp), pillars):
@@ -668,7 +673,7 @@ def main():
             else:
                 close_tiles(mask, [cell])
         if name not in DYNAMIC_FLOORS:
-            stacked = stacked_floors(level.get("surfaces", []), level["tiles"], level["floor"], mask, spawn_cell(bsp))
+            stacked = stacked_floors(solid, level["tiles"], level["floor"], mask, spawn_cell(bsp))
             if stacked:
                 print(f"{name}: stacked floors {stacked}")
             # A statue's floor is the top of its pedestal: right for drawing it, but nobody walks there.
@@ -678,7 +683,7 @@ def main():
         # Inside walls: only tiles you must stand on are kept (enter/leave events, pick-ups, the spawn); a tile may go
         # if all it cuts off is other such tiles or tiles whose events are used from outside.
         walk_protect = walk_event_cells(events, level["commands"]) | {spawn_cell(bsp)} | item_cells(level.get("things", []))
-        inside = tiles_inside_walls(level.get("surfaces", []), level["tiles"], level["floor"], protect=walk_protect)
+        inside = tiles_inside_walls(solid, level["tiles"], level["floor"], protect=walk_protect)
         use_only = event_cells(events) - walk_protect
         inside -= {cell for cell in inside if _cuts_off(mask, level["tiles"], cell, spawn_cell(bsp), inside | use_only)}
         close_tiles(mask, inside)
@@ -689,18 +694,18 @@ def main():
         if steps:
             print(f"{name}: {len(steps)} too-tall steps closed {steps[:12]}")
         before = list(mask)
-        walls = mesh_wall_blocks(level.get("surfaces", []), level["tiles"], level["floor"], mask, protect=protect)
+        walls = mesh_wall_blocks(solid, level["tiles"], level["floor"], mask, protect=protect)
         level["move_block"] = mask
-        level["stand"] = stand_offsets(level.get("surfaces", []), level["tiles"], level["floor"])
+        level["stand"] = stand_offsets(solid, level["tiles"], level["floor"])
         if name not in DYNAMIC_FLOORS:
             before_walls = _reachable(mask, level["tiles"], spawn_cell(bsp), 32)
             # Plain floor, and whatever holds an event or a pick-up; tiles of code 1 hold walls and may go.
             matters = {(r, c) for r, c in before_walls if not level["tiles"][r * 32 + c] & 1}
             matters |= (walk_protect | event_cells(events)) & before_walls
-            closed, kept = wall_crossings(level.get("surfaces", []), level["tiles"], level["floor"], mask, level["stand"],
+            closed, kept = wall_crossings(solid, level["tiles"], level["floor"], mask, level["stand"],
                                           spawn_cell(bsp), matters)
             print(f"{name}: {len(closed)} steps through mesh walls closed, kept {kept}")
-            void = void_tiles(level.get("surfaces", []), level["tiles"], level["floor"], mask, level["stand"],
+            void = void_tiles(solid, level["tiles"], level["floor"], mask, level["stand"],
                               spawn_cell(bsp), matters)
             if void:
                 print(f"{name}: corners without floor closed {void}")

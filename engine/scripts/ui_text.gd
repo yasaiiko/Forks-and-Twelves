@@ -70,6 +70,7 @@ const MESSAGES := {
 	"guard_beaten": ["You beat down the guard of %s!", "¡Le bajas la guardia a %s!"],
 	"holds_blow": ["%s holds its blow...", "%s retiene el golpe..."],
 	"on_guard": ["  ·  on guard", "  ·  en guardia"],
+	"save_failed": ["The game could not be saved!", "¡No se ha podido guardar la partida!"],
 	"finisher": ["FINISHING BLOW!", "¡GOLPE DE GRACIA!"],
 	"whiff": ["%s strikes the empty floor.", "%s golpea el suelo vacío."],
 	"opt_mouse": ["Mouse: %d%%", "Ratón: %d%%"],

@@ -5,6 +5,7 @@ extends Control
 
 signal new_game(difficulty: int, hero: String)
 signal continue_game
+signal load_game
 signal options
 signal quit_game
 
@@ -14,6 +15,7 @@ const DIM := Color(0.62, 0.56, 0.46)
 
 var audio = null          # GameAudio, for the original menu sounds
 var can_continue := false
+var continue_note := ""    # the save Continue opens: "Prison, level 3"
 var _notes: Array = []     # one line under the list about the chosen entry
 var _note: Label
 
@@ -134,7 +136,9 @@ func show_main() -> void:
 	_page = "main"
 	var items: Array = []
 	if can_continue:
-		items.append([UiText.menu(15), func(): continue_game.emit()])
+		var label := UiText.menu(15).strip_edges()
+		items.append([label + ("  (%s)" % continue_note if continue_note != "" else ""), func(): continue_game.emit()])
+		items.append([UiText.msg("load_game"), func(): load_game.emit()])
 	items.append([UiText.menu(16), show_difficulty])
 	items.append([UiText.menu(17), func(): options.emit()])
 	items.append([UiText.menu(19), func(): _show_page(UiText.menu(22), UiText.msg("menu_help"))])

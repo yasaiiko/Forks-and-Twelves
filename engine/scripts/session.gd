@@ -56,6 +56,7 @@ func has_next() -> bool:
 
 
 func new_campaign(setting: int = 0, chosen := "") -> void:
+	just_loaded = false
 	hero = chosen if chosen != "" else "warrior"
 	new_hero = chosen != ""
 	in_title = false
@@ -130,6 +131,7 @@ const SAVE_PATH := "user://savegame.json"  # the autosave, written as every leve
 const SLOTS := ["quick", "1", "2", "3", "4", "5"]
 ## A saved game's level state (Game.snapshot) to put back once its level has loaded.
 var snapshot := {}
+var just_loaded := false  # no autosave over a game that was only loaded: Continue would lose the player's own save
 ## The level's own name ("Entrance Hall"), set by main.gd as a level loads: shown in the save slots.
 var area_title := ""
 
@@ -244,6 +246,7 @@ func load_slot(slot: String) -> bool:
 	hero = str(data.get("hero", "warrior"))
 	weapon = str(data.get("weapon", ""))
 	spell = str(data.get("spell", "Force"))
+	just_loaded = true
 	snapshot = data.get("level", {})
 	if snapshot.has("player"):
 		var p: Array = snapshot["player"]

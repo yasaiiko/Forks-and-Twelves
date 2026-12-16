@@ -162,7 +162,7 @@ func _ready() -> void:
 	game.register_doors(loader.doors, loader.data.get("doors", []), loader.data.get("commands", []))
 	if not options.has("map") and not title_mode:
 		Session.restore(game)
-		if Session.snapshot.is_empty():
+		if Session.snapshot.is_empty() and not Session.just_loaded:
 			Session.save()  # autosave at the start of a level (not when a save from mid-level is being loaded)
 	game.level_cleared.connect(_on_level_cleared)
 	game.level_name = Session.area_title if Session.area_title != "" else Session.level_title(map_name)
@@ -196,6 +196,8 @@ func _ready() -> void:
 	if not Session.snapshot.is_empty() and not title_mode:
 		game.apply_snapshot(Session.snapshot)
 	Session.snapshot = {}
+	if not title_mode:
+		Session.just_loaded = false
 	automap = Automap.new()
 	automap.grid = grid
 	for cell in vm.events:
@@ -276,8 +278,10 @@ func _save_to(slot: String) -> void:
 	if game_hud.dialog_open():
 		game_hud.log_message(UiText.msg("save_busy"))
 		return
-	if Session.save_slot(slot, game, current_map):
+	if Session.save_slot(slot, game, current_map) and not Session.slot_info(slot).is_empty():
 		game_hud.log_message(UiText.msg("saved_quick") if slot == "quick" else UiText.msg("saved", [slot]))
+	else:
+		game_hud.log_message(UiText.msg("save_failed"))
 
 
 func _load_from(slot: String) -> void:
@@ -645,6 +649,9 @@ func _enter_title() -> void:
 	menu = MainMenu.new()
 	menu.audio = audio
 	menu.can_continue = Session.has_save()
+	if menu.can_continue:
+		var last := Session.slot_info(Session.latest_slot())
+		menu.continue_note = "%s, %s" % [last.get("title", ""), UiText.msg("lvl", [last.get("level", 1)])]
 	layer.add_child(menu)
 	menu.continue_game.connect(func():
 		if Session.load_save():
@@ -652,6 +659,9 @@ func _enter_title() -> void:
 	menu.new_game.connect(func(d: int, hero: String):
 		Session.new_campaign(d, hero)
 		get_tree().reload_current_scene())
+	menu.load_game.connect(func():
+		pause_menu.open(true)
+		pause_menu._open_slots(false))
 	menu.options.connect(func():
 		pause_menu.open(true))
 	menu.quit_game.connect(func(): get_tree().quit())
@@ -757,6 +767,17 @@ func _autoplay(keys: String) -> void:
 		elif k == "m" and automap:
 			automap.visible = true
 			automap.queue_redraw()
+		elif k == "c":  # Continue on the main menu
+			if menu:
+				menu.continue_game.emit()
+				return
+		elif k == "p":  # save in slot 2 from the pause menu, as a click would
+			pause_menu.open()
+			pause_menu._open_slots(true)
+			for b in pause_menu._slots.get_children():
+				if b is Button and UiText.msg("slot_n", ["2"]) in b.text:
+					b.pressed.emit()
+					break
 		elif k == "t":
 			game.cycle_spell()
 		elif map.has(k):
