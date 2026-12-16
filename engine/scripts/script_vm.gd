@@ -131,6 +131,26 @@ static func matches(c: Dictionary, trigger: int, dir: int) -> bool:
 
 
 ## Tile states live in `fired` (saved per map by Session) under "state", keyed "row,col".
+## The hidden tile whose script the game itself runs when the level's boss falls (its doors open again).
+const BOSS_DEATH := Vector2i(2, 0)
+
+
+func boss_died() -> void:
+	if events.has(BOSS_DEATH) and not fired.has("boss"):
+		fired["boss"] = true
+		_trigger_tile(BOSS_DEATH, 0)
+
+
+## A loaded game: levers already pulled (their tile has moved to its "jammed" state) lie over.
+func restore_levers() -> void:
+	for cell in events:
+		for e in events[cell]:
+			for i in range(int(e["start"]), int(e["start"]) + int(e["count"])):
+				if commands[i]["name"] == "EV_SWITCHON" and _state(cell) > 0:
+					var a: Array = commands[i]["args"]
+					game.pull_lever(Vector2i(int(a[1]), int(a[0])), true, false)
+
+
 func _state(cell: Vector2i) -> int:
 	return int(fired.get("state", {}).get("%d,%d" % [cell.x, cell.y], 0))
 
@@ -492,6 +512,9 @@ func _run(c: Dictionary) -> bool:
 					_set_state(t, max(0, _state(t) - 1))
 				_:
 					unknown["EV_CHANGESTATE %d" % int(c["op"])] = 1
+		"EV_SWITCHON", "EV_SWITCHOFF":
+			if game.has_method("pull_lever"):
+				game.pull_lever(Vector2i(int(a[1]), int(a[0])), c["name"] == "EV_SWITCHON")
 		"EV_AWARDSECRET":
 			game.award_secret()
 		"EV_CRYSTALHEAL":

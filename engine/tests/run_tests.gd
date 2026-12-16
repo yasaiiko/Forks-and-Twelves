@@ -33,7 +33,7 @@ func _initialize() -> void:
 	test_lair()
 	test_m01_doors_and_hints()
 	# A script error aborts a test silently, so also require every check to have run.
-	var expected := 82 + extra_checks + (0 if skipped_levels else 5) + (0 if skipped_levels else 10)
+	var expected := 82 + extra_checks + (0 if skipped_levels else 8) + (0 if skipped_levels else 10)
 	if passed + failures != expected:
 		failures += 1
 		printerr("FAIL: %d of %d checks ran (script error?)" % [passed + failures - 1, expected])
@@ -250,6 +250,9 @@ class FakeGame:
 		line_ops.append(["close", line])
 	func set_line_locked(line: int, value: bool) -> void:
 		line_ops.append(["lock" if value else "unlock", line])
+	var shown: Array = []
+	func set_entity_visible(index: int, _on = true, _c = null) -> void:
+		shown.append(index)
 	func lerp_flat(flat: int, height: float, _ms: int) -> void:
 		flats[flat] = height
 
@@ -271,6 +274,24 @@ func test_lever_states() -> void:
 	g.hud.said.clear()
 	vm.on_use(lever, 0)
 	check("\n".join(g.hud.said).contains("jammed"), "second pull is jammed: " + "\n".join(g.hud.said))
+	# Sonya's room: open until it shuts behind you, and again once she is dead.
+	var game = preload("res://scripts/game.gd").new()
+	game.find_traps(level["events"], level["doors"], level["commands"])
+	check(game.trap_doors.keys().size() == 2 and game.trap_doors.has(Vector2i(14, 28)) and game.trap_doors.has(Vector2i(16, 28)),
+			"the boss room's doors start free: %s" % [game.trap_doors.keys()])
+	game.free()
+	g.line_ops.clear()
+	vm.boss_died()
+	check(["open", 104] in g.line_ops and ["open", 230] in g.line_ops, "her death opens both doors")
+	var loader := LevelLoader.new()
+	loader.data = level
+	for thing in level["things"]:
+		if str(thing.get("name", "")) == "Lever":
+			var node := Node3D.new()
+			loader._hang_on_wall(node, thing, loader.grid(), 1.0 / 64.0)
+			if is_equal_approx(node.position.x, 11.5):  # the arena's: on the wall under the gallery, seen from the north
+				check(node.position.y == 0.0 and is_equal_approx(node.rotation.y, PI / 2), "the arena's lever is on the wall")
+			node.free()
 	check(g.flats.get(0, -1.0) == 14.0, "first pull lowers the water to 14: %s" % g.flats)
 
 

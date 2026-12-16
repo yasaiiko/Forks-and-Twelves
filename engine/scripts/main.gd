@@ -159,6 +159,7 @@ func _ready() -> void:
 	game.setup(grid, player, loader.entities, int(options.get("seed", "1")))
 	game_hud.target_provider = game.target_info
 	game.echo_log = options.has("log")
+	game.find_traps(loader.data.get("events", []), loader.data.get("doors", []), loader.data.get("commands", []))
 	game.register_doors(loader.doors, loader.data.get("doors", []), loader.data.get("commands", []))
 	if not options.has("map") and not title_mode:
 		Session.restore(game)
@@ -196,6 +197,7 @@ func _ready() -> void:
 	if not Session.snapshot.is_empty() and not title_mode:
 		game.apply_snapshot(Session.snapshot)
 	Session.snapshot = {}
+	vm.restore_levers()
 	if not title_mode:
 		Session.just_loaded = false
 	automap = Automap.new()

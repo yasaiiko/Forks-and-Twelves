@@ -21,6 +21,7 @@ const FAMILY := {
 	13: [50, 12, 70],  # lava dweller
 }
 const BOSS := [140, 16, 80]
+const SCRIPTED_BOSSES := [17, 18, 19, 20]  # Bruul, Sonya, Kai'Laria, the Vaettir: the level answers to their death
 ## Monster abilities by family, from the original combat messages (Poisoned!, Drained!, %1 is healed!,
 ## %1 dodged!, %1 flees!). Chances and amounts provisional.
 const POISON := {3: [0.25, 3, 5], 12: [0.2, 2, 4]}  # family: [chance, damage per turn, turns]

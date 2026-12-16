@@ -309,6 +309,39 @@ func _highest_part(parts: Array, cache: Dictionary) -> String:
 	return best
 
 
+const CAGE_TOP := 56.0  # game units above its foot: the ring it hangs from
+const LEVER_PIN := Vector3(13, 22, 12)  # the handle's axle on the plate (x out of the wall)
+const LEVER_UP := 1.45  # radians
+
+
+## A slow swing, never quite the same twice.
+func _sway(node: Node3D) -> void:
+	for axis in ["rotation:x", "rotation:z"]:
+		var reach := randf_range(0.05, 0.1)
+		var half := randf_range(1.3, 1.9)
+		var tw := node.create_tween().set_loops().set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN_OUT)
+		tw.tween_property(node, axis, reach, half).from(-reach)
+		tw.tween_property(node, axis, -reach, half)
+
+
+## Levers stand on a tile's edge: against that wall, looking at the side you can stand on, at that floor's height.
+func _hang_on_wall(node: Node3D, t: Dictionary, g: Grid, scale: float) -> void:
+	var col := float(t["x"]) / 64.0
+	var line := float(t["y"]) / 64.0
+	var across := is_equal_approx(col, roundf(col))  # on a north-south wall
+	var sides := [[Vector2i(int(line), int(roundf(col))), 0.0], [Vector2i(int(line), int(roundf(col)) - 1), PI]] if across \
+			else [[Vector2i(int(roundf(line)) - 1, int(col)), PI / 2], [Vector2i(int(roundf(line)), int(col)), -PI / 2]]
+	var best: Array = sides[0]
+	var score := INF
+	for s in sides:
+		var value := g.floor_at(s[0]) + (0.0 if g.is_walkable(s[0]) else 100.0) + (1.0 if g.at(s[0]) & 1 else 0.0)
+		if value < score:
+			score = value
+			best = s
+	node.rotation.y = best[1]
+	node.position = Vector3(float(t["x"]) * scale, g.floor_at(best[0]), float(t["y"]) * scale)
+
+
 func _build_things(dir: String, scale: float) -> Node3D:
 	var layer := Node3D.new()
 	layer.name = "Things"
@@ -407,6 +440,7 @@ func _build_things(dir: String, scale: float) -> Node3D:
 		if props.has(key):
 			var potion := remaster and str(t.get("name", "")) in POTIONS
 			var holder: Node3D = null
+			var swing: Node3D = null
 			if potion:
 				# Potions float, turn slowly and bubble so they read as pick-ups.
 				holder = Node3D.new()
@@ -429,6 +463,32 @@ func _build_things(dir: String, scale: float) -> Node3D:
 				mi.mesh = prop_cache[part]
 				if holder:
 					holder.add_child(mi)
+				elif str(t.get("name", "")) == "Cage":
+					# Hung from the ceiling: it swings from its ring, each one at its own pace.
+					if swing == null:
+						swing = Node3D.new()
+						swing.position = base_pos + Vector3(0, lift + CAGE_TOP * scale, 0)
+						layer.add_child(swing)
+						_sway(swing)
+						record["nodes"].append(swing)
+					mi.position = Vector3(0, -CAGE_TOP * scale, 0)
+					swing.add_child(mi)
+				elif str(t.get("name", "")) == "Lever":
+					if swing == null:
+						swing = Node3D.new()
+						layer.add_child(swing)
+						_hang_on_wall(swing, t, g, scale)
+						record["nodes"].append(swing)
+					if str(data["prop_meshes"][part]["texture"]) == "prop_174.png":
+						# The wooden handle turns about the corner of its plate: up at rest, to the right when pulled.
+						var pin := Node3D.new()
+						pin.position = LEVER_PIN * scale
+						pin.rotation.x = LEVER_UP
+						swing.add_child(pin)
+						pin.add_child(mi)
+						record["lever"] = pin
+					else:
+						swing.add_child(mi)
 				elif str(t.get("name", "")) == "Roasting Meat" and part == _highest_part(props[key], prop_cache):
 					# The roast turns on its spit over the fire: spin it about its long axis, through its middle.
 					var box: AABB = mi.mesh.get_aabb()

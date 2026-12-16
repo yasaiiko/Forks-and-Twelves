@@ -1502,6 +1502,9 @@ func apply_snapshot(s: Dictionary) -> void:
 	locked.clear()
 	for a in s.get("locked", []):
 		locked[cell_of.call(a)] = true
+	for cell in trap_doors:  # saves from when these started locked
+		if scripts and not scripts.fired.has(str(trap_doors[cell])):
+			locked.erase(cell)
 	var water: Dictionary = s.get("water", {})
 	for f in water:
 		lerp_flat(int(f), float(water[f][0]) * 64.0, 0)
@@ -1616,6 +1619,52 @@ func register_doors(door_nodes: Dictionary, door_data: Array, commands: Array) -
 			var line := int(c["args"][0]) | (int(c["args"][1]) << 8)
 			if door_lines.has(line):
 				locked[door_lines[line]] = true
+	for cell in trap_doors:
+		locked.erase(cell)
+
+
+## Doors only a boss's death unlocks stand free until they shut behind you: door cell -> the event that locks it.
+var trap_doors := {}
+
+
+func find_traps(events: Array, door_data: Array, commands: Array) -> void:
+	var cells := {}
+	for d in door_data:
+		cells[int(d["line"])] = Vector2i(int(d["row"]), int(d["col"]))
+	var elsewhere := {}
+	var freed := {}
+	var locks := {}
+	for e in events:
+		for i in range(int(e["start"]), int(e["start"]) + int(e["count"])):
+			var c: Dictionary = commands[i]
+			var line := int(c["args"][0]) | (int(c["args"][1]) << 8)
+			var hook: bool = int(e["col"]) == 0 and int(e["row"]) == ScriptVM.BOSS_DEATH.x
+			if c["name"] == "EV_UNLOCK":
+				(freed if hook else elsewhere)[line] = true
+			elif c["name"] == "EV_LOCK" and not hook:
+				locks[line] = int(e["id"])
+	for line in locks:
+		if freed.has(line) and not elsewhere.has(line) and cells.has(line):
+			trap_doors[cells[line]] = locks[line]
+
+
+## EV_SWITCHON: the lever beside tile `at` swings over.
+func pull_lever(at: Vector2i, on := true, slowly := true) -> void:
+	var near := 0.8
+	var pin: Node3D = null
+	for e in entity_list:
+		if e.has("lever"):
+			var d := Vector2(float(e["thing"]["y"]) / 64.0, float(e["thing"]["x"]) / 64.0).distance_to(Vector2(at) + Vector2(0.5, 0.5))
+			if d < near:
+				near = d
+				pin = e["lever"]
+	if pin == null:
+		return
+	var turn_to := 0.0 if on else LevelLoader.LEVER_UP
+	if slowly:
+		pin.create_tween().set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT).tween_property(pin, "rotation:x", turn_to, 0.55)
+	else:
+		pin.rotation.x = turn_to
 
 
 func set_line_locked(line: int, value: bool) -> void:
@@ -1982,6 +2031,8 @@ func _kill(m: Dictionary) -> void:
 	_say(UiText.msg("killed", [UiText.item(m["name"])]))
 	if not _msfx(m, "death"):
 		_sfx("kill", sp.position)
+	if scripts and int(m.get("family", -1)) in GameRules.SCRIPTED_BOSSES:
+		scripts.boss_died()
 	gain_xp(int(m["stats"].get("xp", GameRules.monster_xp(m["stats"]))))
 	if monsters_alive() == 0:
 		cleared = true
