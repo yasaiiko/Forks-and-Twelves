@@ -52,6 +52,8 @@ def main() -> None:
             if name.startswith("<"):
                 name, cell = name[1:], cell.transpose(Image.FLIP_LEFT_RIGHT)
             cells[name] = cell
+    if os.path.exists(os.path.join(ui, "arms_hammer_blow.png")):
+        cells.pop("war_hammer_2", None)  # a picture of its own: tools/blow_cut.py
     for name, im in enlarge(cells).items():
         keyed = icon_sheet.key_magenta(np.asarray(im).astype(np.float32) / 255.0)
         alpha = keyed[..., 3]

@@ -51,6 +51,7 @@ var _arm: Array = []  # the ARMS entry in use, or empty
 const RAISED := [0.92, Vector2(0.1, 1.0), Vector2(0.2, 0.2)]
 const FALLING := [1.15, Vector2(0.5, 1.0), Vector2(0.1, 0.12)]
 const LANDED := [0.62, Vector2(0.5, 1.0), Vector2(0.0, 0.02)]
+const LONG := {"war_hammer": 1.2}  # seen end on it is a narrow picture: shown taller
 var _blow: Array = []  # the two pictures, or empty
 var _act: Array = []  # what shows instead of the weapon at rest: [picture, height, anchor, place], or empty
 
@@ -174,9 +175,9 @@ func _land(tw: Tween) -> void:
 	if _act.is_empty():  # nobody raised it: a light swing
 		_raise(tw, 0.1)
 	tw.tween_method(func(t: float):
-		_set_pose(Vector2.ZERO, lerpf(0.5, 0.0, t))
+		_set_pose(Vector2.ZERO, lerpf(0.32, 0.0, t))
 		if not _blow.is_empty():
-			_act = [_blow[1], lerpf(FALLING[0], LANDED[0], t), FALLING[1], Vector2(FALLING[2]).lerp(LANDED[2], t)],
+			_act = [_blow[1], lerpf(FALLING[0], LANDED[0], t) * float(LONG.get(_arm[0], 1.0)), FALLING[1], Vector2(FALLING[2]).lerp(LANDED[2], t)],
 		0.0, 1.0, 0.1).set_ease(Tween.EASE_IN)
 	tw.tween_method(func(t: float): _set_pose(Vector2(0.0, -0.018 * sin(t * PI * 3.0) * (1.0 - t))), 0.0, 1.0, 0.16)
 	tw.tween_method(func(t: float): _set_pose(Vector2(0.0, -0.5 * t)), 0.0, 1.0, 0.12).set_ease(Tween.EASE_IN)
