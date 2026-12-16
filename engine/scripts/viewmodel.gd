@@ -46,6 +46,13 @@ const ARMS := {
 	"Dragon's Breath": ["dragons_breath", 0.58, Vector2(0.86, 0.94), Vector2(0.3, 0.12), 0.62, "push"],
 }
 var _arm: Array = []  # the ARMS entry in use, or empty
+## The blow in pictures of its own (arm_<name>_1: raised, _2: landing, away from you):
+## [height, anchor in the picture, where it sits], as in ARMS; a landing blow starts near and ends far.
+const RAISED := [0.92, Vector2(0.1, 1.0), Vector2(0.2, 0.2)]
+const FALLING := [1.15, Vector2(0.5, 1.0), Vector2(0.1, 0.12)]
+const LANDED := [0.62, Vector2(0.5, 1.0), Vector2(0.0, 0.02)]
+var _blow: Array = []  # the two pictures, or empty
+var _act: Array = []  # what shows instead of the weapon at rest: [picture, height, anchor, place], or empty
 
 static var _tex_cache: Dictionary = {}
 
@@ -102,10 +109,16 @@ func set_weapon(name: String) -> void:
 		return
 	weapon = name
 	_arm = []
+	_blow = []
+	_act = []
 	var look := HeroKit.look(name)
 	var painted: Texture2D = _load("arm_%s_0" % ARMS[look][0]) if ARMS.has(look) else null
 	if painted:
 		_arm = ARMS[look]
+		var raised := _load("arm_%s_1" % _arm[0])
+		var landed := _load("arm_%s_2" % _arm[0])
+		if raised and landed:
+			_blow = [raised, landed]
 		_frames = [painted]
 		_swing_frame = null
 		return
@@ -142,7 +155,33 @@ func wind_up(seconds: float) -> void:
 	if _busy or _frames.is_empty():
 		return
 	var tw := create_tween().set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_OUT)
+	if not _blow.is_empty():
+		_raise(tw, seconds)
+		return
 	tw.tween_method(func(t: float): _set_pose(Vector2(0.09, -0.02) * t, 0.28 * t), 0.0, 1.0, seconds)
+
+
+## Up over the shoulder, coming close.
+func _raise(tw: Tween, seconds: float) -> void:
+	tw.tween_method(func(t: float):
+		_set_pose(Vector2(0.02, -0.14) * (1.0 - t), -0.22 * (1.0 - t))
+		if not _blow.is_empty():  # (the weapon may have changed meanwhile)
+			_act = [_blow[0], RAISED[0] * lerpf(0.8, 1.0, t), RAISED[1], RAISED[2]], 0.0, 1.0, seconds)
+
+
+## The blow itself: it falls from over the shoulder into the scene, stops dead on the target, and comes back.
+func _land(tw: Tween) -> void:
+	if _act.is_empty():  # nobody raised it: a light swing
+		_raise(tw, 0.1)
+	tw.tween_method(func(t: float):
+		_set_pose(Vector2.ZERO, lerpf(0.5, 0.0, t))
+		if not _blow.is_empty():
+			_act = [_blow[1], lerpf(FALLING[0], LANDED[0], t), FALLING[1], Vector2(FALLING[2]).lerp(LANDED[2], t)],
+		0.0, 1.0, 0.1).set_ease(Tween.EASE_IN)
+	tw.tween_method(func(t: float): _set_pose(Vector2(0.0, -0.018 * sin(t * PI * 3.0) * (1.0 - t))), 0.0, 1.0, 0.16)
+	tw.tween_method(func(t: float): _set_pose(Vector2(0.0, -0.5 * t)), 0.0, 1.0, 0.12).set_ease(Tween.EASE_IN)
+	tw.tween_callback(func(): _act = [])
+	tw.tween_method(func(t: float): _set_pose(Vector2(0.04, -0.4) * (1.0 - t), 0.3 * (1.0 - t)), 0.0, 1.0, 0.2).set_ease(Tween.EASE_OUT)
 
 
 func swing() -> void:
@@ -151,6 +190,10 @@ func swing() -> void:
 	_busy = true
 	var tw := create_tween().set_trans(Tween.TRANS_QUAD)
 	tw.set_speed_scale(1.0 / pace)
+	if not _blow.is_empty():
+		_land(tw)
+		tw.finished.connect(func(): _busy = false)
+		return
 	if not _arm.is_empty():
 		_gesture(tw, str(_arm[5]))
 		tw.finished.connect(func(): _busy = false)
@@ -232,6 +275,8 @@ func _process(delta: float) -> void:
 	var tex: Texture2D = _frames[int(_anim_t * 8.0) % _frames.size()]
 	if _swinging and _swing_frame:
 		tex = _swing_frame
+	if not _act.is_empty():
+		tex = _act[0]
 	if _casting and _wand.size() > 1:
 		tex = _wand[1]
 	# Ellon speaks: lower the weapon (first half), then raise the hand and wand (second half).
@@ -262,12 +307,13 @@ func _process(delta: float) -> void:
 		y = view.y * 1.0 + drop * view.y * 0.7 + sin(Time.get_ticks_msec() / 500.0) * 0.006 * view.y
 		_sprite.modulate = Color.WHITE
 	elif not _arm.is_empty() and not _casting:
-		s = view.y * float(_arm[1]) / float(tex.get_height())
-		var anchor: Vector2 = _arm[2]
-		var at: Vector2 = _arm[3]
+		var show: Array = _arm if _act.is_empty() else _act
+		s = view.y * float(show[1]) / float(tex.get_height())
+		var anchor: Vector2 = show[2]
+		var at: Vector2 = show[3]
 		_sprite.scale = Vector2(s, s)
 		_sprite.offset = -Vector2(tex.get_width() * anchor.x, tex.get_height() * anchor.y)
-		_sprite.rotation = float(_arm[4]) + _rot
+		_sprite.rotation = (float(_arm[4]) if _act.is_empty() else 0.0) + _rot
 		_sprite.modulate = TINT.get(weapon, Color.WHITE)
 		x = view.x * 0.5 + (at.x + _offset.x - _sway.x) * view.y
 		y = view.y * (1.0 + at.y) - (_offset.y + _sway.y - bob) * view.y + drop * view.y * 0.9
