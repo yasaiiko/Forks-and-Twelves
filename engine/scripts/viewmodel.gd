@@ -27,7 +27,7 @@ var _glow: Sprite2D
 ## Art per weapon (gamedata/ui/<name>_<frame>.png) and a tint (Vorpal Sword: blue glow, as the DS shows it).
 const ART := {"Sword": "sword", "Flaming Sword": "flaming_sword", "Vorpal Sword": "sword", "War Hammer": "war_hammer"}
 const SMALL := {"Short Blade": 0.74}  # size next to the weapon whose picture it borrows
-const TINT := {"Worn Hammer": Color(0.78, 0.72, 0.66), "Vorpal Sword": Color(0.75, 0.9, 1.35)}
+const TINT := {"Worn Hammer": Color(0.95, 0.92, 0.88), "Vorpal Sword": Color(0.75, 0.9, 1.35)}
 ## Size and place at rest, in view heights: the hilt low near the centre, blade up to the right (DS top screen).
 const HEIGHT := 0.56
 const REST := Vector2(0.06, 0.0)  # x from the centre (to the right), y up from the bottom
@@ -37,7 +37,7 @@ const REST := Vector2(0.06, 0.0)  # x from the centre (to the right), y up from 
 ## edge), turn in radians, gesture].
 const ARMS := {
 	"Flaming Sword": ["flaming_sword", 0.6, Vector2(0.18, 0.95), Vector2(0.06, 0.03), 0.0, "chop"],
-	"War Hammer": ["war_hammer", 0.66, Vector2(0.85, 1.0), Vector2(0.5, 0.03), 0.0, "chop"],  # its face to the left, towards the foe
+	"War Hammer": ["war_hammer", 0.74, Vector2(0.92, 0.96), Vector2(0.64, 0.08), 0.0, "chop"],  # its face to the left, towards the foe
 	"Crossbow": ["crossbow", 0.5, Vector2(0.86, 1.0), Vector2(0.4, 0.02), 0.0, "shoot"],
 	"Heavy Crossbow": ["heavy_crossbow", 0.54, Vector2(0.84, 1.0), Vector2(0.4, 0.02), 0.0, "shoot"],
 	"War Bow": ["war_bow", 1.0, Vector2(0.5, 1.0), Vector2(0.18, 0.27), 0.0, "shoot"],
@@ -51,10 +51,12 @@ var _arm: Array = []  # the ARMS entry in use, or empty
 const RAISED := [0.92, Vector2(0.1, 1.0), Vector2(0.2, 0.2)]
 const FALLING := [1.15, Vector2(0.5, 1.0), Vector2(0.1, 0.12)]
 const LANDED := [0.62, Vector2(0.5, 1.0), Vector2(0.0, 0.02)]
-const LONG := {"war_hammer": 1.2}  # seen end on it is a narrow picture: shown taller
+const LANDED_HAMMER := [0.6, Vector2(0.5, 1.0), Vector2(0.0, 0.1)]
+## Held across to take a blow: the whole weapon (arm_<name>_3).
+const ACROSS := [0.62, Vector2(0.5, 0.6), Vector2(0.0, -0.25)]
 ## The hammer leans the other way: its own place over the shoulder, and turn.
-const RAISED_HAMMER := [0.92, Vector2(0.9, 1.0), Vector2(0.56, 0.2)]
-const HAMMER_TURN := 0.38
+const RAISED_HAMMER := [1.15, Vector2(0.1, 0.96), Vector2(0.34, 0.2)]
+const HAMMER_TURN := 0.06
 var _blow: Array = []  # the two pictures, or empty
 var _act: Array = []  # what shows instead of the weapon at rest: [picture, height, anchor, place], or empty
 
@@ -158,6 +160,7 @@ var pace := 1.0
 func wind_up(seconds: float) -> void:
 	if _busy or _frames.is_empty():
 		return
+	_drop_guard()
 	var tw := create_tween().set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_OUT)
 	if not _blow.is_empty():
 		_raise(tw, seconds)
@@ -183,7 +186,8 @@ func _land(tw: Tween) -> void:
 	tw.tween_method(func(t: float):
 		_set_pose(Vector2.ZERO, lerpf(0.32, 0.0, t))
 		if not _blow.is_empty():
-			_act = [_blow[1], lerpf(FALLING[0], LANDED[0], t) * float(LONG.get(_arm[0], 1.0)), FALLING[1], Vector2(FALLING[2]).lerp(LANDED[2], t)],
+			var down := LANDED_HAMMER if _arm[0] == "war_hammer" else LANDED
+			_act = [_blow[1], lerpf(FALLING[0], down[0], t), FALLING[1], Vector2(FALLING[2]).lerp(down[2], t)],
 		0.0, 1.0, 0.1).set_ease(Tween.EASE_IN)
 	tw.tween_method(func(t: float): _set_pose(Vector2(0.0, -0.018 * sin(t * PI * 3.0) * (1.0 - t))), 0.0, 1.0, 0.16)
 	tw.tween_method(func(t: float): _set_pose(Vector2(0.0, -0.5 * t)), 0.0, 1.0, 0.12).set_ease(Tween.EASE_IN)
@@ -194,6 +198,7 @@ func _land(tw: Tween) -> void:
 func swing() -> void:
 	if _busy or _frames.is_empty():
 		return
+	_drop_guard()
 	_busy = true
 	var tw := create_tween().set_trans(Tween.TRANS_QUAD)
 	tw.set_speed_scale(1.0 / pace)
@@ -242,11 +247,33 @@ func _gesture(tw: Tween, kind: String) -> void:
 
 
 ## Guard: the blade turned across the view, held until the player acts again.
+var _guard_tw: Tween
+
+
+## A blow from behind the guard: the weapon leaves it at once.
+func _drop_guard() -> void:
+	if _guard_tw and _guard_tw.is_valid():
+		_guard_tw.kill()
+		_act = []
+		_set_pose(Vector2.ZERO)
+
+
 func guard(on: bool) -> void:
+	_drop_guard()
 	var tw := create_tween().set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_OUT)
-	var hammer: bool = not _arm.is_empty() and _arm[0] == "war_hammer"  # it already leans across: a little more
-	var to := Vector2(0.02, 0.12) if hammer else Vector2(-0.2, 0.16)
-	var turn := -0.5 if hammer else 0.85
+	_guard_tw = tw
+	var across: Texture2D = _load("arm_%s_3" % _arm[0]) if not _arm.is_empty() else null
+	if across:
+		tw.tween_method(func(t: float):
+			_act = [across, ACROSS[0], ACROSS[1], ACROSS[2]]
+			_set_pose(Vector2(0.12, -0.6) * (1.0 - t), -0.1 - 0.5 * (1.0 - t)), 0.0 if on else 1.0, 1.0 if on else 0.0, 0.16)
+		if not on:
+			tw.tween_callback(func():
+				_act = []
+				_set_pose(Vector2.ZERO))
+		return
+	var to := Vector2(-0.2, 0.16)
+	var turn := 0.85
 	tw.tween_method(func(t: float): _set_pose(to * t, turn * t), 0.0 if on else 1.0,
 			1.0 if on else 0.0, 0.12)
 
