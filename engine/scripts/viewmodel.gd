@@ -50,10 +50,10 @@ var _arm: Array = []  # the ARMS entry in use, or empty
 ## [height, anchor in the picture, where it sits], as in ARMS; a landing blow starts near and ends far.
 const RAISED := [0.92, Vector2(0.1, 1.0), Vector2(0.2, 0.2)]
 const FALLING := [1.15, Vector2(0.5, 1.0), Vector2(0.1, 0.12)]
-const LANDED := [0.62, Vector2(0.5, 1.0), Vector2(0.0, 0.02)]
+const LANDED := [0.5, Vector2(0.5, 1.0), Vector2(0.0, 0.05)]
 const LANDED_HAMMER := [0.6, Vector2(0.5, 1.0), Vector2(0.0, 0.1)]
-## Held across to take a blow: the whole weapon (arm_<name>_3).
-const ACROSS := [0.62, Vector2(0.5, 0.6), Vector2(0.0, -0.25)]
+## Held across to take a blow: the whole weapon (arm_<name>_3). [width, anchor, place]
+const ACROSS := [0.97, Vector2(0.5, 0.6), Vector2(0.0, -0.25)]
 ## The hammer leans the other way: its own place over the shoulder, and turn.
 const RAISED_HAMMER := [1.15, Vector2(0.1, 0.96), Vector2(0.34, 0.2)]
 const HAMMER_TURN := 0.06
@@ -265,7 +265,7 @@ func guard(on: bool) -> void:
 	var across: Texture2D = _load("arm_%s_3" % _arm[0]) if not _arm.is_empty() else null
 	if across:
 		tw.tween_method(func(t: float):
-			_act = [across, ACROSS[0], ACROSS[1], ACROSS[2]]
+			_act = [across, ACROSS[0] * across.get_height() / across.get_width(), ACROSS[1], ACROSS[2]]
 			_set_pose(Vector2(0.12, -0.6) * (1.0 - t), -0.1 - 0.5 * (1.0 - t)), 0.0 if on else 1.0, 1.0 if on else 0.0, 0.16)
 		if not on:
 			tw.tween_callback(func():

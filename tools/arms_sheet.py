@@ -21,7 +21,7 @@ import tex_paint  # noqa: E402
 SHEETS = [("arms_sheet.jpg", 3, 2, ["crossbow", "heavy_crossbow", "war_bow", "phoenix_eggs", "medusa_scroll", "dragons_breath"]),
           ("arms_sheet_2.jpg", 2, 1, ["", "<flaming_sword"]),
           # The blow: raised (1) and landing, away from you (2).
-          ("arms_sheet_3.jpg", 2, 2, ["", "", "flaming_sword_1", "flaming_sword_2"]),
+          ("arms_sheet_3.jpg", 2, 2, ["", "", "flaming_sword_1", "flaming_sword_2"]),  # (then tools/sword_age.py)
           # The hammer, after the DS one: at rest, raised, landed, and held across as a guard (3).
           ("arms_sheet_4.jpg", 2, 2, ["war_hammer", "war_hammer_1", "war_hammer_2", "war_hammer_3"])]
 GRAINY = ("war_hammer",)  # not upscaled by AI: that would polish the dirt off
