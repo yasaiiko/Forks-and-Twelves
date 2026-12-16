@@ -169,11 +169,24 @@ def finisher(seed: int) -> np.ndarray:
     return np.tanh(1.5 * (boom + flesh + edge))
 
 
-SOUNDS = {"windup": windup, "whiff": whiff, "parry": parry, "posture_break": posture_break, "finisher": finisher,
+def spark(seed: int) -> np.ndarray:
+    """Ellon's small magic: a breath of air and a few soft glassy notes, rising."""
+    rng = np.random.default_rng(seed)
+    n = int(RATE * 0.6)
+    t = np.arange(n) / RATE
+    x = _band(rng.standard_normal(n), 500, 2200, 2) * np.exp(-((t - 0.07) / 0.05) ** 2) * 0.35
+    base = rng.uniform(620, 680)
+    for i, ratio in enumerate((1.0, 1.5, 2.0)):
+        k = np.clip(t - 0.045 * i, 0, None)
+        x += 0.4 * np.sin(2 * np.pi * base * ratio * k) * np.exp(-k * 9) * np.clip(k / 0.012, 0, 1)
+    return x
+
+
+SOUNDS = {"spark": spark, "windup": windup, "whiff": whiff, "parry": parry, "posture_break": posture_break, "finisher": finisher,
           "block": block, "stone_grind": stone_grind, "ui_tick": ui_tick, "ui_confirm": ui_confirm,
           "ui_back": ui_back, "ui_error": ui_error}
 PEAK = {"ui_tick": 0.2, "ui_confirm": 0.26, "ui_back": 0.22, "ui_error": 0.26,
-        "windup": 0.55, "whiff": 0.5, "parry": 0.7}  # the rest: 0.8
+        "spark": 0.2, "windup": 0.55, "whiff": 0.5, "parry": 0.7}  # the rest: 0.8
 
 
 def write(path: str, x: np.ndarray, peak: float = 0.8) -> None:

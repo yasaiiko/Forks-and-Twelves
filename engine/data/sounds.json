@@ -107,6 +107,9 @@
   "block": [
    "foley/block"
   ],
+  "spark": [
+   "foley/spark"
+  ],
   "windup": [
    "foley/windup"
   ],

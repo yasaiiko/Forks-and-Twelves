@@ -33,7 +33,8 @@ func setup(dir: String, level_name: String, hd: bool) -> void:
 	var music_id = table["music"].get(level_name)
 	if music_id != null:
 		level_track = int(music_id)
-		_play_loop(_music, level_track)
+		if level_name == "map_menu":  # exploring is silent, as on the DS; music is for the title, ambushes and bosses
+			_play_loop(_music, level_track)
 		_music.set_meta("record", level_track)
 	var amb = table["ambient"].get(level_name, table["ambient"]["default"])
 	_play_loop(_ambient, int(amb))
@@ -232,7 +233,7 @@ func on_level_track() -> bool:
 	return _music == null or level_track < 0 or int(_music.get_meta("record", level_track)) == level_track
 
 
-## The fight is over: its music fades out and the level's own comes back in.
+## The fight is over: its music fades out and the halls are silent again.
 func calm_music() -> void:
 	if on_level_track():
 		return
@@ -241,13 +242,15 @@ func calm_music() -> void:
 		_calming.kill()
 	_calming = create_tween()
 	_calming.tween_property(_music, "volume_db", -40.0, 1.8)
-	_calming.tween_callback(_play_loop.bind(_music, level_track))
-	_calming.tween_property(_music, "volume_db", 0.0, 1.5)
+	_calming.tween_callback(_music.stop)
 
 
 ## Plays a sound record directly (map scripts use record numbers). Music records replace the level music.
 func play_record(record: int, at = null) -> void:
 	if record >= 0 and record < index.size() and index[record].get("kind", "") == "music":
+		if record == level_track:
+			calm_music()
+			return
 		if _music and (_music.stream == null or _music.get_meta("record", -1) != record):
 			if _calming and _calming.is_valid():
 				_calming.kill()

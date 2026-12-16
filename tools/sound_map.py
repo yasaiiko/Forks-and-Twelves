@@ -80,6 +80,7 @@ ROLES = {
     "player_hurt": [231],
     "block": ["foley/block"],
     # Heavy combat.
+    "spark": ["foley/spark"],
     "windup": ["foley/windup"],
     "whiff": ["foley/whiff"],
     "parry": ["foley/parry"],

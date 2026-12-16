@@ -187,7 +187,7 @@ func cycle_spell() -> void:
 
 ## Wand Ellon: casts the selected spell at the monster in front (Lightning reaches down the line).
 func cast_spell() -> void:
-	if dead:
+	if dead or _striking:
 		return
 	_lower_guard()
 	var cost := GameRules.MAGE_SPELL_COST if techniques.hero == "mage" else GameRules.SPELL_COST
@@ -200,11 +200,13 @@ func cast_spell() -> void:
 	if player and player.viewmodel:
 		player.viewmodel.cast_flash()
 	var t := _target_in_line(int(spec["range"]))
-	if t.x < 0:
-		_say(UiText.msg("no_target"))
-		return
 	wand_energy -= cost
 	_cast_this_turn = true
+	if paced:
+		await _bolt(SPELL_COLORS.get(spell, Color.WHITE), 1.0)
+	if t.x < 0:
+		_end_player_turn()  # it burst against the wall
+		return
 	var m: Dictionary = monsters[t]
 	var targets := [m]
 	if spec["area"]:
@@ -244,6 +246,34 @@ func cast_spell() -> void:
 	if m["alive"]:
 		_msfx(m, "pain")
 	_end_player_turn()
+
+
+## The wand's ball of light: it flies from the hand to the first foe or wall, and bursts there.
+func _bolt(color: Color, size: float) -> void:
+	var c := player.cell
+	var tiles := 0
+	while tiles < 8 and grid.can_step(c, player.facing):
+		c = Grid.neighbor(c, player.facing, 0)
+		tiles += 1
+		if is_occupied(c) or breakables.has(c) or boulders.has(c):
+			break
+	var ahead: Vector3 = Grid.cell_to_world(Grid.DIRS[player.facing], 0.0) - Grid.cell_to_world(Vector2i.ZERO, 0.0)
+	var eye := GridPlayer.EYE_HEIGHT
+	var from := Grid.cell_to_world(player.cell, grid.floor_at(player.cell) + eye - 0.13) + ahead * 0.3
+	var to := Grid.cell_to_world(c, grid.floor_at(c) + eye - 0.1) + ahead * (-0.15 if is_occupied(c) else 0.4)
+	var ball := Fx.bolt(color, size)
+	add_child(ball)
+	ball.position = from
+	var time := 0.08 + 0.065 * tiles
+	_striking = true
+	player.hold(time + 0.05)
+	var tw := ball.create_tween()
+	tw.tween_property(ball, "position", to, time)
+	tw.tween_property(ball, "scale", Vector3.ONE * 3.2, 0.07)
+	tw.tween_property(ball, "scale", Vector3.ONE * 0.01, 0.13)
+	tw.tween_callback(ball.queue_free)
+	await get_tree().create_timer(time).timeout
+	_striking = false
 
 
 const SPELL_COLORS := {"Force": Color(0.7, 0.8, 1.0), "Fire": Color(1.0, 0.45, 0.1),
@@ -328,6 +358,14 @@ func player_attack() -> void:
 		var t := _target_in_line(int(w[2]))
 		if ammo != "":
 			inventory[ammo] = inventory[ammo] - 1
+		if weapon == "Ellon's Spark" and paced:
+			_wsfx("fire")
+			player.swing()
+			await _bolt(Color(0.55, 0.8, 1.0), 0.6)
+			if t.x >= 0:
+				_strike(monsters[t])
+			_end_player_turn()
+			return
 		if t.x < 0:
 			_wsfx("fire")
 			player.swing()
@@ -728,7 +766,7 @@ func _strike(m: Dictionary) -> void:
 		_msfx(m, "alert")
 	m["awake"] = true
 	var ranged_weapon: bool = int(GameRules.WEAPONS.get(weapon, [0, 0, 1, ""])[2]) > 1
-	if ranged_weapon:
+	if ranged_weapon and not (weapon == "Ellon's Spark" and paced):  # the spark already sounded as it left
 		_wsfx("fire")
 	if not r["hit"]:
 		if not ranged_weapon:
@@ -2157,6 +2195,9 @@ func _sfx(role: String, at = null) -> void:
 
 ## Original weapon sounds (miss, hit, hit_tough, hit_solid, fire) for the weapon in hand.
 func _wsfx(kind: String, at = null) -> void:
+	if weapon == "Ellon's Spark" and kind == "fire":
+		_sfx("spark", at)
+		return
 	if audio:
 		audio.play_weapon(HeroKit.look(weapon), kind, at)
 

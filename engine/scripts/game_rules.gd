@@ -268,10 +268,10 @@ static func armor_reduction(inventory: Dictionary) -> float:
 ## Wand Ellon spells, from the original help texts (MenuStrings 278-281): damage 10-20, best against families.
 ## Families: 1 rats/wererats, 5 shadows, 6 hounds/worgs, 7 trolls, 11 wraiths, 13 lava dweller (elemental).
 const SPELLS := {
-	"Force": {"text": 278, "best": [5, 11], "area": true, "knockback": true, "range": 1},
-	"Fire": {"text": 279, "best": [11, 7, 6, 1], "area": true, "knockback": false, "range": 1},
+	"Force": {"text": 278, "best": [5, 11], "area": true, "knockback": true, "range": 6},
+	"Fire": {"text": 279, "best": [11, 7, 6, 1], "area": true, "knockback": false, "range": 6},
 	"Lightning": {"text": 280, "best": [5, 13], "area": false, "knockback": false, "range": 6},
-	"Stun": {"text": 281, "best": [5, 11, 13], "area": false, "knockback": false, "range": 1, "stun": 2},
+	"Stun": {"text": 281, "best": [5, 11, 13], "area": false, "knockback": false, "range": 6, "stun": 2},
 }
 const SPELL_ORDER := ["Force", "Fire", "Lightning", "Stun"]
 const SPELL_DAMAGE := Vector2i(10, 20)
