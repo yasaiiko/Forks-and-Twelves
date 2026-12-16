@@ -87,7 +87,13 @@ const HEAVY_FAMILIES := [7, 9, 13]
 
 ## Heavy combat (pause menu, "Combat"; the classic rules stay available). Every foe shows its blow a turn ahead on the
 ## floor; you step out of it, guard or strike first. Blows and parries break its posture: then comes the finishing blow.
-const HV_HEALTH := 3.4
+const HV_HEALTH := 4.8
+const HV_BRUTE := 0.78  # trolls, gargoyles and bosses already hit hard enough: less of the extra health
+const HV_MIMIC := [1.25, 1.35]  # a chest that bites is a fight of its own: more health and damage on top
+const HV_GUARD_FAMILIES := [0, 7, 8, 9, 10]  # they cover themselves after two blows and may hold back their own
+const HV_GUARDED := 0.3  # what a plain blow does through that guard; hammers, magic and techniques go through it
+const HV_GUARD_BREAKER := 30  # posture from which a weapon beats a guard down
+const HV_DELAY := 0.25  # chance to hold a blow one more turn
 const HV_DAMAGE := 1.45
 const HV_ACCURACY := 12  # added to the player's: whiffs feel bad when a blow costs this much
 const HV_DODGE_STAMINA := 15
@@ -128,7 +134,19 @@ static func monster_xp(stats: Dictionary) -> int:
 
 ## Total XP needed to reach `level` + 1.
 static func xp_for_next(level: int) -> int:
-	return int(round(60.0 * pow(level, 1.6)))
+	return int(round(260.0 * pow(level, 1.6)))  # about one level up per dungeon level
+
+
+## A foe's numbers under the heavy rules. Experience stays that of the plain foe (a mimic is worth three).
+static func heavy_stats(stats: Dictionary, subtype: int) -> Dictionary:
+	var out := stats.duplicate()
+	var mimic := subtype == 2
+	out["xp"] = monster_xp(stats) * (3 if mimic else 1)
+	out["old_max"] = int(round(stats["health"] * 3.4))  # saves from before these numbers
+	out["health"] = int(round(stats["health"] * HV_HEALTH * (HV_MIMIC[0] if mimic else HV_BRUTE if is_heavy(subtype) else 1.0)))
+	out["max_health"] = out["health"]
+	out["damage"] = int(round(stats["damage"] * HV_DAMAGE * (HV_MIMIC[1] if mimic else 1.0)))
+	return out
 
 
 ## Difficulty (Normal, Difficult, Nightmare): monster health and damage multipliers. PROVISIONAL.

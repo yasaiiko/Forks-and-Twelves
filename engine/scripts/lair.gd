@@ -6,8 +6,8 @@ extends RefCounted
 ## stays. Positions are in tiles: x = column, z = row. The props are in lair_props.gd.
 
 const MAP := "map_hub"
-const GAYA_AT := Vector3(11.35, 0.06, 18.1)  # her claws; the body lies south of them, the head reaches out north
-const GAYA_SIZE := 5.35
+const GAYA_AT := Vector3(11.35, 0.06, 19.3)  # her claws; the body lies south of them, the head reaches out north
+const GAYA_SIZE := 3.75  # with her neck bowed (gaya.gdshader), her face fills the view from the tile where you talk
 const GAYA_TURN := 0.0
 const GAYA_LAYER := 1 << 5  # render layer of her own lights
 ## Tiles under her body, and those she cuts off.
@@ -232,8 +232,8 @@ static func _fires(root: Node3D, lights: Array, rng: RandomNumberGenerator) -> v
 		lights.append(l)
 	# Two beams on her alone, so she stands out from the dark rock: a cold one from a crack in the dome along her
 	# horns and back, a warm one from the braziers' side on her face and chest.
-	for b in [[Vector3(12.6, 6.0, 21.2), Vector3(11.35, 3.2, 18.6), 46.0, 3.2, Color(0.5, 0.66, 1.0)],
-			[Vector3(10.3, 1.9, 14.6), Vector3(11.35, 2.9, 18.2), 38.0, 5.5, Color(1.0, 0.8, 0.58)]]:
+	for b in [[Vector3(12.6, 5.6, 21.6), Vector3(11.35, 2.0, 19.4), 46.0, 3.2, Color(0.5, 0.66, 1.0)],
+			[Vector3(10.3, 1.7, 15.0), Vector3(11.35, 1.5, 18.9), 38.0, 5.5, Color(1.0, 0.8, 0.58)]]:
 		var beam := SpotLight3D.new()
 		beam.light_color = b[4]
 		beam.light_energy = b[3]

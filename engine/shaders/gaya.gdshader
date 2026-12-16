@@ -4,6 +4,7 @@ shader_type spatial;
 
 uniform sampler2D skin : source_color, filter_linear_mipmap_anisotropic;
 uniform sampler2D relief : hint_normal, filter_linear_mipmap_anisotropic;
+uniform float bow = 0.28;  // she lowers her head to whoever talks to her
 uniform vec3 neck_root = vec3(0.0, 0.5, -0.42);
 
 void vertex() {
@@ -12,7 +13,7 @@ void vertex() {
 	VERTEX += NORMAL * w.b * (0.008 + 0.010 * breath);
 	VERTEX.y += (w.r * 0.010 + w.g * 0.006) * breath;
 	float yaw = w.r * (sin(TIME * 0.37) * 0.13 + sin(TIME * 0.83) * 0.04);
-	float pitch = w.r * sin(TIME * 0.51) * 0.05;
+	float pitch = w.r * (bow + sin(TIME * 0.51) * 0.05);
 	vec3 p = VERTEX - neck_root;
 	p.xz = mat2(vec2(cos(yaw), sin(yaw)), vec2(-sin(yaw), cos(yaw))) * p.xz;
 	p.yz = mat2(vec2(cos(pitch), sin(pitch)), vec2(-sin(pitch), cos(pitch))) * p.yz;

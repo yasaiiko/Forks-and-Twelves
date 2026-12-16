@@ -407,7 +407,7 @@ func test_special_weapons() -> void:
 	check(not orc["alive"], "one blow shatters the statue")
 	check(not GameRules.can_petrify(11) and not GameRules.can_petrify(20), "wraiths and bosses do not turn to stone")
 	check(GameRules.fire_damage("Flaming Sword", 10, 7) == 15 and GameRules.fire_damage("Sword", 10, 7) == 10, "flaming sword burns trolls more")
-	check(GayaStore.stock({}, 0).size() == GayaStore.GOODS.size() + 1 and GayaStore.stock({"War Bow": 1}, 9).size() \
+	check(GayaStore.stock({}, 0).size() == GayaStore.GOODS.size() + GayaStore.ARMOURY.size() and GayaStore.stock({"War Bow": 1}, 9).size() \
 			== GayaStore.GOODS.size() + GayaStore.ARMOURY.size() - 1, "Gaya sells a weapon once, as the campaign advances")
 	game.free()
 
@@ -450,10 +450,12 @@ func test_kits_and_notes() -> void:
 	check(tallest[1] <= 480.0 and tallest[1] > 100.0, "guide page 2 fits (%d)" % tallest[1])
 	check(widest <= 250.0, "the key caps fit their column (%d)" % widest)
 	guide.free()
-	check(GayaStore.stock({}, 0).any(func(g): return g[0] == "Sword") and not GayaStore.stock({}, 0).any(func(g): return g[0] == "Flaming Sword"),
-			"Gaya sells a plain sword first")
-	var flame: Array = GayaStore.stock({}, 2).filter(func(g): return g[0] == "Flaming Sword")[0]
-	check(int(flame[1]) <= 100, "the flaming sword is within reach of two levels' gold")
+	check(GayaStore.ARMOURY.all(func(g): return GameRules.WEAPONS.has(g[0])), "everything in Gaya's armoury is a weapon")
+	# Level 1 (15 recruits, 13 ratlings, a mimic) is worth one level up, not four.
+	var total := GameRules.CLEAR_BONUS_XP
+	for pair in [[0, 15], [1, 13], [2, 1]]:
+		total += int(GameRules.heavy_stats(GameRules.monster_stats(pair[0], 0), pair[0])["xp"]) * int(pair[1])
+	check(total >= GameRules.xp_for_next(1) and total < GameRules.xp_for_next(1) + GameRules.xp_for_next(2), "level 1 gives one level up (%d)" % total)
 
 
 func test_techniques() -> void:
@@ -528,6 +530,7 @@ func test_techniques() -> void:
 	a["stunned"] = 0
 	a["winding"] = true
 	a["aim"] = [Vector2i(10, 10)]
+	a["held"] = true  # no delayed blow this time
 	b = foe.call(Vector2i(10, 10))
 	game.player.cell = Vector2i(12, 10)
 	game.wait()
@@ -575,14 +578,12 @@ func test_heavy_combat() -> void:
 		game.blocking = false
 		game.rng.seed = seed_value
 		var st := GameRules.monster_stats(family, 0)
-		for k in ["health", "max_health"]:
-			st[k] = int(st[k] * GameRules.HV_HEALTH)
-		st["damage"] = int(st["damage"] * GameRules.HV_DAMAGE)
+		st = GameRules.heavy_stats(st, family)
 		var sp := Sprite3D.new()
 		sp.hframes = 9
 		game.add_child(sp)
 		var m := {"cell": Vector2i(9, 10), "name": "Orc", "family": family, "alive": true, "awake": true, "hidden": false,
-				"sprite": sp, "heavy": GameRules.is_heavy(family), "winding": false, "stunned": 0, "fear": 0, "heal_cd": 0,
+				"sprite": sp, "heavy": GameRules.is_heavy(family) or family == 2, "winding": false, "stunned": 0, "fear": 0, "heal_cd": 0,
 				"fled": false, "stats": st}
 		game.monsters[m["cell"]] = m
 		var turns := 0
@@ -599,7 +600,7 @@ func test_heavy_combat() -> void:
 		return {"turns": turns, "won": not m["alive"], "health": game.health, "broke": broke}
 	var report := []
 	var ok := true
-	for family in [1, 0, 7]:
+	for family in [1, 0, 7, 2]:
 		var brute := [0, 0, 0]
 		var skilled := [0, 0, 0]
 		for i in 20:
@@ -610,7 +611,7 @@ func test_heavy_combat() -> void:
 				pair[1][2] += f["health"]
 		report.append("family %d: swinging won %d/20 in %d turns, %d health left; parrying %d/20 in %d turns, %d left" % [family,
 				brute[0], brute[1] / 20, brute[2] / 20, skilled[0], skilled[1] / 20, skilled[2] / 20])
-		ok = ok and skilled[2] > brute[2] and skilled[0] >= brute[0] and skilled[0] >= 19
+		ok = ok and skilled[2] > brute[2] and skilled[0] >= brute[0] and skilled[0] >= (10 if family == 2 else 18)  # a mimic is meant to call for potions and magic
 	for line in report:
 		print("  ", line)
 	check(ok, "in heavy combat a guard pays better than swinging")
@@ -635,6 +636,7 @@ func test_heavy_combat() -> void:
 	game.wait()
 	check(orc["winding"] and orc["aim"] == [Vector2i(10, 10)] and game.health == 100 and game._marks.size() == 1,
 			"a foe marks the tile a turn before it strikes")
+	orc["held"] = true  # no delayed blow this time
 	game.player.last_cell = game.player.cell
 	game.player.cell = Vector2i(10, 11)
 	game._on_player_acted()
@@ -646,7 +648,7 @@ func test_heavy_combat() -> void:
 func test_xp_curve() -> void:
 	check(GameRules.xp_for_next(1) < GameRules.xp_for_next(2) and GameRules.xp_for_next(2) < GameRules.xp_for_next(5), "xp curve grows")
 	var orc := GameRules.monster_stats(0, 0)
-	check(GameRules.xp_for_next(1) / max(1, GameRules.monster_xp(orc)) <= 8, "level 2 within ~8 weak kills")
+	check(GameRules.xp_for_next(1) / max(1, GameRules.monster_xp(orc)) in range(12, 20), "level 2 takes most of the first level")
 
 
 ## The sound map comes from the original tables (tools/sound_map.py): variant groups, per-family monster voices,

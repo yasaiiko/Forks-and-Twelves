@@ -14,9 +14,9 @@ signal closed
 const GOODS := [["Crossbow Bolts", 30, 10], ["Gaya's Breath", 60, 5], ["Health Potion", 40, 1],
 	["Lg. Health Potion", 75, 1], ["Armor Kit", 60, 1], ["Dwarven Ale", 25, 1], ["Potion of Strength", 50, 1],
 	["Potion of Defense", 50, 1], ["Potion of Remedy", 45, 1], ["Potion of Avoidance", 70, 1]]
-## Weapons and their ammunition, offered as the campaign advances: [item, price, amount, from this level on].
-const ARMOURY := [["Sword", 40, 1, 0], ["Phoenix Eggs", 45, 3, 2], ["Flaming Sword", 95, 1, 2],
-	["Heavy Crossbow", 115, 1, 3], ["War Bow", 190, 1, 5], ["Vorpal Sword", 210, 1, 5]]
+## Weapons and their ammunition, all on show from the start, dear on purpose: [item, price, amount, from this level on].
+const ARMOURY := [["Sword", 60, 1, 0], ["Phoenix Eggs", 90, 3, 0], ["Crossbow", 180, 1, 0], ["Flaming Sword", 340, 1, 0],
+	["Heavy Crossbow", 420, 1, 0], ["War Hammer", 500, 1, 0], ["Vorpal Sword", 750, 1, 0], ["War Bow", 800, 1, 0]]
 const ROWS := 10  # rows on the parchment; longer lists scroll
 const ICONS := {"Crossbow Bolts": "icon_crossbow", "Gaya's Breath": "spell_fire", "Health Potion": "icon_potion",
 	"Lg. Health Potion": "icon_large_potion", "Armor Kit": "shield"}

@@ -124,14 +124,12 @@ func setup(level_grid: Grid, p: GridPlayer, entities: Array, seed_value: int = 1
 		if kind == "monster" and e["sprite"] != null:
 			var stats := GameRules.monster_stats(int(t.get("subtype", 0)), int(t.get("param", 0)), difficulty)
 			if heavy_combat:
-				stats["health"] = int(round(stats["health"] * GameRules.HV_HEALTH))
-				stats["max_health"] = stats["health"]
-				stats["damage"] = int(round(stats["damage"] * GameRules.HV_DAMAGE))
+				stats = GameRules.heavy_stats(stats, int(t.get("subtype", 0)))
 			var sub := int(t.get("subtype", 0))
 			var hidden := (int(t.get("flags", 0)) & FLAG_HIDDEN) != 0
 			var rec := {"name": str(t.get("name", "Monster")), "stats": stats, "sprite": e["sprite"],
 					"cell": cell, "awake": false, "alive": not hidden, "hidden": hidden,
-					"heavy": GameRules.is_heavy(sub), "winding": false, "stunned": 0, "family": sub,
+					"heavy": GameRules.is_heavy(sub) or heavy_combat and sub == 2, "winding": false, "stunned": 0, "family": sub,
 					"fear": 0, "heal_cd": 0, "fled": false}
 			e["monster"] = rec
 			if not monsters.has(cell) or not monsters[cell]["alive"]:
@@ -441,6 +439,16 @@ func _heavy_blow(m: Dictionary, damage: int) -> int:
 		_sfx("finisher", m["sprite"].position)
 		_impact(1.6)
 		return int(round(damage * GameRules.HV_FINISHER))
+	if m.get("guarding", false):
+		m["guarding"] = false
+		_sfx("block", m["sprite"].position)
+		if GameRules.posture_damage(weapon, false) < GameRules.HV_GUARD_BREAKER:
+			_say(UiText.msg("foe_blocks", [UiText.item(m["name"])]))
+			_hit_posture(m, GameRules.posture_damage(weapon, bool(m["heavy"])) * 0.5)
+			return maxi(1, int(damage * GameRules.HV_GUARDED))
+		_say(UiText.msg("guard_beaten", [UiText.item(m["name"])]))
+		_hit_posture(m, GameRules.posture_damage(weapon, bool(m["heavy"])) * 0.5)
+	m["blows"] = int(m.get("blows", 0)) + 1
 	if int(m.get("recover", 0)) > 0:
 		damage = int(round(damage * GameRules.HV_OPENING))
 	techniques.gain("hit")
@@ -501,7 +509,14 @@ func _heavy_turn(m: Dictionary, d: int) -> bool:
 	if int(m.get("recover", 0)) > 0:
 		m["recover"] = int(m["recover"]) - 1
 		return true
+	var fighter: bool = int(m.get("family", -1)) in GameRules.HV_GUARD_FAMILIES
+	m["guarding"] = false
 	if m["winding"]:
+		if fighter and not m.get("held", false) and rng.randf() < GameRules.HV_DELAY:
+			m["held"] = true
+			m["sprite"].set_meta("hold", 2.5)
+			_say(UiText.msg("holds_blow", [UiText.item(m["name"])]))
+			return true
 		if player.cell in m.get("aim", []):
 			var health_before := health
 			_monster_attack(m)
@@ -517,7 +532,13 @@ func _heavy_turn(m: Dictionary, d: int) -> bool:
 			_sweep(m)
 		return true
 	if d == 1 and not effects.has_flag("invisible"):
+		if fighter and int(m.get("blows", 0)) >= 2:
+			m["blows"] = 0
+			m["guarding"] = true
+			_say(UiText.msg("foe_guards", [UiText.item(m["name"])]))
+			return true
 		m["winding"] = true
+		m["held"] = false
 		m["aim"] = _aim(m)
 		_flash(m["sprite"], FRAME_ATTACK[0])
 		m["sprite"].set_meta("hold", 2.5)
@@ -734,6 +755,8 @@ func _strike(m: Dictionary) -> void:
 		return
 	var ambushed := bool(m.get("ambushed", false))  # the rogue stepped behind it
 	m["ambushed"] = false
+	if ambushed:
+		m["guarding"] = false
 	var acc_bonus: int = (GameRules.RING_ACCURACY if ring == "Ring of Accuracy" else 0) + effects.accuracy() + level_acc
 	if heavy_combat:
 		acc_bonus += 100 if int(m.get("broken", 0)) > 0 or ambushed else GameRules.HV_ACCURACY
@@ -992,7 +1015,7 @@ func target_info() -> Dictionary:
 			if not m["alive"]:
 				return {}
 			var st: Dictionary = m["stats"]
-			return {"name": UiText.item(str(m["name"])),
+			return {"name": UiText.item(str(m["name"])) + (UiText.msg("on_guard") if m.get("guarding", false) else ""),
 				"ratio": float(st["health"]) / max(1.0, float(st.get("max_health", st["health"]))),
 				"posture": float(m.get("posture", 0.0)) / 100.0 if heavy_combat else -1.0,
 				"broken": int(m.get("broken", 0)) > 0}
@@ -1321,7 +1344,7 @@ func snapshot() -> Dictionary:
 		if e.has("monster"):
 			var m: Dictionary = e["monster"]
 			mons[str(i)] = {"cell": [m["cell"].x, m["cell"].y], "alive": m["alive"], "awake": m["awake"],
-					"health": int(m["stats"]["health"]), "hidden": m.get("hidden", false), "fled": m.get("fled", false),
+					"health": int(m["stats"]["health"]), "max": int(m["stats"].get("max_health", 0)), "hidden": m.get("hidden", false), "fled": m.get("fled", false),
 					"stone": m.get("stone", false)}
 		for list in pickups.values():
 			for p in list:
@@ -1398,7 +1421,11 @@ func apply_snapshot(s: Dictionary) -> void:
 			m["fled"] = bool(d.get("fled", false))
 			if bool(d.get("stone", false)) and m["alive"]:
 				_petrify(m)
+			var was: int = int(d.get("max", m["stats"].get("old_max", 0)))
 			m["stats"]["health"] = int(d["health"])
+			if was > 0 and m["alive"]:  # same share of its health if the rules changed since
+				m["stats"]["health"] = clampi(int(round(float(d["health"]) / was * int(m["stats"]["max_health"]))), 1,
+						int(m["stats"]["max_health"]))
 			e["cell"] = m["cell"]
 		var sp = m["sprite"]
 		if sp:
@@ -1952,7 +1979,7 @@ func _kill(m: Dictionary) -> void:
 	_say(UiText.msg("killed", [UiText.item(m["name"])]))
 	if not _msfx(m, "death"):
 		_sfx("kill", sp.position)
-	gain_xp(GameRules.monster_xp(m["stats"]))
+	gain_xp(int(m["stats"].get("xp", GameRules.monster_xp(m["stats"]))))
 	if monsters_alive() == 0:
 		cleared = true
 		_sfx("fanfare")
