@@ -47,6 +47,8 @@ var dragon_mood := 128
 var ring := ""  # the one ring worn ("" = none), as the original's Rings menu
 var _haste_free := false  # Potion of Haste: every second action is free (monsters do not act)
 var secrets := 0
+var seconds := 0.0  # on this visit to the level
+var xp_gained := 0
 var potions := 0
 var large_potions := 0
 var kills := 0
@@ -1371,7 +1373,7 @@ func snapshot() -> Dictionary:
 	var water := {}
 	for f in flats:
 		water[str(f)] = [flats[f].position.y, flats[f].visible]
-	return {"player": [player.cell.x, player.cell.y, player.facing], "turn": turn, "kills": kills, "secrets": secrets,
+	return {"player": [player.cell.x, player.cell.y, player.facing], "turn": turn, "kills": kills, "secrets": secrets, "seconds": seconds, "xp_gained": xp_gained,
 			"cleared": cleared, "stamina": stamina, "wand_energy": wand_energy, "weapon": weapon, "spell": spell, "techniques": techniques.to_dict(),
 			"monsters": mons, "pickups": kept_pickups, "breakables": kept_breakables, "remains": kept_remains,
 			"boulders": boulder_cells, "shown": shown, "cells": cells, "water": water,
@@ -1384,6 +1386,8 @@ func apply_snapshot(s: Dictionary) -> void:
 	turn = int(s.get("turn", 0))
 	kills = int(s.get("kills", 0))
 	secrets = int(s.get("secrets", 0))
+	seconds = float(s.get("seconds", 0.0))
+	xp_gained = int(s.get("xp_gained", 0))
 	cleared = bool(s.get("cleared", false))
 	stamina = int(s.get("stamina", stamina))
 	wand_energy = int(s.get("wand_energy", wand_energy))
@@ -2046,6 +2050,7 @@ func _kill(m: Dictionary) -> void:
 ## Experience: LEVEL UP raises max health, strength, defense and accuracy.
 func gain_xp(amount: int) -> void:
 	xp += amount
+	xp_gained += amount
 	_say(UiText.code(187, "Gained %1 XP!").replace("%1", str(amount)))
 	while xp >= GameRules.xp_for_next(level):
 		level += 1
@@ -2338,6 +2343,7 @@ func _refresh_hud() -> void:
 
 
 func _process(delta: float) -> void:
+	seconds += delta
 	# Return flashed monster frames (attack/pain) to idle.
 	for m in monsters.values():
 		var sp = m["sprite"]

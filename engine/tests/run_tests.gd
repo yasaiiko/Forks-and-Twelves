@@ -33,7 +33,7 @@ func _initialize() -> void:
 	test_lair()
 	test_m01_doors_and_hints()
 	# A script error aborts a test silently, so also require every check to have run.
-	var expected := 82 + extra_checks + (0 if skipped_levels else 8) + (0 if skipped_levels else 10)
+	var expected := 82 + extra_checks + (0 if skipped_levels else 10) + (0 if skipped_levels else 10)
 	if passed + failures != expected:
 		failures += 1
 		printerr("FAIL: %d of %d checks ran (script error?)" % [passed + failures - 1, expected])
@@ -292,6 +292,20 @@ func test_lever_states() -> void:
 			if is_equal_approx(node.position.x, 11.5):  # the arena's: on the wall under the gallery, seen from the north
 				check(node.position.y == 0.0 and is_equal_approx(node.rotation.y, PI / 2), "the arena's lever is on the wall")
 			node.free()
+	# Every stair leads to a tile you can stand on.
+	var bad_exits := []
+	for from in ScriptVM.LEVELS.values():
+		var here = JSON.parse_string(FileAccess.get_file_as_string(path.replace("map_m02", from)))
+		for c in here["commands"]:
+			if c["name"] == "EV_CHANGEMAP" and int(c["op"]) == 2:
+				var to := str(ScriptVM.LEVELS.get(int(c["args"][0]), ""))
+				var there = JSON.parse_string(FileAccess.get_file_as_string(path.replace("map_m02", to)))
+				var tile := int(c["args"][1]) | ((int(c["args"][2]) & 3) << 8)
+				if there == null or int(there["tiles"][tile]) & Grid.SOLID_BIT:
+					bad_exits.append([from, to, tile / 32, tile % 32])
+	check(bad_exits.is_empty(), "exits arrive on solid ground: %s" % [bad_exits])
+	check(LevelEnd.rows({"time": 750.0, "secrets": 4, "kills": 60}, 5, 49).map(func(r): return r[1]) == ["0:12:30", "4/5", "49/49", "0", "0"],
+			"the level end counts as the DS does")
 	check(g.flats.get(0, -1.0) == 14.0, "first pull lowers the water to 14: %s" % g.flats)
 
 

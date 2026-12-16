@@ -28,6 +28,7 @@ var _hurt: ColorRect
 var _dialog: PanelContainer
 var _rune_lock: RuneLock
 var _guide: Guide
+var _level_end: LevelEnd
 var _belt: ToolBelt
 var _store: GayaStore
 var _effects_label: Label
@@ -180,6 +181,10 @@ func _ready() -> void:
 	_belt.text_font = text_font
 	_root.add_child(_belt)
 	_root.add_child(_guide)
+	_level_end = LevelEnd.new()
+	_level_end.title_font = title_font
+	_level_end.text_font = text_font
+	_root.add_child(_level_end)
 
 	# Active effects, right side (the original lists them at the right of the top screen).
 	_effects_label = _label("", text_font, 17)
@@ -541,7 +546,7 @@ func party_speaking() -> bool:
 
 
 func dialog_open() -> bool:
-	return _dialog.visible or _rune_lock.visible or _guide.visible or _belt.visible or _store.visible or _script_waits > 0
+	return _dialog.visible or _rune_lock.visible or _guide.visible or _level_end.visible or _belt.visible or _store.visible or _script_waits > 0
 
 
 ## Paused script blocks (script_vm.gd): run `then` once every queued line has been read.
@@ -573,6 +578,15 @@ func show_guide(game) -> void:
 	_guide.paper = _belt._style("parchment", Vector4(48, 48, 48, 48), 0, true)
 	_guide.sound = func(role: String): if game.audio: game.audio.play(role)
 	_guide.open(GuideText.pages(game.techniques.hero, UiText.language == "Spanish", game.heavy_combat))
+
+
+## "Prison Completed!"; returns when the player goes on.
+func show_level_end(title: String, rows: Array, game) -> void:
+	_level_end.board = _belt._style("wood_frame", Vector4(44, 44, 44, 44), 0, true)
+	_level_end.paper = _belt._style("parchment", Vector4(48, 48, 48, 48), 0, true)
+	_level_end.sound = func(role: String): if game.audio: game.audio.play(role)
+	_level_end.open(title, rows)
+	await _level_end.closed
 
 
 ## J: the belt open at the scrolls.

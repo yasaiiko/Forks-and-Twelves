@@ -193,6 +193,10 @@ func _ready() -> void:
 	vm.debug = options.has("debug-scripts")
 	vm.change_map.connect(_on_change_map)
 	game.scripts = vm
+	if Session.arriving and not title_mode:
+		var shade := _shade(Color.BLACK)
+		create_tween().tween_property(shade, "color:a", 0.0, 0.8).set_delay(0.15)
+	Session.arriving = false
 	current_map = map_name
 	if not Session.snapshot.is_empty() and not title_mode:
 		game.apply_snapshot(Session.snapshot)
@@ -403,6 +407,7 @@ func _update_shadow_budget(delta: float) -> void:
 
 func _setup_environment() -> void:
 	var env := Environment.new()
+	_environment = env
 	env.background_mode = Environment.BG_COLOR
 	env.background_color = Color.BLACK
 	env.fog_enabled = true
@@ -583,6 +588,104 @@ func _smoke_exit(vm: ScriptVM) -> void:
 
 
 ## Level exit from a map script: keep the player's state and arrive at the destination tile.
+var _environment: Environment
+var _leaving := false
+
+
+## The way out, seen: first what the level took (once, going forward), then the stairs or the portal's fire.
+func _leave_level(map_name: String) -> void:
+	game_hud._script_waits += 1  # the player stays put
+	await get_tree().create_timer(GridPlayer.STEP_TIME + 0.05).timeout
+	var tally := Session.count_visit(current_map, game)
+	var here := Session.CAMPAIGN.find(current_map)
+	if here >= 0 and Session.CAMPAIGN.find(map_name) > here and not tally.has("done"):
+		tally["done"] = true
+		var secrets := 0
+		for c in game.scripts.commands:
+			if c["name"] == "EV_AWARDSECRET":
+				secrets += 1
+		_environment.adjustment_enabled = true  # the level turns grey behind the parchment, as on the DS
+		var tw := create_tween()
+		tw.tween_property(_environment, "adjustment_saturation", 0.05, 0.5)
+		await game_hud.show_level_end(game.level_name, LevelEnd.rows(tally, secrets, game._monster_total), game)
+		tw.kill()
+		_environment.adjustment_saturation = 1.0
+	var through_fire: bool = game.portals.has(player.cell)
+	var shade := _shade(Color(1.0, 0.45, 0.12, 0.0) if through_fire else Color(0, 0, 0, 0))
+	if player.viewmodel:
+		player.viewmodel.visible = false
+		player.viewmodel._layer.hide()
+	if through_fire:
+		if audio:
+			audio.play("fire_pit")
+		var burn := create_tween().set_parallel()
+		burn.tween_property(player.camera, "fov", 115.0, 0.9).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_IN)
+		burn.tween_property(shade, "color:a", 1.0, 0.8)
+		burn.chain().tween_property(shade, "color", Color.BLACK, 0.35)
+		await burn.finished
+		return
+	var path := _way_out()
+	if options.has("log"):
+		print("LOG: walks out over %d tiles, %.2f up or down" % [path.size() - 1, path[-1].y - path[0].y])
+	var took := 0.62 * (path.size() - 1) + 0.5
+	create_tween().tween_property(shade, "color:a", 1.0, took * 0.35).set_delay(took * 0.65)
+	for i in range(1, path.size()):
+		var ahead: Vector3 = path[i] - path[i - 1]
+		var yaw := player.rotation.y + wrapf(atan2(-ahead.x, -ahead.z) - player.rotation.y, -PI, PI)
+		var leg := create_tween().set_parallel()
+		leg.tween_property(player, "position", path[i], 0.62)
+		leg.tween_property(player, "rotation:y", yaw, 0.4).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN_OUT)
+		leg.tween_property(player.camera, "rotation:x", clampf(ahead.y * 0.7, -0.4, 0.4), 0.45)
+		leg.tween_property(player.camera, "v_offset", -0.03, 0.15).from(0.0)
+		leg.tween_property(player.camera, "v_offset", 0.0, 0.16).set_delay(0.15)
+		if audio:
+			audio.footstep("")
+		await leg.finished
+	await get_tree().create_timer(maxf(0.0, took - 0.62 * (path.size() - 1))).timeout
+
+
+## A colour over everything, for fades.
+func _shade(color: Color) -> ColorRect:
+	var layer := CanvasLayer.new()
+	layer.layer = 50
+	add_child(layer)
+	var shade := ColorRect.new()
+	shade.color = color
+	shade.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	shade.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	layer.add_child(shade)
+	return shade
+
+
+## Eye positions, tile by tile, down (or up) the stairs beyond the exit; straight on where there are none.
+func _way_out() -> Array[Vector3]:
+	var g: Grid = game.grid
+	var best: Array = []
+	var best_rise := 0.2
+	var routes: Array = [[player.cell]]
+	while not routes.is_empty():
+		var route: Array = routes.pop_front()
+		var at: Vector2i = route[-1]
+		var rise := absf(g.floor_at(at) - g.floor_at(player.cell))
+		if rise > best_rise + 0.05:
+			best_rise = rise
+			best = route
+		if route.size() > 5:
+			continue
+		for dir in 4:
+			var next: Vector2i = at + Grid.DIRS[dir]
+			if next in route or next == player.last_cell or not g.can_step(at, dir) or absf(g.floor_at(next) - g.floor_at(at)) > 0.8:
+				continue
+			routes.append(route + [next])
+	var out: Array[Vector3] = [player.position]
+	for i in range(1, best.size()):
+		out.append(g.stand_point(best[i], g.floor_at(best[i]) + GridPlayer.EYE_HEIGHT))
+	if best.is_empty():
+		var d: Vector2i = Grid.DIRS[player.last_move_dir]
+		out.append(player.position + Vector3(d.y, 0, d.x) * 0.45)
+	return out
+
+
 func _on_change_map(map_name: String, tile: Vector2i, facing: int) -> void:
 	if options.has("smoke-exit"):
 		print("Smoke exit: %s -> %s tile %s facing %d" % [options.get("map", ""), map_name, tile, facing])
@@ -591,6 +694,11 @@ func _on_change_map(map_name: String, tile: Vector2i, facing: int) -> void:
 	if options.has("map"):
 		game_hud.show_banner("EXIT", "Leads to %s" % _level_title(map_name))
 		return
+	if _leaving:
+		return
+	_leaving = true
+	await _leave_level(map_name)
+	Session.arriving = true
 	Session.store(game)
 	Session.previous_map = Session.current_map()
 	Session.next_map = map_name
@@ -769,6 +877,11 @@ func _autoplay(keys: String) -> void:
 		elif k == "m" and automap:
 			automap.visible = true
 			automap.queue_redraw()
+		elif k == "o":  # on from the level end screen
+			if game_hud and game_hud._level_end.visible:
+				print("Level end: ", game_hud._level_end._title, " ", game_hud._level_end._rows)
+				game_hud._level_end.visible = false
+				game_hud._level_end.closed.emit()
 		elif k == "c":  # Continue on the main menu
 			if menu:
 				menu.continue_game.emit()

@@ -5,8 +5,8 @@ extends RefCounted
 ## until they are reverse engineered (roadmap 5.3).
 
 ## EV_CHANGEMAP target -> map, reconstructed from the exits' forward and back links of every level.
-const LEVELS := {0: "map_m01", 1: "map_m02", 2: "map_m03", 3: "map_hub", 4: "map_hub", 5: "map_m04",
-		6: "map_m05", 7: "map_forge", 8: "map_m06", 9: "map_m07", 10: "map_m08", 11: "map_lava", 12: "map_bug"}
+const LEVELS := {0: "map_m01", 1: "map_m02", 2: "map_m03", 3: "map_lava", 4: "map_bug", 5: "map_m04",
+		6: "map_m05", 7: "map_forge", 8: "map_m06", 9: "map_m07", 10: "map_m08", 11: "map_hub"}
 
 var _last_words := ""  # the line read last: a note that follows it keeps it
 var events := {}  # Vector2i -> Array of event dicts

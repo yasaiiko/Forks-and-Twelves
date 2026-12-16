@@ -28,6 +28,9 @@ var difficulty := 0
 var hero := "warrior"
 var weapon := ""  # in hand, and the spell ready, between levels
 var spell := "Force"
+## What each level has taken so far (LevelEnd.rows): map -> {time, secrets, kills, turns, xp, done}.
+var tally := {}
+var arriving := false  # through an exit: the new level fades in
 var new_hero := false  # just chosen: its technique is explained once
 
 
@@ -74,12 +77,22 @@ func new_campaign(setting: int = 0, chosen := "") -> void:
 	kills = 0
 	inventory = HeroKit.inventory(chosen)
 	fired = {}
+	tally = {}
 	ring = ""
 	effects = {}
 	armor_durability = -1
 	progress = HeroKit.progress(chosen)
 	quest_log = []
 	dragon_mood = 128
+
+
+## Adds this visit to the level's tally.
+func count_visit(map_name: String, game) -> Dictionary:
+	var t: Dictionary = tally.get(map_name, {})
+	for pair in [["time", game.seconds], ["secrets", game.secrets], ["kills", game.kills], ["turns", game.turn], ["xp", game.xp_gained]]:
+		t[pair[0]] = float(t.get(pair[0], 0)) + float(pair[1])
+	tally[map_name] = t
+	return t
 
 
 func store(game) -> void:
@@ -176,7 +189,7 @@ func _state(game = null) -> Dictionary:
 			"gold": gold, "potions": potions, "large_potions": large_potions, "kills": kills,
 			"inventory": inventory, "fired": fired, "ring": ring, "effects": effects,
 			"armor_durability": armor_durability, "progress": progress,
-			"quest_log": quest_log, "dragon_mood": dragon_mood, "difficulty": difficulty, "hero": hero, "weapon": weapon, "spell": spell,
+			"quest_log": quest_log, "dragon_mood": dragon_mood, "difficulty": difficulty, "hero": hero, "tally": tally, "weapon": weapon, "spell": spell,
 			"previous_map": previous_map}
 	if game:
 		d.merge({"health": game.health, "max_health": game.max_health, "gold": game.gold, "potions": game.potions,
@@ -244,6 +257,7 @@ func load_slot(slot: String) -> bool:
 	dragon_mood = int(data.get("dragon_mood", 128))
 	difficulty = int(data.get("difficulty", 0))
 	hero = str(data.get("hero", "warrior"))
+	tally = data.get("tally", {})
 	weapon = str(data.get("weapon", ""))
 	spell = str(data.get("spell", "Force"))
 	just_loaded = true
