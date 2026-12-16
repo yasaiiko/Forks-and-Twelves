@@ -19,9 +19,9 @@ import tex_paint  # noqa: E402
 
 # file, columns, rows, names by cell; a leading "<" mirrors the picture
 SHEETS = [("arms_sheet.jpg", 3, 2, ["crossbow", "heavy_crossbow", "war_bow", "phoenix_eggs", "medusa_scroll", "dragons_breath"]),
-          ("arms_sheet_2.jpg", 2, 1, ["war_hammer", "<flaming_sword"]),
+          ("arms_sheet_2.jpg", 2, 1, ["<war_hammer", "<flaming_sword"]),
           # The blow: raised (1) and landing, away from you (2).
-          ("arms_sheet_3.jpg", 2, 2, ["war_hammer_1", "war_hammer_2", "flaming_sword_1", "flaming_sword_2"])]
+          ("arms_sheet_3.jpg", 2, 2, ["<war_hammer_1", "war_hammer_2", "flaming_sword_1", "flaming_sword_2"])]
 HEIGHT = 900
 
 

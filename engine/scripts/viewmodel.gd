@@ -37,7 +37,7 @@ const REST := Vector2(0.06, 0.0)  # x from the centre (to the right), y up from 
 ## edge), turn in radians, gesture].
 const ARMS := {
 	"Flaming Sword": ["flaming_sword", 0.6, Vector2(0.18, 0.95), Vector2(0.06, 0.03), 0.0, "chop"],
-	"War Hammer": ["war_hammer", 0.66, Vector2(0.15, 1.0), Vector2(0.1, 0.03), 0.0, "chop"],
+	"War Hammer": ["war_hammer", 0.66, Vector2(0.85, 1.0), Vector2(0.5, 0.03), 0.0, "chop"],  # its face to the left, towards the foe
 	"Crossbow": ["crossbow", 0.5, Vector2(0.86, 1.0), Vector2(0.4, 0.02), 0.0, "shoot"],
 	"Heavy Crossbow": ["heavy_crossbow", 0.54, Vector2(0.84, 1.0), Vector2(0.4, 0.02), 0.0, "shoot"],
 	"War Bow": ["war_bow", 1.0, Vector2(0.5, 1.0), Vector2(0.18, 0.27), 0.0, "shoot"],
@@ -52,6 +52,9 @@ const RAISED := [0.92, Vector2(0.1, 1.0), Vector2(0.2, 0.2)]
 const FALLING := [1.15, Vector2(0.5, 1.0), Vector2(0.1, 0.12)]
 const LANDED := [0.62, Vector2(0.5, 1.0), Vector2(0.0, 0.02)]
 const LONG := {"war_hammer": 1.2}  # seen end on it is a narrow picture: shown taller
+## The hammer leans the other way: its own place over the shoulder, and turn.
+const RAISED_HAMMER := [0.92, Vector2(0.9, 1.0), Vector2(0.56, 0.2)]
+const HAMMER_TURN := 0.38
 var _blow: Array = []  # the two pictures, or empty
 var _act: Array = []  # what shows instead of the weapon at rest: [picture, height, anchor, place], or empty
 
@@ -167,7 +170,10 @@ func _raise(tw: Tween, seconds: float) -> void:
 	tw.tween_method(func(t: float):
 		_set_pose(Vector2(0.02, -0.14) * (1.0 - t), -0.22 * (1.0 - t))
 		if not _blow.is_empty():  # (the weapon may have changed meanwhile)
-			_act = [_blow[0], RAISED[0] * lerpf(0.8, 1.0, t), RAISED[1], RAISED[2]], 0.0, 1.0, seconds)
+			var up := RAISED_HAMMER if _arm[0] == "war_hammer" else RAISED
+			if _arm[0] == "war_hammer":
+				_rot += HAMMER_TURN * t
+			_act = [_blow[0], up[0] * lerpf(0.8, 1.0, t), up[1], up[2]], 0.0, 1.0, seconds)
 
 
 ## The blow itself: it falls from over the shoulder into the scene, stops dead on the target, and comes back.
@@ -238,7 +244,10 @@ func _gesture(tw: Tween, kind: String) -> void:
 ## Guard: the blade turned across the view, held until the player acts again.
 func guard(on: bool) -> void:
 	var tw := create_tween().set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_OUT)
-	tw.tween_method(func(t: float): _set_pose(Vector2(-0.2 * t, 0.16 * t), 0.85 * t), 0.0 if on else 1.0,
+	var hammer: bool = not _arm.is_empty() and _arm[0] == "war_hammer"  # it already leans across: a little more
+	var to := Vector2(0.02, 0.12) if hammer else Vector2(-0.2, 0.16)
+	var turn := -0.5 if hammer else 0.85
+	tw.tween_method(func(t: float): _set_pose(to * t, turn * t), 0.0 if on else 1.0,
 			1.0 if on else 0.0, 0.12)
 
 
